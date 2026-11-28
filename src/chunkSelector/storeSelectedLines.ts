@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { LineStore, SelectedLineChunk } from '../stateStore/lineStore';
 import { logger } from '../utils/logger/logger';
 
-export const STORE_SELECTED_LINES_COMMAND = 'JarvisChat.storeSelectedLines';
+export const STORE_SELECTED_LINES_COMMAND = 'HarnessKit.storeSelectedLines';
 
 /**
  * Builds the VS Code command callback that reads non-empty selections from

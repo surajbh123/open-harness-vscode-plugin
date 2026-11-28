@@ -77,14 +77,14 @@ function writeLog(level: LogLevel, scope: string, message: string, data?: unknow
 		try {
 			fs.appendFileSync(logFilePath, `${formatted}\n`, 'utf8');
 		} catch (fileError) {
-			console.error('[JarvisChat] Failed to write to dev log file:', fileError);
+			console.error('[HarnessKit] Failed to write to dev log file:', fileError);
 		}
 	}
 }
 
 /**
- * Initializes the `JarvisChat` output channel via `vscode.window.createOutputChannel` and
- * prepares `jarvischat-dev.log` inside `context.logUri.fsPath` using `fs.mkdirSync`.
+ * Initializes the `HarnessKit` output channel via `vscode.window.createOutputChannel` and
+ * prepares `harnesskit-dev.log` inside `context.logUri.fsPath` using `fs.mkdirSync`.
  * Registers the channel on `context.subscriptions` for automatic disposal, disables file
  * logging gracefully if directory creation fails, and no-ops outside `__DEV__` builds.
  *
@@ -99,16 +99,16 @@ export function initLogger(context: vscode.ExtensionContext): void {
 		return;
 	}
 
-	outputChannel = vscode.window.createOutputChannel('JarvisChat');
+	outputChannel = vscode.window.createOutputChannel('HarnessKit');
 	context.subscriptions.push(outputChannel);
 
 	try {
 		const logDir = context.logUri.fsPath;
 		fs.mkdirSync(logDir, { recursive: true });
-		logFilePath = path.join(logDir, 'jarvischat-dev.log');
+		logFilePath = path.join(logDir, 'harnesskit-dev.log');
 	} catch (error) {
 		logFilePath = undefined;
-		console.error('[JarvisChat] Failed to initialize dev log file:', error);
+		console.error('[HarnessKit] Failed to initialize dev log file:', error);
 	}
 
 	writeLog('INFO', 'logger', 'Development logger initialized', logFilePath ? { logFilePath } : undefined);

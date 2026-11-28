@@ -1,6 +1,6 @@
 {
-  "name": "JarvisChat",
-  "displayName": "JarvisChat",
+  "name": "HarnessKit",
+  "displayName": "HarnessKit",
   "description": "",
   "version": "0.0.1",
   "engines": {
@@ -14,21 +14,21 @@
   "contributes": {
     "commands": [
       {
-        "command": "JarvisChat.helloWorld",
+        "command": "HarnessKit.helloWorld",
         "title": "Hello World"
       },
       {
-        "command": "JarvisChat.storeSelectedLines",
+        "command": "HarnessKit.storeSelectedLines",
         "title": "Store Selected Lines",
-        "category": "JarvisChat"
+        "category": "HarnessKit"
       }
     ],
     "menus": {
       "editor/context": [
         {
-          "command": "JarvisChat.storeSelectedLines",
+          "command": "HarnessKit.storeSelectedLines",
           "when": "editorHasSelection",
-          "group": "JarvisChat@1"
+          "group": "HarnessKit@1"
         }
       ]
     }

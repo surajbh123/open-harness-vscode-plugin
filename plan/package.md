@@ -3,15 +3,17 @@
 ## Purpose
 Define the VS Code command and right-click editor context menu entry for storing selected lines.
 
-## Planned Contributions
+## Contributions
 
 ### `contributes.commands`
-- **`JarvisChat.storeSelectedLines`**
+- **`HarnessKit.helloWorld`**
+  - **Title**: `Hello World`
+- **`HarnessKit.storeSelectedLines`**
   - **Title**: `Store Selected Lines`
-  - **Category**: `JarvisChat`
+  - **Category**: `HarnessKit`
 
 ### `contributes.menus`
 - **`editor/context`**
-  - **Command**: `JarvisChat.storeSelectedLines`
+  - **Command**: `HarnessKit.storeSelectedLines`
   - **When**: `editorHasSelection` (only shown when the user has selected text/lines in the active editor)
-  - **Group**: `JarvisChat@1`
+  - **Group**: `HarnessKit@1`

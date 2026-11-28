@@ -1,6 +1,6 @@
 # Change Log
 
-All notable changes to the "JarvisChat" extension will be documented in this file.
+All notable changes to the "HarnessKit" extension will be documented in this file.
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 

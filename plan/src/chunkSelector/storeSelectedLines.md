@@ -1,10 +1,10 @@
 # `src/chunkSelector/storeSelectedLines.ts`
 
 ## Purpose
-Command handler for `JarvisChat.storeSelectedLines`, triggered from the editor right-click context menu when lines are selected.
+Command handler for `HarnessKit.storeSelectedLines`, triggered from the editor right-click context menu when lines are selected.
 
 ## Exports
-- `STORE_SELECTED_LINES_COMMAND = 'JarvisChat.storeSelectedLines'` — command ID constant (must match `package.json`).
+- `STORE_SELECTED_LINES_COMMAND = 'HarnessKit.storeSelectedLines'` — command ID constant (must match `package.json`).
 - `createStoreSelectedLinesHandler(lineStore: LineStore): () => void` — factory returning the command callback bound to the given store (registered in `src/chunkSelector/index.ts`).
 
 ## Behavior

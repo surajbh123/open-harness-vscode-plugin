@@ -5,7 +5,7 @@ import { registerChunkSelector } from './chunkSelector';
 import { initLogger, logger } from './utils/logger/logger';
 
 /**
- * Bootstraps the JarvisChat extension when VS Code activates it for the first time.
+ * Bootstraps the HarnessKit extension when VS Code activates it for the first time.
  * Calls {@link initLogger} before registering commands via `vscode.commands.registerCommand`
  * and wiring up {@link registerChunkSelector}, attaching all disposables to
  * `context.subscriptions` for automatic cleanup on unload.
@@ -17,15 +17,15 @@ import { initLogger, logger } from './utils/logger/logger';
  */
 export function activate(context: vscode.ExtensionContext) {
 	initLogger(context);
-	logger.info('extension', 'JarvisChat extension activated');
+	logger.info('extension', 'HarnessKit extension activated');
 
 	// The command has been defined in the package.json file
 	// Now provide the implementation of the command with registerCommand
 	// The commandId parameter must match the command field in package.json
-	const disposable = vscode.commands.registerCommand('JarvisChat.helloWorld', () => {
+	const disposable = vscode.commands.registerCommand('HarnessKit.helloWorld', () => {
 		// The code you place here will be executed every time your command is executed
 		// Display a message box to the user
-		vscode.window.showInformationMessage('Hello World from JarvisChat!');
+		vscode.window.showInformationMessage('Hello World from HarnessKit!');
 	});
 
 	context.subscriptions.push(disposable);
@@ -33,5 +33,5 @@ export function activate(context: vscode.ExtensionContext) {
 	registerChunkSelector(context);
 }
 
-/** Cleans up resources when VS Code deactivates the JarvisChat extension. */
+/** Cleans up resources when VS Code deactivates the HarnessKit extension. */
 export function deactivate() {}
