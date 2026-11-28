@@ -3,14 +3,15 @@
 import * as vscode from 'vscode';
 import { registerChunkSelector } from './chunkSelector';
 import { registerLauncher } from './ui/launcher';
+import { registerSidePanel } from './ui/sidePanel';
 import { initLogger, logger } from './utils/logger/logger';
 
 /**
  * Bootstraps the HarnessKit extension when VS Code activates it for the first time.
  * Calls {@link initLogger} before registering commands via `vscode.commands.registerCommand`,
- * wiring up {@link registerChunkSelector}, and setting up the plugin launcher UI via
- * {@link registerLauncher}, attaching all disposables to `context.subscriptions` for
- * automatic cleanup on unload.
+ * wiring up {@link registerChunkSelector}, registering the Secondary Side Bar view via
+ * {@link registerSidePanel}, and setting up the plugin launcher UI via {@link registerLauncher},
+ * attaching all disposables to `context.subscriptions` for automatic cleanup on unload.
  *
  * @example
  * activate(context);
@@ -33,6 +34,7 @@ export function activate(context: vscode.ExtensionContext) {
 	context.subscriptions.push(disposable);
 
 	registerChunkSelector(context);
+	registerSidePanel(context);
 	registerLauncher(context);
 }
 

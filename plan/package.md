@@ -27,3 +27,17 @@ Define VS Code activation events, commands, and menu entries for HarnessKit feat
 - **`editor/title`**
   - **Command**: `HarnessKit.openWindow`
   - **Group**: `navigation@1` (displays the HarnessKit logo inline in the top-right editor title bar whenever an editor is open; clicking it triggers `HarnessKit.openWindow`)
+
+### `contributes.viewsContainers`
+- **`secondarySidebar`**
+  - **ID**: `harnesskit-side-panel` (must match VS Code's `/^[a-z0-9_-]+$/i` container ID rule — dots are rejected)
+  - **Title**: `HarnessKit`
+  - **Icon**: `resources/icon.svg`
+  - Docks the HarnessKit tab directly in VS Code's right-hand Secondary Side Bar alongside built-in tabs such as `Chat`.
+
+### `contributes.views`
+- **`harnesskit-side-panel`**
+  - **Type**: `webview`
+  - **ID**: `HarnessKit.sidePanelView`
+  - **Name**: `HarnessKit`
+  - Automatically exposes VS Code's `HarnessKit.sidePanelView.focus` command used by `HarnessKit.openWindow` to reveal and focus the side panel.

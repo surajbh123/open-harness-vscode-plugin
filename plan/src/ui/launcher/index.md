@@ -11,7 +11,7 @@ Feature entry point for the HarnessKit plugin launcher UI. Wires together the ed
 ## Responsibilities
 1. Register the `OPEN_WINDOW_COMMAND` (`HarnessKit.openWindow`) command handler via `vscode.commands.registerCommand`.
    - Logs command invocation via `logger.info('ui:launcher', 'HarnessKit launcher triggered')` (`src/utils/logger/logger.ts`).
-   - Currently displays `vscode.window.showInformationMessage('Thank you')` (placeholder until the plugin window is built).
+   - Calls `await openSidePanel()` (`src/ui/sidePanel/index.ts`) so clicking either the editor title bar `HK` icon or the bottom status bar `HarnessKit` link opens and focuses the HarnessKit panel in VS Code's Secondary Side Bar.
    - Wraps execution in `try/catch`, logging unexpected errors via `logger.error('ui:launcher', ...)` and showing `vscode.window.showErrorMessage('Failed to open HarnessKit.')`.
 2. Create and display the bottom status bar launcher item via `createLauncherStatusBarItem(OPEN_WINDOW_COMMAND)` (`src/ui/launcher/statusBar.ts`).
 3. Push both the command disposable and the status bar item onto `context.subscriptions` for automatic cleanup on deactivation.

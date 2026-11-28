@@ -48,6 +48,24 @@
           "group": "navigation@1"
         }
       ]
+    },
+    "viewsContainers": {
+      "secondarySidebar": [
+        {
+          "id": "harnesskit-side-panel",
+          "title": "HarnessKit",
+          "icon": "resources/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "harnesskit-side-panel": [
+        {
+          "type": "webview",
+          "id": "HarnessKit.sidePanelView",
+          "name": "HarnessKit"
+        }
+      ]
     }
   },
   "scripts": {

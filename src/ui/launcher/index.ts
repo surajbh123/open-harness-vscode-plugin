@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { logger } from '../../utils/logger/logger';
+import { openSidePanel } from '../sidePanel';
 import { createLauncherStatusBarItem } from './statusBar';
 
 export const OPEN_WINDOW_COMMAND = 'HarnessKit.openWindow';
@@ -12,18 +13,19 @@ export {
 
 /**
  * Registers the HarnessKit plugin launcher UI by wiring {@link OPEN_WINDOW_COMMAND}
- * (used by both the editor title bar logo and the bottom status bar item) and displaying
- * the status bar launcher via {@link createLauncherStatusBarItem}. Attaches all disposables
+ * (used by both the editor title bar logo and the bottom status bar item) to open
+ * the HarnessKit Secondary Side Bar via {@link openSidePanel}, and displaying the
+ * status bar launcher via {@link createLauncherStatusBarItem}. Attaches all disposables
  * to `context.subscriptions` for automatic cleanup on unload.
  *
  * @example
  * const statusBarItem = registerLauncher(context);
  */
 export function registerLauncher(context: vscode.ExtensionContext): vscode.StatusBarItem {
-	const commandDisposable = vscode.commands.registerCommand(OPEN_WINDOW_COMMAND, () => {
+	const commandDisposable = vscode.commands.registerCommand(OPEN_WINDOW_COMMAND, async () => {
 		try {
 			logger.info('ui:launcher', 'HarnessKit launcher triggered');
-			vscode.window.showInformationMessage('Thank you');
+			await openSidePanel();
 		} catch (error) {
 			logger.error('ui:launcher', 'Failed to handle HarnessKit launcher command', error);
 			vscode.window.showErrorMessage('Failed to open HarnessKit.');
