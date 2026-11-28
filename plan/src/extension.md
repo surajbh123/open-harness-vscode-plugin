@@ -5,5 +5,7 @@ Main entry point for the **HarnessKit** VS Code extension (`activate` and `deact
 
 ## Responsibilities
 - Initialize the dev logger via `initLogger(context)` (`src/utils/logger/logger.ts`) and log extension activation.
+- Register the `HarnessKit.helloWorld` sample command.
 - Register the `chunkSelector` feature via `registerChunkSelector(context)` (`src/chunkSelector/index.ts`).
+- Register the plugin launcher UI (editor title logo button + bottom status bar `HarnessKit` link) via `registerLauncher(context)` (`src/ui/launcher/index.ts`).
 - Keep `deactivate` ready for any future cleanup.
