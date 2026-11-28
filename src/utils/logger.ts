@@ -9,6 +9,7 @@ type LogLevel = 'DEBUG' | 'INFO' | 'WARN' | 'ERROR';
 let outputChannel: vscode.OutputChannel | undefined;
 let logFilePath: string | undefined;
 
+/** Formats the current local time as a zero-padded `HH:MM:SS` string for log prefixes. */
 function getTimestamp(): string {
 	const now = new Date();
 	const hours = String(now.getHours()).padStart(2, '0');
@@ -17,6 +18,16 @@ function getTimestamp(): string {
 	return `${hours}:${minutes}:${seconds}`;
 }
 
+/**
+ * Serializes optional log payloads into a readable string for diagnostic output.
+ * Extracts stack traces from `Error` instances so failures keep call-site context instead
+ * of formatting as `{}` via `JSON.stringify`, and falls back to `String(data)` when
+ * serialization throws on circular references or unsupported types.
+ *
+ * @example
+ * serializeData({ count: 3 });
+ * serializeData(new Error('Disk full'));
+ */
 function serializeData(data: unknown): string {
 	if (data instanceof Error) {
 		return data.stack ?? data.message;
@@ -28,6 +39,7 @@ function serializeData(data: unknown): string {
 	}
 }
 
+/** Builds a structured log line with timestamp, severity level, scope, message, and optional serialized payload. */
 function formatLine(level: LogLevel, scope: string, message: string, data?: unknown): string {
 	const base = `[${getTimestamp()}] [${level}] [${scope}] ${message}`;
 	if (data === undefined) {
@@ -36,6 +48,14 @@ function formatLine(level: LogLevel, scope: string, message: string, data?: unkn
 	return `${base}\n${serializeData(data)}`;
 }
 
+/**
+ * Emits a log entry built by {@link formatLine} to the VS Code `vscode.OutputChannel`,
+ * the developer `console`, and the on-disk dev log file via `fs.appendFileSync`.
+ * Short-circuits outside `__DEV__` builds and swallows file I/O errors internally so
+ * logging never interrupts extension commands.
+ *
+ * @see {@link initLogger}
+ */
 function writeLog(level: LogLevel, scope: string, message: string, data?: unknown): void {
 	if (typeof __DEV__ === 'undefined' || !__DEV__) {
 		return;
@@ -62,6 +82,18 @@ function writeLog(level: LogLevel, scope: string, message: string, data?: unknow
 	}
 }
 
+/**
+ * Initializes the `JarvisChat` output channel via `vscode.window.createOutputChannel` and
+ * prepares `jarvischat-dev.log` inside `context.logUri.fsPath` using `fs.mkdirSync`.
+ * Registers the channel on `context.subscriptions` for automatic disposal, disables file
+ * logging gracefully if directory creation fails, and no-ops outside `__DEV__` builds.
+ *
+ * @example
+ * initLogger(context);
+ *
+ * @see {@link logger}
+ * @see https://code.visualstudio.com/api/references/vscode-api#ExtensionContext.logUri
+ */
 export function initLogger(context: vscode.ExtensionContext): void {
 	if (typeof __DEV__ === 'undefined' || !__DEV__) {
 		return;
@@ -83,6 +115,7 @@ export function initLogger(context: vscode.ExtensionContext): void {
 }
 
 export const logger = {
+	/** Logs a debug-level message with optional structured data via {@link writeLog} in `__DEV__` builds. */
 	debug(scope: string, message: string, data?: unknown): void {
 		if (typeof __DEV__ === 'undefined' || !__DEV__) {
 			return;
@@ -90,6 +123,7 @@ export const logger = {
 		writeLog('DEBUG', scope, message, data);
 	},
 
+	/** Logs an info-level message with optional structured data via {@link writeLog} in `__DEV__` builds. */
 	info(scope: string, message: string, data?: unknown): void {
 		if (typeof __DEV__ === 'undefined' || !__DEV__) {
 			return;
@@ -97,6 +131,7 @@ export const logger = {
 		writeLog('INFO', scope, message, data);
 	},
 
+	/** Logs a warning-level message with optional structured data via {@link writeLog} in `__DEV__` builds. */
 	warn(scope: string, message: string, data?: unknown): void {
 		if (typeof __DEV__ === 'undefined' || !__DEV__) {
 			return;
@@ -104,6 +139,7 @@ export const logger = {
 		writeLog('WARN', scope, message, data);
 	},
 
+	/** Logs an error-level message with optional error details via {@link writeLog} in `__DEV__` builds. */
 	error(scope: string, message: string, error?: unknown): void {
 		if (typeof __DEV__ === 'undefined' || !__DEV__) {
 			return;

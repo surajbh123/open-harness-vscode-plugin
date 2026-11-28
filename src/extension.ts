@@ -4,8 +4,17 @@ import * as vscode from 'vscode';
 import { registerChunkSelector } from './chunkSelector';
 import { initLogger, logger } from './utils/logger';
 
-// This method is called when your extension is activated
-// Your extension is activated the very first time the command is executed
+/**
+ * Bootstraps the JarvisChat extension when VS Code activates it for the first time.
+ * Calls {@link initLogger} before registering commands via `vscode.commands.registerCommand`
+ * and wiring up {@link registerChunkSelector}, attaching all disposables to
+ * `context.subscriptions` for automatic cleanup on unload.
+ *
+ * @example
+ * activate(context);
+ *
+ * @see https://code.visualstudio.com/api/references/activation-events
+ */
 export function activate(context: vscode.ExtensionContext) {
 	initLogger(context);
 	logger.info('extension', 'JarvisChat extension activated');
@@ -24,5 +33,5 @@ export function activate(context: vscode.ExtensionContext) {
 	registerChunkSelector(context);
 }
 
-// This method is called when your extension is deactivated
+/** Cleans up resources when VS Code deactivates the JarvisChat extension. */
 export function deactivate() {}

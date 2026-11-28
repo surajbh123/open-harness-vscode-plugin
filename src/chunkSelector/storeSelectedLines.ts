@@ -4,6 +4,23 @@ import { logger } from '../utils/logger';
 
 export const STORE_SELECTED_LINES_COMMAND = 'JarvisChat.storeSelectedLines';
 
+/**
+ * Builds the VS Code command callback that reads non-empty selections from
+ * `vscode.window.activeTextEditor` and appends them as 1-based {@link SelectedLineChunk}
+ * entries into the provided {@link LineStore}. Excludes a trailing line when a multi-line
+ * selection ends at column 0 so full-line selections do not include the next untouched
+ * line, then logs via {@link logger} and notifies the user with
+ * `vscode.window.showInformationMessage` or `vscode.window.showErrorMessage`.
+ *
+ * @example
+ * const lineStore = new LineStore();
+ * vscode.commands.registerCommand(
+ * 	STORE_SELECTED_LINES_COMMAND,
+ * 	createStoreSelectedLinesHandler(lineStore)
+ * );
+ *
+ * @see https://code.visualstudio.com/api/references/vscode-api#Selection
+ */
 export function createStoreSelectedLinesHandler(lineStore: LineStore): () => void {
 	return () => {
 		try {

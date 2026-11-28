@@ -18,5 +18,7 @@ This repository is for building a VS Code plugin (extension).
 ## Code Documentation (TypeScript)
 - Add a concise JSDoc comment (`/** ... */`) above every TypeScript function, method, and class member you create or modify.
 - Describe **what** the method does and **why** (business intent or edge cases), not a line-by-line restatement of the code.
-- Keep comments to 1–2 sentences. Do not add `@param` or `@returns` tags unless a parameter has non-obvious constraints or side effects (rely on TypeScript types instead).
+- Keep comments to 1–10 sentences. Do not add `@param` or `@returns` tags unless a parameter has non-obvious constraints or side effects (rely on TypeScript types instead).
 - Avoid filler phrases (e.g., "This function is responsible for...", "Helper method to..."). Start directly with an action verb (e.g., "Calculates...", "Validates...", "Fetches...").
+- **Document complex methods in detail:** For non-trivial methods, expand the JSDoc to explain the core behavior, note key library features or APIs used, include a brief `@example`, and link related internal symbols or external docs using `{@link SymbolName}` or `@see`.
+- **Keep simple methods to one line:** For straightforward getters, simple value transformations, or single-line operations, a single sentence is sufficient.
