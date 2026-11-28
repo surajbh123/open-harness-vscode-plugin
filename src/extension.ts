@@ -2,7 +2,7 @@
 // Import the module and reference it with the alias vscode in your code below
 import * as vscode from 'vscode';
 import { registerChunkSelector } from './chunkSelector';
-import { initLogger, logger } from './utils/logger';
+import { initLogger, logger } from './utils/logger/logger';
 
 /**
  * Bootstraps the JarvisChat extension when VS Code activates it for the first time.

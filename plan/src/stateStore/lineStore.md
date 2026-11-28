@@ -1,7 +1,7 @@
-# `src/chunkSelector/lineStore.ts`
+# `src/stateStore/lineStore.ts`
 
 ## Purpose
-Central in-memory store for `chunkSelector` that holds the array of selected line chunks captured by the user, including file name and line numbers.
+Central in-memory store in `stateStore` that holds the array of selected line chunks captured by the user, including file name and line numbers.
 
 ## Data Structure
 ```ts

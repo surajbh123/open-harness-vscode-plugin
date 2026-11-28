@@ -12,9 +12,9 @@ This document outlines the planned features for the VS Code plugin.
   - [src/extension.ts](./src/extension.md)
   - [src/chunkSelector/index.ts](./src/chunkSelector/index.md)
   - [src/chunkSelector/storeSelectedLines.ts](./src/chunkSelector/storeSelectedLines.md)
-  - [src/chunkSelector/lineStore.ts](./src/chunkSelector/lineStore.md)
+  - [src/stateStore/lineStore.ts](./src/stateStore/lineStore.md)
 - **Development Logger (Stripped in Production)**: Structured dev-only logger for tracing execution and errors, automatically removed in final production builds via `esbuild`.
-  - [src/utils/logger.ts](./src/utils/logger.md)
+  - [src/utils/logger/logger.ts](./src/utils/logger/logger.md)
   - [esbuild.js](./esbuild.md)
 
 ## Planned / Future Features

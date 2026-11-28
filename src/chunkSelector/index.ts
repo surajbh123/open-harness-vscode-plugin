@@ -1,11 +1,11 @@
 import * as vscode from 'vscode';
-import { LineStore } from './lineStore';
+import { LineStore } from '../stateStore/lineStore';
 import {
 	STORE_SELECTED_LINES_COMMAND,
 	createStoreSelectedLinesHandler,
 } from './storeSelectedLines';
 
-export { LineStore, SelectedLineChunk } from './lineStore';
+export { LineStore, SelectedLineChunk } from '../stateStore/lineStore';
 export { STORE_SELECTED_LINES_COMMAND } from './storeSelectedLines';
 
 /**

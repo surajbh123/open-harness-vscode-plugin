@@ -15,8 +15,8 @@ Command handler for `JarvisChat.storeSelectedLines`, triggered from the editor r
      - `startLine`: `startLineIndex + 1` (1-based)
      - `endLine`: `endLineIndex + 1` (1-based)
      - `lines`: extracted `string[]`
-4. Append the chunk(s) to the array in `lineStore` (`src/chunkSelector/lineStore.ts`).
-5. Log the updated array (including the newly added chunk data) via `logger.info('chunkSelector', ...)` (`src/utils/logger.ts`), and wrap command execution in `try/catch` to trace any unexpected errors via `logger.error('chunkSelector', ...)`.
+4. Append the chunk(s) to the array in `lineStore` (`src/stateStore/lineStore.ts`).
+5. Log the updated array (including the newly added chunk data) via `logger.info('chunkSelector', ...)` (`src/utils/logger/logger.ts`), and wrap command execution in `try/catch` to trace any unexpected errors via `logger.error('chunkSelector', ...)`.
 6. Show confirmation feedback via `vscode.window.showInformationMessage` (e.g., number of lines added and total stored chunks).
 
 ## Edge Cases

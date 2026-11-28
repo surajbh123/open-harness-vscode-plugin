@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
-import { LineStore, SelectedLineChunk } from './lineStore';
-import { logger } from '../utils/logger';
+import { LineStore, SelectedLineChunk } from '../stateStore/lineStore';
+import { logger } from '../utils/logger/logger';
 
 export const STORE_SELECTED_LINES_COMMAND = 'JarvisChat.storeSelectedLines';
 

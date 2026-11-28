@@ -1,4 +1,4 @@
-# `src/utils/logger.ts`
+# `src/utils/logger/logger.ts`
 
 ## Purpose
 Lightweight development logger for **JarvisChat** to trace execution flow and diagnose runtime issues while running the extension in development, with all logs automatically removed from production builds.
