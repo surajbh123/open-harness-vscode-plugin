@@ -8,6 +8,9 @@
 These rules apply to **every** AI agent / assistant making changes in this repository.
 Read [plan/AGENTS.md](./plan/AGENTS.md) too — it covers the `plan/` folder conventions (mirroring, `ideas/`, no test files) and the TypeScript JSDoc rules. They are not repeated here.
 
+## Exemptions
+- **`plan/ideas/`** — Files and folders inside [plan/ideas/](./plan/ideas) do **not** follow any repository rules (no plan ↔ code sync, no `plan/README.md` updates, no logger/lint/typecheck/JSDoc requirements). Treat it as a free scratchpad for prototypes, experiments, and rough ideas.
+
 ## Project
 - VS Code extension **JarvisChat** (`ai-plugin`), written in TypeScript and bundled with `esbuild`.
 
