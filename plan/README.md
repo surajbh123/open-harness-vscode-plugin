@@ -7,7 +7,15 @@ This document outlines the planned features for the VS Code plugin.
 - **Status**: Planning
 
 ## Core Features
-- _TBD — list core features here._
+- **Chunk Selector — Store Selected Lines (Editor Context Menu)**: Right-click selected lines in any editor to save them into an array for later use in JarvisChat.
+  - [package.json contributions](./package.md)
+  - [src/extension.ts](./src/extension.md)
+  - [src/chunkSelector/index.ts](./src/chunkSelector/index.md)
+  - [src/chunkSelector/storeSelectedLines.ts](./src/chunkSelector/storeSelectedLines.md)
+  - [src/chunkSelector/lineStore.ts](./src/chunkSelector/lineStore.md)
+- **Development Logger (Stripped in Production)**: Structured dev-only logger for tracing execution and errors, automatically removed in final production builds via `esbuild`.
+  - [src/utils/logger.ts](./src/utils/logger.md)
+  - [esbuild.js](./esbuild.md)
 
 ## Planned / Future Features
 - _TBD — list upcoming or nice-to-have features here._

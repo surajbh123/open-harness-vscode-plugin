@@ -36,6 +36,10 @@ async function main() {
 		platform: 'node',
 		outfile: 'dist/extension.js',
 		external: ['vscode'],
+		define: {
+			__DEV__: JSON.stringify(!production),
+		},
+		drop: production ? ['console'] : [],
 		logLevel: 'silent',
 		plugins: [
 			/* add to the end of plugins array */

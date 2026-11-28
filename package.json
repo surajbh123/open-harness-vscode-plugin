@@ -16,8 +16,22 @@
       {
         "command": "JarvisChat.helloWorld",
         "title": "Hello World"
+      },
+      {
+        "command": "JarvisChat.storeSelectedLines",
+        "title": "Store Selected Lines",
+        "category": "JarvisChat"
       }
-    ]
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "JarvisChat.storeSelectedLines",
+          "when": "editorHasSelection",
+          "group": "JarvisChat@1"
+        }
+      ]
+    }
   },
   "scripts": {
     "vscode:prepublish": "npm run package",

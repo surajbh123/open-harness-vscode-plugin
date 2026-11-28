@@ -14,3 +14,9 @@ This repository is for building a VS Code plugin (extension).
 - Follow the project's folder hierarchy under `plan/` once the project structure is established.
 - Never add test-related files, folders, or test plans inside `plan/`.
 - Update relevant plan files when architecture or feature requirements change.
+
+## Code Documentation (TypeScript)
+- Add a concise JSDoc comment (`/** ... */`) above every TypeScript function, method, and class member you create or modify.
+- Describe **what** the method does and **why** (business intent or edge cases), not a line-by-line restatement of the code.
+- Keep comments to 1–2 sentences. Do not add `@param` or `@returns` tags unless a parameter has non-obvious constraints or side effects (rely on TypeScript types instead).
+- Avoid filler phrases (e.g., "This function is responsible for...", "Helper method to..."). Start directly with an action verb (e.g., "Calculates...", "Validates...", "Fetches...").
