@@ -12,12 +12,12 @@ export interface SelectedLineChunk {
   lines: string[];    // Selected line contents
 }
 ```
-- `storedChunks: SelectedLineChunk[]` — array storing each captured selection chunk in the order added.
 
-## Planned API
-- `addChunks(chunks: SelectedLineChunk[]): number` — appends one or more chunks to `storedChunks` and returns the updated total count.
-- `getChunks(): readonly SelectedLineChunk[]` — returns a read-only view (or shallow copy) of `storedChunks`.
-- `clearChunks(): void` — resets `storedChunks` to an empty array.
+## API — `export class LineStore`
+- `private readonly storedChunks: SelectedLineChunk[]` — session-scoped array storing each captured selection chunk in insertion order.
+- `addChunks(chunks: SelectedLineChunk[]): number` — appends one or more chunks and returns the updated total count.
+- `getChunks(): readonly SelectedLineChunk[]` — returns a shallow copy to prevent external mutation.
+- `clearChunks(): void` — empties the store in place.
 
 ## Future Considerations
 - Optionally persist the array across sessions using `context.workspaceState`.

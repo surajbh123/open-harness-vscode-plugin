@@ -3,7 +3,7 @@
 ## Purpose
 Bundles the extension (`src/extension.ts` → `dist/extension.js`) for both development and production builds.
 
-## Planned Changes for Logger Stripping
+## Logger Stripping (Implemented)
 In `esbuild.context({ ... })`:
 1. **`define`**:
    ```js

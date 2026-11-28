@@ -4,7 +4,7 @@ This document outlines the planned features for the VS Code plugin.
 
 ## Overview
 - **Project**: VS Code Plugin (`ai-plugin`)
-- **Status**: Planning
+- **Status**: In development (Chunk Selector + Dev Logger implemented)
 
 ## Core Features
 - **Chunk Selector — Store Selected Lines (Editor Context Menu)**: Right-click selected lines in any editor to save them into an array for later use in JarvisChat.

@@ -1,0 +1,48 @@
+# AI Agent Guidelines (Root)
+
+> [!IMPORTANT]
+> **🚨 TOP PRIORITY — PLAN ↔ CODE SYNC IS NON-NEGOTIABLE 🚨**
+> Every code change **MUST** be followed by updating `plan/` so it matches the code.
+> A task is **NOT complete** until the plan and code are in sync — no exceptions, even for "small" fixes.
+
+These rules apply to **every** AI agent / assistant making changes in this repository.
+Read [plan/AGENTS.md](./plan/AGENTS.md) too — it covers the `plan/` folder conventions (mirroring, `ideas/`, no test files) and the TypeScript JSDoc rules. They are not repeated here.
+
+## Project
+- VS Code extension **JarvisChat** (`ai-plugin`), written in TypeScript and bundled with `esbuild`.
+
+## ⚠️ Plan ↔ Code Sync (MANDATORY on EVERY Code Change)
+**Do not skip this. Do not defer it. Do not finish a task without it.**
+Before finishing any task that changes code:
+
+1. **Map each changed file to its plan file**:
+   - `src/<path>/<file>.ts` → `plan/src/<path>/<file>.md`
+   - Root config files → `plan/<name>.md` (e.g., `package.json` → `plan/package.md`, `esbuild.js` → `plan/esbuild.md`)
+2. **Create / update / delete** the matching plan file:
+   - New source file → create its mirrored plan `.md`.
+   - Renamed / moved / deleted source file → rename / move / delete its plan `.md`.
+   - Changed behavior, exports, signatures, command IDs, or data structures → update the plan text.
+3. **Update [plan/README.md](./plan/README.md)** when a feature is added, removed, or changes status, and keep its links valid.
+4. **Verify the plan describes the code accurately**, checking at least:
+   - Exported names, function/class signatures, and return types.
+   - Command IDs and `package.json` contributions (`commands`, `menus`, `when` clauses).
+   - Behavior steps, edge cases, and error handling.
+   - No "Planned"/"TBD" wording for things that are already implemented.
+5. **If the plan and code disagree and the intended behavior is unclear, ask the user** instead of guessing which one is correct.
+6. **In the final response, ALWAYS state which plan files were updated** (or explicitly confirm none were needed).
+
+## Planning-First Workflow
+- For new features, write or update the plan in `plan/` first, then implement the code to match it.
+
+## Code Quality
+- Use the dev `logger` (`src/utils/logger/logger.ts`) instead of raw `console.*` calls.
+- After changes, run `npm run check-types` and `npm run lint` and fix any errors.
+
+## ✅ Definition of Done (Check Before Every Final Response)
+- [ ] **Plan ↔ code sync done** — every changed source file has its matching `plan/` file updated.
+- [ ] `plan/README.md` updated if a feature was added / removed / changed status.
+- [ ] `npm run check-types` and `npm run lint` pass.
+- [ ] Final response lists the plan files updated.
+
+> [!CAUTION]
+> Finishing a code change without updating `plan/` is treated as an **incomplete task**.

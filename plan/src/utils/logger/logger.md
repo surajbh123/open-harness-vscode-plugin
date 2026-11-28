@@ -17,7 +17,9 @@ Lightweight development logger for **JarvisChat** to trace execution flow and di
 - `initLogger(context: vscode.ExtensionContext): void`
   - In dev mode only:
     - Creates a VS Code Output Channel (`JarvisChat`) and registers it in `context.subscriptions` for disposal on deactivate.
-    - Ensures `context.logUri` directory exists and initializes `<context.logUri>/jarvischat-dev.log` for appending log entries.
+    - Ensures `context.logUri` directory exists and initializes `<context.logUri>/jarvischat-dev.log` for appending log entries. If directory creation fails, file logging is disabled gracefully (Output Channel + console still work).
+    - Logs `Development logger initialized` with the resolved `logFilePath`.
+  - File write errors are caught internally so logging never interrupts extension commands.
 - `logger.debug(scope: string, message: string, data?: unknown): void`
 - `logger.info(scope: string, message: string, data?: unknown): void`
 - `logger.warn(scope: string, message: string, data?: unknown): void`
