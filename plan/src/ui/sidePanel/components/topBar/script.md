@@ -1,7 +1,7 @@
 # `src/ui/sidePanel/components/topBar/script.ts`
 
 ## Purpose
-Generates the inline webview script that wires click handling, active tab/toggle state updates, and runtime `updateTopBarConfig` / `setTopBarActiveItem` messages for the `topBar` component.
+Generates the nonce-protected `<script>` tags that bootstrap initial configuration and icon data for `topBar` and load the external webview script (`dist/webview/topBar/client.js`).
 
 ## Exports
-- `getTopBarScript(initialConfig: TopBarConfig = DEFAULT_TOP_BAR_CONFIG): string` — serializes initial config and `TOP_BAR_ICONS` safely for `<script>` embedding, reuses the shared `window.__hkVsCodeApi` handle (acquiring it once if absent), handles delegated clicks on `[data-topbar-id]` buttons, updates `.is-active` / `aria-pressed` for `tab` (mutually exclusive) and `toggle` (independent) items, posts `{ type: 'topBarAction', actionId, active }` to the extension host, and re-renders the title and items dynamically on `updateTopBarConfig` or updates selection on `setTopBarActiveItem`.
+- `getTopBarScript(webview: vscode.Webview, extensionUri: vscode.Uri, nonce: string, initialConfig?: TopBarConfig): string` — resolves `dist/webview/topBar/client.js` via `webview.asWebviewUri`, serializes `{ config: initialConfig, icons: TOP_BAR_ICONS }` safely onto `window.__hkTopBarBootstrap`, and returns the inline bootstrap `<script nonce="...">` tag followed by `<script nonce="..." src="..."></script>`.

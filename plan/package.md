@@ -41,3 +41,6 @@ Define VS Code activation events, commands, and menu entries for HarnessKit feat
   - **ID**: `HarnessKit.sidePanelView`
   - **Name**: `HarnessKit`
   - Automatically exposes VS Code's `HarnessKit.sidePanelView.focus` command used by `HarnessKit.openWindow` to reveal and focus the side panel.
+
+## Scripts
+- `check-types`: runs `tsc --noEmit && tsc -p tsconfig.webview.json --noEmit` to type-check both the Node extension host and browser-targeted webview `client.ts` files.

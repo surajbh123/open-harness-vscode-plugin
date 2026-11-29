@@ -1,0 +1,297 @@
+import type { PromptOptionValue, UserMessage } from '../../../../stateStore/messageStore';
+import type {
+	ExtensionToWebviewMessage,
+	PromptInputConfig,
+	PromptOptionItem,
+	WebviewToExtensionMessage,
+} from './config';
+
+interface VsCodeWebviewApi<TMessage = unknown> {
+	postMessage(message: TMessage): void;
+}
+
+interface PromptInputBootstrapData {
+	config?: PromptInputConfig;
+	icons?: Record<string, string>;
+}
+
+declare function acquireVsCodeApi<TMessage = unknown>(): VsCodeWebviewApi<TMessage>;
+
+declare global {
+	interface Window {
+		__hkVsCodeApi?: VsCodeWebviewApi<unknown>;
+		__hkPromptInputBootstrap?: PromptInputBootstrapData;
+	}
+}
+
+(function () {
+	const vscode = (window.__hkVsCodeApi ||
+		(window.__hkVsCodeApi = acquireVsCodeApi())) as VsCodeWebviewApi<WebviewToExtensionMessage>;
+	const bootstrap = window.__hkPromptInputBootstrap ?? {};
+	const messageList = document.getElementById('message-list');
+	const emptyState = document.getElementById('empty-state');
+	const promptForm = document.getElementById('prompt-form') as HTMLFormElement | null;
+	const promptInput = document.getElementById('prompt-input') as HTMLTextAreaElement | null;
+	const sendButton = document.getElementById('send-button') as HTMLButtonElement | null;
+	const hintBar = document.getElementById('hint-bar');
+	const hintTextEl = document.getElementById('hint-text');
+	const hintShortcutEl = document.getElementById('hint-shortcut');
+	const topOptionsEl = document.getElementById('top-options');
+	const footerLeftEl = document.getElementById('footer-left-options');
+	const footerRightEl = document.getElementById('footer-right-actions');
+
+	if (!messageList || !promptForm || !promptInput || !sendButton) {
+		return;
+	}
+
+	const messageListEl = messageList;
+	const promptInputEl = promptInput;
+	const sendButtonEl = sendButton;
+
+	let currentConfig: PromptInputConfig = bootstrap.config ?? {
+		placeholder: 'Describe what to build',
+		topOptions: [],
+		footerLeftOptions: [],
+		footerRightActions: [],
+	};
+	const icons: Record<string, string> = bootstrap.icons ?? {};
+	const optionValues: Record<string, PromptOptionValue> = {};
+
+	/** Returns a flattened list of all configured option items across every composer slot. */
+	function getAllOptions(config: PromptInputConfig): PromptOptionItem[] {
+		return [
+			...(config.topOptions ?? []),
+			...(config.footerLeftOptions ?? []),
+			...(config.footerRightActions ?? []),
+		];
+	}
+
+	/** Populates the local option state map from enabled items with initial values. */
+	function seedOptionValues(config: PromptInputConfig): void {
+		for (const item of getAllOptions(config)) {
+			if (item.enabled === false) {
+				continue;
+			}
+			if (item.value !== undefined) {
+				optionValues[item.id] = item.value;
+			}
+		}
+	}
+
+	/** Finds an option item in the active configuration by its ID. */
+	function findOptionById(optionId: string): PromptOptionItem | undefined {
+		return getAllOptions(currentConfig).find((item) => item.id === optionId);
+	}
+
+	/** Builds a styled button element for a single composer option item. */
+	function buildOptionButton(item: PromptOptionItem): HTMLButtonElement {
+		const btn = document.createElement('button');
+		btn.type = 'button';
+		btn.dataset.optionId = item.id;
+		btn.dataset.variant = item.variant;
+		const tooltip = item.tooltip || item.label || item.id;
+		btn.title = tooltip;
+		btn.setAttribute('aria-label', tooltip);
+
+		const currentVal = optionValues[item.id] !== undefined ? optionValues[item.id] : item.value;
+		const iconMarkup = item.icon && icons[item.icon] ? icons[item.icon] : '';
+
+		if (item.variant === 'icon') {
+			btn.className = 'hk-icon-btn' + (currentVal === true ? ' is-active' : '');
+			btn.innerHTML = iconMarkup;
+			return btn;
+		}
+
+		if (item.variant === 'dropdown') {
+			btn.className = 'hk-dropdown-btn';
+			btn.innerHTML = iconMarkup;
+			const labelSpan = document.createElement('span');
+			labelSpan.className = 'hk-option-label';
+			labelSpan.textContent = typeof currentVal === 'string' ? currentVal : (item.label || '');
+			btn.appendChild(labelSpan);
+			btn.insertAdjacentHTML('beforeend', icons.chevron || '');
+			return btn;
+		}
+
+		const isDashed = item.variant === 'dashed';
+		btn.className =
+			(isDashed ? 'hk-pill hk-pill-dashed' : 'hk-pill') +
+			(!isDashed && currentVal === true ? ' is-active' : '');
+		btn.innerHTML = iconMarkup;
+		const labelSpan = document.createElement('span');
+		labelSpan.className = 'hk-option-label';
+		labelSpan.textContent = item.label || '';
+		btn.appendChild(labelSpan);
+		return btn;
+	}
+
+	/** Replaces all children in a composer slot container with enabled option buttons. */
+	function renderSlot(container: HTMLElement | null, items: PromptOptionItem[] | undefined): void {
+		if (!container) {
+			return;
+		}
+		container.replaceChildren();
+		for (const item of items ?? []) {
+			if (item.enabled === false) {
+				continue;
+			}
+			container.appendChild(buildOptionButton(item));
+		}
+	}
+
+	/** Applies a new composer configuration to the placeholder, hint bar, and option slots. */
+	function applyConfig(config: PromptInputConfig): void {
+		currentConfig = config;
+		seedOptionValues(config);
+		promptInputEl.placeholder = config.placeholder || 'Describe what to build';
+
+		if (hintBar && hintTextEl && hintShortcutEl) {
+			if (config.headerHint) {
+				hintBar.classList.remove('is-hidden');
+				hintTextEl.textContent = config.headerHint.text || '';
+				hintShortcutEl.textContent = config.headerHint.shortcut || '';
+			} else {
+				hintBar.classList.add('is-hidden');
+			}
+		}
+
+		renderSlot(topOptionsEl, config.topOptions);
+		renderSlot(footerLeftEl, config.footerLeftOptions);
+		renderSlot(footerRightEl, config.footerRightActions);
+	}
+
+	/** Disables the Send button when the textarea is empty or whitespace-only. */
+	function updateSendButtonState(): void {
+		sendButtonEl.disabled = promptInputEl.value.trim().length === 0;
+	}
+
+	/** Grows or shrinks the prompt textarea to fit its content up to 160px. */
+	function autoResizeTextarea(): void {
+		promptInputEl.style.height = 'auto';
+		promptInputEl.style.height = Math.min(promptInputEl.scrollHeight, 160) + 'px';
+	}
+
+	/** Appends a user message bubble safely via `textContent` and scrolls to the bottom. */
+	function appendMessageElement(message: UserMessage): void {
+		if (emptyState) {
+			emptyState.style.display = 'none';
+		}
+		const item = document.createElement('div');
+		item.className = 'hk-message-item';
+		item.dataset.messageId = message.id;
+		item.textContent = message.text;
+		messageListEl.appendChild(item);
+		messageListEl.scrollTop = messageListEl.scrollHeight;
+	}
+
+	/** Replaces all rendered message bubbles with the provided message list. */
+	function syncMessages(messages: readonly UserMessage[] | undefined): void {
+		const existingItems = messageListEl.querySelectorAll('.hk-message-item');
+		existingItems.forEach((node) => node.remove());
+
+		if (!messages || messages.length === 0) {
+			if (emptyState) {
+				emptyState.style.display = '';
+			}
+			return;
+		}
+
+		for (const message of messages) {
+			appendMessageElement(message);
+		}
+	}
+
+	/** Submits trimmed prompt text and selected option values to the extension host. */
+	function submitPrompt(): void {
+		const text = promptInputEl.value.trim();
+		if (!text) {
+			return;
+		}
+		vscode.postMessage({
+			type: 'sendMessage',
+			text,
+			selectedOptions: { ...optionValues },
+		});
+		promptInputEl.value = '';
+		autoResizeTextarea();
+		updateSendButtonState();
+		promptInputEl.focus();
+	}
+
+	/** Handles delegated clicks on composer option buttons, updates local state, and notifies the host. */
+	function handleOptionClick(event: MouseEvent): void {
+		const target = event.target;
+		if (!(target instanceof Element)) {
+			return;
+		}
+		const button = target.closest<HTMLButtonElement>('button[data-option-id]');
+		if (!button || !button.dataset.optionId) {
+			return;
+		}
+		const optionId = button.dataset.optionId;
+		const option = findOptionById(optionId);
+		if (!option) {
+			return;
+		}
+
+		let nextValue: PromptOptionValue | undefined = optionValues[optionId];
+
+		if (option.variant === 'dropdown' && Array.isArray(option.choices) && option.choices.length > 0) {
+			const currentIndex = typeof nextValue === 'string' ? option.choices.indexOf(nextValue) : -1;
+			nextValue = option.choices[(currentIndex + 1) % option.choices.length];
+			optionValues[optionId] = nextValue;
+			const labelSpan = button.querySelector('.hk-option-label');
+			if (labelSpan) {
+				labelSpan.textContent = nextValue;
+			}
+		} else if (typeof option.value === 'boolean') {
+			nextValue = !(optionValues[optionId] === true);
+			optionValues[optionId] = nextValue;
+			button.classList.toggle('is-active', nextValue);
+		}
+
+		vscode.postMessage({
+			type: 'optionAction',
+			optionId,
+			value: nextValue,
+		});
+	}
+
+	seedOptionValues(currentConfig);
+
+	promptForm.addEventListener('submit', (event: SubmitEvent) => {
+		event.preventDefault();
+		submitPrompt();
+	});
+
+	promptForm.addEventListener('click', handleOptionClick);
+
+	promptInputEl.addEventListener('input', () => {
+		autoResizeTextarea();
+		updateSendButtonState();
+	});
+
+	promptInputEl.addEventListener('keydown', (event: KeyboardEvent) => {
+		if (event.key === 'Enter' && !event.shiftKey) {
+			event.preventDefault();
+			submitPrompt();
+		}
+	});
+
+	window.addEventListener('message', (event: MessageEvent<ExtensionToWebviewMessage>) => {
+		const data = event.data;
+		if (!data || typeof data.type !== 'string') {
+			return;
+		}
+		if (data.type === 'syncMessages') {
+			syncMessages(data.messages);
+		} else if (data.type === 'messageAdded' && data.message) {
+			appendMessageElement(data.message);
+		} else if (data.type === 'updateConfig' && data.config) {
+			applyConfig(data.config);
+		}
+	});
+
+	updateSendButtonState();
+	vscode.postMessage({ type: 'ready' });
+})();

@@ -252,17 +252,15 @@ export class HarnessKitSidePanelProvider implements vscode.WebviewViewProvider {
 			color: var(--vscode-foreground);
 			background-color: var(--vscode-sideBar-background);
 		}
-		${getTopBarStyles()}
-		${getPromptInputStyles()}
 	</style>
+	${getTopBarStyles(webview, this.extensionUri)}
+	${getPromptInputStyles(webview, this.extensionUri)}
 </head>
 <body>
 	${getTopBarMarkup(this.topBarConfig)}
 	${getPromptInputMarkup(this.promptInputConfig)}
-	<script nonce="${nonce}">
-		${getTopBarScript(this.topBarConfig)}
-		${getPromptInputScript(this.promptInputConfig)}
-	</script>
+	${getTopBarScript(webview, this.extensionUri, nonce, this.topBarConfig)}
+	${getPromptInputScript(webview, this.extensionUri, nonce, this.promptInputConfig)}
 </body>
 </html>`;
 	}
