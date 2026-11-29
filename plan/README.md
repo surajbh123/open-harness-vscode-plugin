@@ -4,7 +4,7 @@ This document outlines the planned and implemented features for the VS Code plug
 
 ## Overview
 - **Project**: VS Code Plugin (`ai-plugin`)
-- **Status**: In development (Chunk Selector + Plugin Launcher + Side Panel + Dev Logger implemented)
+- **Status**: In development (Chunk Selector + Plugin Launcher + Side Panel & Prompt Input Composer + Message Store + Dev Logger implemented)
 
 ## Core Features
 - **Chunk Selector — Store Selected Lines (Editor Context Menu)**: Right-click selected lines in any editor to save them into an array for later use in HarnessKit.
@@ -18,11 +18,24 @@ This document outlines the planned and implemented features for the VS Code plug
   - [src/extension.ts](./src/extension.md)
   - [src/ui/launcher/index.ts](./src/ui/launcher/index.md)
   - [src/ui/launcher/statusBar.ts](./src/ui/launcher/statusBar.md)
-- **Side Panel (Secondary Side Bar)**: Dedicated HarnessKit webview tab docked inside VS Code's right-hand Secondary Side Bar, opened and focused when clicking either launcher trigger (`HarnessKit.openWindow`).
+- **Side Panel (Secondary Side Bar), Top Bar & Prompt Input Composer**: Dedicated HarnessKit webview tab docked inside VS Code's right-hand Secondary Side Bar with a config-driven customizable top bar (`HarnessKit` title + injected `+`, divider, `Chat`, `History`, `Bookmarks`, `Cloud`, and `More` actions) and a config-driven bottom prompt composer (`+ Add`, `Agent`, `Local`, `Default`, multi-line text area, `Efficiency`, settings, `mic`, and circular `↑` Send button). Submitted text is printed in the panel's output area and collected in a session-scoped `MessageStore`.
   - [package.json contributions](./package.md)
   - [src/extension.ts](./src/extension.md)
   - [src/ui/sidePanel/index.ts](./src/ui/sidePanel/index.md)
   - [src/ui/sidePanel/sidePanelProvider.ts](./src/ui/sidePanel/sidePanelProvider.md)
+  - [src/ui/sidePanel/components/topBar/index.ts](./src/ui/sidePanel/components/topBar/index.md)
+  - [src/ui/sidePanel/components/topBar/config.ts](./src/ui/sidePanel/components/topBar/config.md)
+  - [src/ui/sidePanel/components/topBar/icons.ts](./src/ui/sidePanel/components/topBar/icons.md)
+  - [src/ui/sidePanel/components/topBar/styles.ts](./src/ui/sidePanel/components/topBar/styles.md)
+  - [src/ui/sidePanel/components/topBar/markup.ts](./src/ui/sidePanel/components/topBar/markup.md)
+  - [src/ui/sidePanel/components/topBar/script.ts](./src/ui/sidePanel/components/topBar/script.md)
+  - [src/ui/sidePanel/components/promptInput/index.ts](./src/ui/sidePanel/components/promptInput/index.md)
+  - [src/ui/sidePanel/components/promptInput/config.ts](./src/ui/sidePanel/components/promptInput/config.md)
+  - [src/ui/sidePanel/components/promptInput/icons.ts](./src/ui/sidePanel/components/promptInput/icons.md)
+  - [src/ui/sidePanel/components/promptInput/styles.ts](./src/ui/sidePanel/components/promptInput/styles.md)
+  - [src/ui/sidePanel/components/promptInput/markup.ts](./src/ui/sidePanel/components/promptInput/markup.md)
+  - [src/ui/sidePanel/components/promptInput/script.ts](./src/ui/sidePanel/components/promptInput/script.md)
+  - [src/stateStore/messageStore.ts](./src/stateStore/messageStore.md)
 - **Development Logger (Stripped in Production)**: Structured dev-only logger for tracing execution and errors, automatically removed in final production builds via `esbuild`.
   - [src/utils/logger/logger.ts](./src/utils/logger/logger.md)
   - [esbuild.js](./esbuild.md)
