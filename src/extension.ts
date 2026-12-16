@@ -7,7 +7,7 @@ import { registerSidePanel } from './ui/sidePanel';
 import { initLogger, logger } from './utils/logger/logger';
 
 /**
- * Bootstraps the HarnessKit extension when VS Code activates it for the first time.
+ * Bootstraps the Zolari extension when VS Code activates it for the first time.
  * Calls {@link initLogger} before registering commands via `vscode.commands.registerCommand`,
  * wiring up {@link registerChunkSelector}, registering the Secondary Side Bar view via
  * {@link registerSidePanel}, and setting up the plugin launcher UI via {@link registerLauncher},
@@ -20,15 +20,15 @@ import { initLogger, logger } from './utils/logger/logger';
  */
 export function activate(context: vscode.ExtensionContext) {
 	initLogger(context);
-	logger.info('extension', 'HarnessKit extension activated');
+	logger.info('extension', 'Zolari extension activated');
 
 	// The command has been defined in the package.json file
 	// Now provide the implementation of the command with registerCommand
 	// The commandId parameter must match the command field in package.json
-	const disposable = vscode.commands.registerCommand('HarnessKit.helloWorld', () => {
+	const disposable = vscode.commands.registerCommand('Zolari.helloWorld', () => {
 		// The code you place here will be executed every time your command is executed
 		// Display a message box to the user
-		vscode.window.showInformationMessage('Hello World from HarnessKit!');
+		vscode.window.showInformationMessage('Hello World from Zolari!');
 	});
 
 	context.subscriptions.push(disposable);
@@ -38,5 +38,5 @@ export function activate(context: vscode.ExtensionContext) {
 	registerLauncher(context);
 }
 
-/** Cleans up resources when VS Code deactivates the HarnessKit extension. */
+/** Cleans up resources when VS Code deactivates the Zolari extension. */
 export function deactivate() {}

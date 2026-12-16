@@ -1,10 +1,10 @@
 # `src/ui/sidePanel/sidePanelProvider.ts`
 
 ## Purpose
-Implements `vscode.WebviewViewProvider` to render and manage the HarnessKit UI inside the Secondary Side Bar webview, composing the `topBar` and `promptInput` UI components and routing user submissions and top bar actions to `MessageStore` and the extension host.
+Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI inside the Secondary Side Bar webview, composing the `topBar` and `promptInput` UI components and routing user submissions and top bar actions to `MessageStore` and the extension host.
 
 ## Exports
-- `HarnessKitSidePanelProvider` (implements `vscode.WebviewViewProvider`)
+- `ZolariSidePanelProvider` (implements `vscode.WebviewViewProvider`)
 
 ## Class Members
 - `private readonly extensionUri: vscode.Uri` — extension root URI used to configure `localResourceRoots`.
@@ -15,7 +15,7 @@ Implements `vscode.WebviewViewProvider` to render and manage the HarnessKit UI i
 - `constructor(extensionUri: vscode.Uri, messageStore: MessageStore, promptInputConfig?: PromptInputConfig, topBarConfig?: TopBarConfig)` — stores `extensionUri`, `messageStore`, and optional `promptInputConfig` and `topBarConfig`.
 - `getMessageStore(): MessageStore` — returns the session-scoped `MessageStore` backing this side panel.
 - `getTopBarConfig(): TopBarConfig` — returns the active declarative top bar configuration.
-- `isVisible(): boolean` — returns whether the HarnessKit side panel webview (`this.webviewView?.visible`) is currently visible.
+- `isVisible(): boolean` — returns whether the Zolari side panel webview (`this.webviewView?.visible`) is currently visible.
 - `updatePromptInputConfig(config: PromptInputConfig): void` — updates `promptInputConfig` and posts `{ type: 'updateConfig', config }` to the active webview so toolbar options can be added, removed, or toggled at runtime.
 - `updateTopBarConfig(config: TopBarConfig): void` — updates `topBarConfig` and posts `{ type: 'updateTopBarConfig', config }` to the active webview so top bar items can be added, removed, reordered, or toggled at runtime.
 - `setTopBarActiveItem(actionId: string): void` — updates the active tab selection in `topBarConfig` and posts `{ type: 'setTopBarActiveItem', actionId }` to the active webview.
@@ -28,14 +28,14 @@ Implements `vscode.WebviewViewProvider` to render and manage the HarnessKit UI i
 - `private createNonce(): string` — generates a cryptographically random 32-character nonce via `crypto.randomBytes(16).toString('hex')` for the Content Security Policy.
 
 ## Behavior
-1. When VS Code first displays `HarnessKit.sidePanelView`, `resolveWebviewView` runs:
+1. When VS Code first displays `Zolari.sidePanelView`, `resolveWebviewView` runs:
    - Saves `this.webviewView = webviewView`.
    - Sets `webviewView.webview.options = { enableScripts: true, localResourceRoots: [this.extensionUri] }`.
    - Assigns `webviewView.webview.html = this.getHtmlForWebview(webviewView.webview)`.
    - Registers `webviewView.webview.onDidReceiveMessage(...)` to route incoming messages to `handleWebviewMessage`, disposing the listener when `webviewView` is disposed.
    - Registers `webviewView.onDidDispose` to dispose the message subscription, clear `this.webviewView`, and log disposal via `logger.debug('ui:sidePanel', ...)`.
-   - Logs resolution via `logger.info('ui:sidePanel', 'HarnessKit side panel view resolved')`.
-2. Initial HTML renders a full-height flex column VS Code-themed HarnessKit shell using native `--vscode-*` CSS variables and loads external bundled component stylesheets and scripts via `getTopBarStyles(webview, this.extensionUri)`, `getTopBarMarkup(this.topBarConfig)`, and `getTopBarScript(webview, this.extensionUri, nonce, this.topBarConfig)` from `src/ui/sidePanel/components/topBar/index.ts`, alongside `getPromptInputStyles(webview, this.extensionUri)`, `getPromptInputMarkup(this.promptInputConfig)`, and `getPromptInputScript(webview, this.extensionUri, nonce, this.promptInputConfig)` from `src/ui/sidePanel/components/promptInput/index.ts`.
+   - Logs resolution via `logger.info('ui:sidePanel', 'Zolari side panel view resolved')`.
+2. Initial HTML renders a full-height flex column VS Code-themed Zolari shell using native `--vscode-*` CSS variables and loads external bundled component stylesheets and scripts via `getTopBarStyles(webview, this.extensionUri)`, `getTopBarMarkup(this.topBarConfig)`, and `getTopBarScript(webview, this.extensionUri, nonce, this.topBarConfig)` from `src/ui/sidePanel/components/topBar/index.ts`, alongside `getPromptInputStyles(webview, this.extensionUri)`, `getPromptInputMarkup(this.promptInputConfig)`, and `getPromptInputScript(webview, this.extensionUri, nonce, this.promptInputConfig)` from `src/ui/sidePanel/components/promptInput/index.ts`.
 3. Enforces a strict `<meta http-equiv="Content-Security-Policy">` header (`default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';`).
 4. Message routing in `handleWebviewMessage`:
    - `ready`: calls `postMessagesSync()` to send `{ type: 'syncMessages', messages: this.messageStore.getMessages() }` to the webview.
@@ -44,5 +44,5 @@ Implements `vscode.WebviewViewProvider` to render and manage the HarnessKit UI i
    - `topBarAction`: syncs active tab/toggle state into `this.topBarConfig` and logs via `logger.debug('ui:sidePanel', ...)` as an extension point for top bar actions (`new-chat`, `chat`, `history`, `bookmarks`, `cloud`, `more`, or any custom injected item).
 
 ## Notes & Edge Cases
-- `resolveWebviewView` is called lazily by VS Code the first time the view becomes visible (e.g., when the user clicks the editor title bar `HK` button or the bottom status bar `HarnessKit` link).
+- `resolveWebviewView` is called lazily by VS Code the first time the view becomes visible (e.g., when the user clicks the editor title bar logo button or the bottom status bar `Zolari` link).
 - With `retainContextWhenHidden: true` set during registration, switching tabs inside the Secondary Side Bar keeps the webview alive instead of tearing it down on every switch.

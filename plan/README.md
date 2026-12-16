@@ -7,18 +7,18 @@ This document outlines the planned and implemented features for the VS Code plug
 - **Status**: In development (Chunk Selector + Plugin Launcher + Side Panel & Prompt Input Composer + Message Store + Dev Logger implemented)
 
 ## Core Features
-- **Chunk Selector — Store Selected Lines (Editor Context Menu)**: Right-click selected lines in any editor to save them into an array for later use in HarnessKit.
+- **Chunk Selector — Store Selected Lines (Editor Context Menu)**: Right-click selected lines in any editor to save them into an array for later use in Zolari.
   - [package.json contributions](./package.md)
   - [src/extension.ts](./src/extension.md)
   - [src/chunkSelector/index.ts](./src/chunkSelector/index.md)
   - [src/chunkSelector/storeSelectedLines.ts](./src/chunkSelector/storeSelectedLines.md)
   - [src/stateStore/lineStore.ts](./src/stateStore/lineStore.md)
-- **Plugin Launcher — Editor Title Logo & Status Bar Link**: Show the HarnessKit SVG logo (`resources/icon.svg`) in the top-right editor title bar (`editor/title`) and the `HarnessKit` name in the bottom-right status bar (next to `Ln/Col`), both triggering `HarnessKit.openWindow` to toggle the HarnessKit Secondary Side Bar.
+- **Plugin Launcher — Editor Title Logo & Status Bar Link**: Show the Zolari SVG logo (`resources/icon.svg`) in the top-right editor title bar (`editor/title`) and the `Zolari` name in the bottom-right status bar (next to `Ln/Col`), both triggering `Zolari.openWindow` to toggle the Zolari Secondary Side Bar.
   - [package.json contributions](./package.md)
   - [src/extension.ts](./src/extension.md)
   - [src/ui/launcher/index.ts](./src/ui/launcher/index.md)
   - [src/ui/launcher/statusBar.ts](./src/ui/launcher/statusBar.md)
-- **Side Panel (Secondary Side Bar), Top Bar & Prompt Input Composer**: Dedicated HarnessKit webview tab docked inside VS Code's right-hand Secondary Side Bar with a config-driven customizable top bar (`HarnessKit` title + injected `+`, divider, `Chat`, `History`, `Bookmarks`, `Cloud`, and `More` actions) and a config-driven bottom prompt composer (`+ Add`, `Agent`, `Local`, `Default`, multi-line text area, `Efficiency`, settings, `mic`, and circular `↑` Send button). Submitted text is printed in the panel's output area and collected in a session-scoped `MessageStore`.
+- **Side Panel (Secondary Side Bar), Top Bar & Prompt Input Composer**: Dedicated Zolari webview tab docked inside VS Code's right-hand Secondary Side Bar with a config-driven customizable top bar (`Zolari` title + injected `+`, divider, `Chat`, `History`, `Bookmarks`, `Cloud`, and `More` actions) and a config-driven bottom prompt composer (`+ Add`, `Agent`, `Local`, `Default`, multi-line text area, `Efficiency`, settings, `mic`, and circular `↑` Send button). Submitted text is printed in the panel's output area and collected in a session-scoped `MessageStore`.
   - [package.json contributions](./package.md)
   - [src/extension.ts](./src/extension.md)
   - [src/ui/sidePanel/index.ts](./src/ui/sidePanel/index.md)

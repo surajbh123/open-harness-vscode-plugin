@@ -29,7 +29,7 @@ type SidePanelExtensionToWebviewMessage =
 	| ExtensionToWebviewMessage
 	| TopBarExtensionToWebviewMessage;
 
-export class HarnessKitSidePanelProvider implements vscode.WebviewViewProvider {
+export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 	/** Extension root URI used to scope webview local resource access. */
 	private readonly extensionUri: vscode.Uri;
 
@@ -68,7 +68,7 @@ export class HarnessKitSidePanelProvider implements vscode.WebviewViewProvider {
 		return this.topBarConfig;
 	}
 
-	/** Returns whether the HarnessKit side panel webview is currently visible. */
+	/** Returns whether the Zolari side panel webview is currently visible. */
 	public isVisible(): boolean {
 		return Boolean(this.webviewView?.visible);
 	}
@@ -97,13 +97,13 @@ export class HarnessKitSidePanelProvider implements vscode.WebviewViewProvider {
 	}
 
 	/**
-	 * Configures and renders the HarnessKit webview inside VS Code's Secondary Side Bar
+	 * Configures and renders the Zolari webview inside VS Code's Secondary Side Bar
 	 * when the view becomes visible for the first time. Sets webview script permissions,
 	 * applies a nonce-based CSP HTML shell embedding the prompt input component, wires
 	 * webview message listeners to {@link MessageStore}, and registers disposal cleanup.
 	 *
 	 * @example
-	 * vscode.window.registerWebviewViewProvider('HarnessKit.sidePanelView', provider);
+	 * vscode.window.registerWebviewViewProvider('Zolari.sidePanelView', provider);
 	 *
 	 * @see https://code.visualstudio.com/api/references/vscode-api#WebviewViewProvider
 	 */
@@ -130,10 +130,10 @@ export class HarnessKitSidePanelProvider implements vscode.WebviewViewProvider {
 		webviewView.onDidDispose(() => {
 			messageSubscription.dispose();
 			this.webviewView = undefined;
-			logger.debug('ui:sidePanel', 'HarnessKit side panel view disposed');
+			logger.debug('ui:sidePanel', 'Zolari side panel view disposed');
 		});
 
-		logger.info('ui:sidePanel', 'HarnessKit side panel view resolved');
+		logger.info('ui:sidePanel', 'Zolari side panel view resolved');
 	}
 
 	/**
@@ -238,7 +238,7 @@ export class HarnessKitSidePanelProvider implements vscode.WebviewViewProvider {
 	<meta charset="UTF-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 	<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';" />
-	<title>HarnessKit</title>
+	<title>Zolari</title>
 	<style>
 		:root {
 			color-scheme: light dark;

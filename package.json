@@ -1,6 +1,6 @@
 {
-  "name": "HarnessKit",
-  "displayName": "HarnessKit",
+  "name": "zolari",
+  "displayName": "Zolari",
   "description": "",
   "version": "0.0.1",
   "engines": {
@@ -16,18 +16,18 @@
   "contributes": {
     "commands": [
       {
-        "command": "HarnessKit.helloWorld",
+        "command": "Zolari.helloWorld",
         "title": "Hello World"
       },
       {
-        "command": "HarnessKit.storeSelectedLines",
+        "command": "Zolari.storeSelectedLines",
         "title": "Store Selected Lines",
-        "category": "HarnessKit"
+        "category": "Zolari"
       },
       {
-        "command": "HarnessKit.openWindow",
-        "title": "Toggle HarnessKit",
-        "category": "HarnessKit",
+        "command": "Zolari.openWindow",
+        "title": "Toggle Zolari",
+        "category": "Zolari",
         "icon": {
           "light": "resources/icon.svg",
           "dark": "resources/icon.svg"
@@ -37,14 +37,14 @@
     "menus": {
       "editor/context": [
         {
-          "command": "HarnessKit.storeSelectedLines",
+          "command": "Zolari.storeSelectedLines",
           "when": "editorHasSelection",
-          "group": "HarnessKit@1"
+          "group": "Zolari@1"
         }
       ],
       "editor/title": [
         {
-          "command": "HarnessKit.openWindow",
+          "command": "Zolari.openWindow",
           "group": "navigation@1"
         }
       ]
@@ -52,18 +52,18 @@
     "viewsContainers": {
       "secondarySidebar": [
         {
-          "id": "harnesskit-side-panel",
-          "title": "HarnessKit",
+          "id": "zolari-side-panel",
+          "title": "Zolari",
           "icon": "resources/icon.svg"
         }
       ]
     },
     "views": {
-      "harnesskit-side-panel": [
+      "zolari-side-panel": [
         {
           "type": "webview",
-          "id": "HarnessKit.sidePanelView",
-          "name": "HarnessKit"
+          "id": "Zolari.sidePanelView",
+          "name": "Zolari"
         }
       ]
     }

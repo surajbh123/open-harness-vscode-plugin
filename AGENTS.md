@@ -12,7 +12,7 @@ Read [plan/AGENTS.md](./plan/AGENTS.md) too — it covers the `plan/` folder con
 - **`plan/ideas/`** — Files and folders inside [plan/ideas/](./plan/ideas) do **not** follow any repository rules (no plan ↔ code sync, no `plan/README.md` updates, no logger/lint/typecheck/JSDoc requirements). Treat it as a free scratchpad for prototypes, experiments, and rough ideas.
 
 ## Project
-- VS Code extension **HarnessKit** (`ai-plugin`), written in TypeScript and bundled with `esbuild`.
+- VS Code extension **Zolari** (`ai-plugin`), written in TypeScript and bundled with `esbuild`.
 
 ## ⚠️ Plan ↔ Code Sync (MANDATORY on EVERY Code Change)
 **Do not skip this. Do not defer it. Do not finish a task without it.**

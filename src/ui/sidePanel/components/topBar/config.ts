@@ -26,7 +26,7 @@ export type TopBarExtensionToWebviewMessage =
 	| { type: 'setTopBarActiveItem'; actionId: string };
 
 export const DEFAULT_TOP_BAR_CONFIG: TopBarConfig = {
-	title: 'HarnessKit',
+	title: 'Zolari',
 	items: [
 		{
 			id: 'new-chat',

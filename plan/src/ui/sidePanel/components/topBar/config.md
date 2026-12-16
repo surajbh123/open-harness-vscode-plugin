@@ -13,7 +13,7 @@ Defines the declarative configuration types, webview ↔ extension message proto
   - `{ type: 'updateTopBarConfig'; config: TopBarConfig }`
   - `{ type: 'setTopBarActiveItem'; actionId: string }`
 - `DEFAULT_TOP_BAR_CONFIG: TopBarConfig`:
-  - `title`: `'HarnessKit'`
+  - `title`: `'Zolari'`
   - `items`:
     - `new-chat` (`action`, `plus` icon, tooltip `'New chat'`)
     - `divider-primary` (`divider`)

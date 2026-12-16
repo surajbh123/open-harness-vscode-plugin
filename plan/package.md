@@ -1,46 +1,50 @@
 # `package.json` Contributions
 
 ## Purpose
-Define VS Code activation events, commands, and menu entries for HarnessKit features (Chunk Selector and Plugin Launcher).
+Define VS Code activation events, commands, and menu entries for Zolari features (Chunk Selector and Plugin Launcher).
+
+## Package Metadata
+- **`name`**: `zolari`
+- **`displayName`**: `Zolari`
 
 ## `activationEvents`
-- **`onStartupFinished`** — activates the extension after VS Code startup finishes so the bottom status bar launcher (`HarnessKit`) appears immediately without slowing down startup.
+- **`onStartupFinished`** — activates the extension after VS Code startup finishes so the bottom status bar launcher (`Zolari`) appears immediately without slowing down startup.
 
 ## Contributions
 
 ### `contributes.commands`
-- **`HarnessKit.helloWorld`**
+- **`Zolari.helloWorld`**
   - **Title**: `Hello World`
-- **`HarnessKit.storeSelectedLines`**
+- **`Zolari.storeSelectedLines`**
   - **Title**: `Store Selected Lines`
-  - **Category**: `HarnessKit`
-- **`HarnessKit.openWindow`**
-  - **Title**: `Toggle HarnessKit`
-  - **Category**: `HarnessKit`
+  - **Category**: `Zolari`
+- **`Zolari.openWindow`**
+  - **Title**: `Toggle Zolari`
+  - **Category**: `Zolari`
   - **Icon**: `{ "light": "resources/icon.svg", "dark": "resources/icon.svg" }` (uses `resources/icon.svg` for the editor title bar logo)
 
 ### `contributes.menus`
 - **`editor/context`**
-  - **Command**: `HarnessKit.storeSelectedLines`
+  - **Command**: `Zolari.storeSelectedLines`
   - **When**: `editorHasSelection` (only shown when the user has selected text/lines in the active editor)
-  - **Group**: `HarnessKit@1`
+  - **Group**: `Zolari@1`
 - **`editor/title`**
-  - **Command**: `HarnessKit.openWindow`
-  - **Group**: `navigation@1` (displays the HarnessKit logo inline in the top-right editor title bar whenever an editor is open; clicking it triggers `HarnessKit.openWindow`)
+  - **Command**: `Zolari.openWindow`
+  - **Group**: `navigation@1` (displays the Zolari logo inline in the top-right editor title bar whenever an editor is open; clicking it triggers `Zolari.openWindow`)
 
 ### `contributes.viewsContainers`
 - **`secondarySidebar`**
-  - **ID**: `harnesskit-side-panel` (must match VS Code's `/^[a-z0-9_-]+$/i` container ID rule — dots are rejected)
-  - **Title**: `HarnessKit`
+  - **ID**: `zolari-side-panel` (must match VS Code's `/^[a-z0-9_-]+$/i` container ID rule — dots are rejected)
+  - **Title**: `Zolari`
   - **Icon**: `resources/icon.svg`
-  - Docks the HarnessKit tab directly in VS Code's right-hand Secondary Side Bar alongside built-in tabs such as `Chat`.
+  - Docks the Zolari tab directly in VS Code's right-hand Secondary Side Bar alongside built-in tabs such as `Chat`.
 
 ### `contributes.views`
-- **`harnesskit-side-panel`**
+- **`zolari-side-panel`**
   - **Type**: `webview`
-  - **ID**: `HarnessKit.sidePanelView`
-  - **Name**: `HarnessKit`
-  - Automatically exposes VS Code's `HarnessKit.sidePanelView.focus` command used by `HarnessKit.openWindow` to reveal and focus the side panel.
+  - **ID**: `Zolari.sidePanelView`
+  - **Name**: `Zolari`
+  - Automatically exposes VS Code's `Zolari.sidePanelView.focus` command used by `Zolari.openWindow` to reveal and focus the side panel.
 
 ## Scripts
 - `check-types`: runs `tsc --noEmit && tsc -p tsconfig.webview.json --noEmit` to type-check both the Node extension host and browser-targeted webview `client.ts` files.

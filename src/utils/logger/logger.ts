@@ -77,14 +77,14 @@ function writeLog(level: LogLevel, scope: string, message: string, data?: unknow
 		try {
 			fs.appendFileSync(logFilePath, `${formatted}\n`, 'utf8');
 		} catch (fileError) {
-			console.error('[HarnessKit] Failed to write to dev log file:', fileError);
+			console.error('[Zolari] Failed to write to dev log file:', fileError);
 		}
 	}
 }
 
 /**
- * Initializes the `HarnessKit` output channel via `vscode.window.createOutputChannel` and
- * prepares `harnesskit-dev.log` inside `context.logUri.fsPath` using `fs.mkdirSync`.
+ * Initializes the `Zolari` output channel via `vscode.window.createOutputChannel` and
+ * prepares `zolari-dev.log` inside `context.logUri.fsPath` using `fs.mkdirSync`.
  * Registers the channel on `context.subscriptions` for automatic disposal, disables file
  * logging gracefully if directory creation fails, and no-ops outside `__DEV__` builds.
  *
@@ -99,16 +99,16 @@ export function initLogger(context: vscode.ExtensionContext): void {
 		return;
 	}
 
-	outputChannel = vscode.window.createOutputChannel('HarnessKit');
+	outputChannel = vscode.window.createOutputChannel('Zolari');
 	context.subscriptions.push(outputChannel);
 
 	try {
 		const logDir = context.logUri.fsPath;
 		fs.mkdirSync(logDir, { recursive: true });
-		logFilePath = path.join(logDir, 'harnesskit-dev.log');
+		logFilePath = path.join(logDir, 'zolari-dev.log');
 	} catch (error) {
 		logFilePath = undefined;
-		console.error('[HarnessKit] Failed to initialize dev log file:', error);
+		console.error('[Zolari] Failed to initialize dev log file:', error);
 	}
 
 	writeLog('INFO', 'logger', 'Development logger initialized', logFilePath ? { logFilePath } : undefined);

@@ -30,7 +30,7 @@ declare global {
 	const titleEl = document.getElementById('hk-topbar-title');
 	const actionsEl = document.getElementById('hk-topbar-actions');
 
-	let currentTopBarConfig: TopBarConfig = bootstrap.config ?? { title: 'HarnessKit', items: [] };
+	let currentTopBarConfig: TopBarConfig = bootstrap.config ?? { title: 'Zolari', items: [] };
 	const topBarIcons: Record<string, string> = bootstrap.icons ?? {};
 
 	/** Resolves an icon key or raw SVG string into SVG markup for a top bar button. */
@@ -81,7 +81,7 @@ declare global {
 	function renderTopBar(config: TopBarConfig): void {
 		currentTopBarConfig = config;
 		if (titleEl) {
-			titleEl.textContent = config.title || 'HarnessKit';
+			titleEl.textContent = config.title || 'Zolari';
 		}
 		if (!actionsEl) {
 			return;

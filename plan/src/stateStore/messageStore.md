@@ -1,7 +1,7 @@
 # `src/stateStore/messageStore.ts`
 
 ## Purpose
-Central in-memory store in `stateStore` that collects and holds messages submitted by the user from the HarnessKit Side Panel prompt composer during the current session.
+Central in-memory store in `stateStore` that collects and holds messages submitted by the user from the Zolari Side Panel prompt composer during the current session.
 
 ## Data Structure
 ```ts
