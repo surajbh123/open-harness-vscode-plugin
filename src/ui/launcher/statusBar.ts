@@ -22,7 +22,7 @@ export function createLauncherStatusBarItem(commandId?: string): vscode.StatusBa
 
 	statusBarItem.name = 'HarnessKit';
 	statusBarItem.text = 'HarnessKit';
-	statusBarItem.tooltip = 'Open HarnessKit';
+	statusBarItem.tooltip = 'Toggle HarnessKit';
 
 	if (commandId) {
 		statusBarItem.command = commandId;

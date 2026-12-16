@@ -15,6 +15,7 @@ Implements `vscode.WebviewViewProvider` to render and manage the HarnessKit UI i
 - `constructor(extensionUri: vscode.Uri, messageStore: MessageStore, promptInputConfig?: PromptInputConfig, topBarConfig?: TopBarConfig)` — stores `extensionUri`, `messageStore`, and optional `promptInputConfig` and `topBarConfig`.
 - `getMessageStore(): MessageStore` — returns the session-scoped `MessageStore` backing this side panel.
 - `getTopBarConfig(): TopBarConfig` — returns the active declarative top bar configuration.
+- `isVisible(): boolean` — returns whether the HarnessKit side panel webview (`this.webviewView?.visible`) is currently visible.
 - `updatePromptInputConfig(config: PromptInputConfig): void` — updates `promptInputConfig` and posts `{ type: 'updateConfig', config }` to the active webview so toolbar options can be added, removed, or toggled at runtime.
 - `updateTopBarConfig(config: TopBarConfig): void` — updates `topBarConfig` and posts `{ type: 'updateTopBarConfig', config }` to the active webview so top bar items can be added, removed, reordered, or toggled at runtime.
 - `setTopBarActiveItem(actionId: string): void` — updates the active tab selection in `topBarConfig` and posts `{ type: 'setTopBarActiveItem', actionId }` to the active webview.

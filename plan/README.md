@@ -13,7 +13,7 @@ This document outlines the planned and implemented features for the VS Code plug
   - [src/chunkSelector/index.ts](./src/chunkSelector/index.md)
   - [src/chunkSelector/storeSelectedLines.ts](./src/chunkSelector/storeSelectedLines.md)
   - [src/stateStore/lineStore.ts](./src/stateStore/lineStore.md)
-- **Plugin Launcher — Editor Title Logo & Status Bar Link**: Show the HarnessKit SVG logo (`resources/icon.svg`) in the top-right editor title bar (`editor/title`) and the `HarnessKit` name in the bottom-right status bar (next to `Ln/Col`), both triggering `HarnessKit.openWindow` to open the HarnessKit Secondary Side Bar.
+- **Plugin Launcher — Editor Title Logo & Status Bar Link**: Show the HarnessKit SVG logo (`resources/icon.svg`) in the top-right editor title bar (`editor/title`) and the `HarnessKit` name in the bottom-right status bar (next to `Ln/Col`), both triggering `HarnessKit.openWindow` to toggle the HarnessKit Secondary Side Bar.
   - [package.json contributions](./package.md)
   - [src/extension.ts](./src/extension.md)
   - [src/ui/launcher/index.ts](./src/ui/launcher/index.md)

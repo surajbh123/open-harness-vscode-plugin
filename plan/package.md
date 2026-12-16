@@ -15,7 +15,7 @@ Define VS Code activation events, commands, and menu entries for HarnessKit feat
   - **Title**: `Store Selected Lines`
   - **Category**: `HarnessKit`
 - **`HarnessKit.openWindow`**
-  - **Title**: `Open HarnessKit`
+  - **Title**: `Toggle HarnessKit`
   - **Category**: `HarnessKit`
   - **Icon**: `{ "light": "resources/icon.svg", "dark": "resources/icon.svg" }` (uses `resources/icon.svg` for the editor title bar logo)
 

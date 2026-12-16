@@ -68,6 +68,11 @@ export class HarnessKitSidePanelProvider implements vscode.WebviewViewProvider {
 		return this.topBarConfig;
 	}
 
+	/** Returns whether the HarnessKit side panel webview is currently visible. */
+	public isVisible(): boolean {
+		return Boolean(this.webviewView?.visible);
+	}
+
 	/** Updates the customizable prompt input configuration and syncs it to the active webview. */
 	public updatePromptInputConfig(config: PromptInputConfig): void {
 		this.promptInputConfig = config;

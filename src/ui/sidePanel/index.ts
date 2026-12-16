@@ -6,6 +6,9 @@ import { HarnessKitSidePanelProvider } from './sidePanelProvider';
 export const SIDE_PANEL_CONTAINER_ID = 'harnesskit-side-panel';
 export const SIDE_PANEL_VIEW_ID = 'HarnessKit.sidePanelView';
 export const SIDE_PANEL_FOCUS_COMMAND = `${SIDE_PANEL_VIEW_ID}.focus`;
+export const SIDE_PANEL_CLOSE_COMMAND = 'workbench.action.closeAuxiliaryBar';
+
+let activeSidePanelProvider: HarnessKitSidePanelProvider | undefined;
 
 export { MessageStore, PromptOptionValue, UserMessage } from '../../stateStore/messageStore';
 export {
@@ -46,7 +49,15 @@ export function registerSidePanel(context: vscode.ExtensionContext): HarnessKitS
 		}
 	);
 
-	context.subscriptions.push(providerDisposable);
+	activeSidePanelProvider = provider;
+
+	context.subscriptions.push(providerDisposable, {
+		dispose: () => {
+			if (activeSidePanelProvider === provider) {
+				activeSidePanelProvider = undefined;
+			}
+		},
+	});
 	logger.debug('ui:sidePanel', 'Registered HarnessKit side panel provider', {
 		containerId: SIDE_PANEL_CONTAINER_ID,
 		viewId: SIDE_PANEL_VIEW_ID,
@@ -61,4 +72,25 @@ export async function openSidePanel(): Promise<void> {
 		command: SIDE_PANEL_FOCUS_COMMAND,
 	});
 	await vscode.commands.executeCommand(SIDE_PANEL_FOCUS_COMMAND);
+}
+
+/** Closes VS Code's Secondary Side Bar hosting the HarnessKit view. */
+export async function closeSidePanel(): Promise<void> {
+	logger.debug('ui:sidePanel', 'Closing HarnessKit side panel', {
+		command: SIDE_PANEL_CLOSE_COMMAND,
+	});
+	await vscode.commands.executeCommand(SIDE_PANEL_CLOSE_COMMAND);
+}
+
+/**
+ * Toggles the HarnessKit Secondary Side Bar view: closes the Secondary Side Bar when
+ * HarnessKit is currently visible, otherwise opens and focuses the HarnessKit view.
+ */
+export async function toggleSidePanel(): Promise<void> {
+	if (activeSidePanelProvider?.isVisible()) {
+		await closeSidePanel();
+		return;
+	}
+
+	await openSidePanel();
 }
