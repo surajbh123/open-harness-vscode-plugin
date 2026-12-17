@@ -4,7 +4,7 @@ This document outlines the planned and implemented features for the VS Code plug
 
 ## Overview
 - **Project**: VS Code Plugin (`ai-plugin`)
-- **Status**: In development (Chunk Selector + Plugin Launcher + Side Panel (Top Bar, Chat with Unified Context Referencing `@`/`@F:`/`@@` & Attached Context Tray, & Bookmarks) + Prompt Input Composer + Line, Context, Bookmark, Message & Conversation Stores + Universal Agent Harness Core & ACP Runtime + Dev Logger implemented)
+- **Status**: In development (Chunk Selector + Plugin Launcher + Side Panel (Top Bar, Chat with Unified Context Referencing `@`/`@F:`/`@@`, Attached Context Tray, Dynamic Agent/Mode/Model Dropdowns & Live Streaming Assistant Turns, & Bookmarks) + Prompt Input Composer + Line, Context, Bookmark, Message & Conversation Stores + Universal Agent Harness Core & ACP Runtime + Dev Logger implemented)
 
 ## Core Features
 - **Chunk Selector — Zolari Selection Submenu (Editor Context Menu)**: Right-click selected lines in any editor and open the **Zolari** submenu to choose **Add Selection to Chat** (attaches the selection as a code chip in the Zolari Chat composer via `LineStore`) or **Add Selection to Bookmarks** (saves the selection into `BookmarkStore` and syncs the Zolari Bookmarks view).
@@ -28,6 +28,7 @@ This document outlines the planned and implemented features for the VS Code plug
   - [src/stateStore/context/contextStore.ts](./src/stateStore/context/contextStore.md)
   - [src/ui/sidePanel/index.ts](./src/ui/sidePanel/index.md)
   - [src/ui/sidePanel/sidePanelProvider.ts](./src/ui/sidePanel/sidePanelProvider.md)
+  - [src/ui/sidePanel/harnessMessageHandler.ts](./src/ui/sidePanel/harnessMessageHandler.md)
   - [src/ui/sidePanel/bookmarksMessageHandler.ts](./src/ui/sidePanel/bookmarksMessageHandler.md)
   - [src/ui/sidePanel/context/index.ts](./src/ui/sidePanel/context/index.md)
   - [src/ui/sidePanel/context/workspaceIndex.ts](./src/ui/sidePanel/context/workspaceIndex.md)
@@ -65,6 +66,7 @@ This document outlines the planned and implemented features for the VS Code plug
   - [src/ui/sidePanel/components/promptInput/client/messages/inlineRefsRenderer.ts](./src/ui/sidePanel/components/promptInput/client/messages/inlineRefsRenderer.md)
   - [src/ui/sidePanel/components/promptInput/client/messages/referenceRowsRenderer.ts](./src/ui/sidePanel/components/promptInput/client/messages/referenceRowsRenderer.md)
   - [src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts](./src/ui/sidePanel/components/promptInput/client/messages/messageListController.md)
+  - [src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts](./src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.md)
   - [src/ui/sidePanel/components/bookmarks/index.ts](./src/ui/sidePanel/components/bookmarks/index.md)
   - [src/ui/sidePanel/components/bookmarks/config.ts](./src/ui/sidePanel/components/bookmarks/config.md)
   - [src/ui/sidePanel/components/bookmarks/icons.ts](./src/ui/sidePanel/components/bookmarks/icons.md)

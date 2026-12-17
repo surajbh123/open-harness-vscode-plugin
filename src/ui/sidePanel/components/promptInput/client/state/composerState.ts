@@ -6,6 +6,7 @@ import type {
 import type { PromptOptionValue } from '../../../../../../stateStore/messageStore';
 import type {
 	ContextDisplayMode,
+	HarnessStateSnapshot,
 	PromptInputConfig,
 	WebviewToExtensionMessage,
 } from '../../config';
@@ -42,6 +43,32 @@ export interface MentionPickerState {
 	lines: ContextSearchCandidate[];
 }
 
+/** Client-side harness state synchronized from the extension host via `syncHarnessState`. */
+export type HarnessClientState = HarnessStateSnapshot;
+
+/** Creates a baseline disconnected {@link HarnessClientState}. */
+export function createInitialHarnessClientState(): HarnessClientState {
+	return {
+		availableHarnesses: [],
+		capabilities: {
+			midTurnCancel: false,
+			midTurnSteer: false,
+			dynamicModels: false,
+			dynamicModes: false,
+			dynamicEffortLevels: false,
+			remoteExecution: false,
+			imageInput: false,
+			audioInput: false,
+			contextWindowUsage: false,
+		},
+		models: [],
+		modes: [],
+		effortLevels: [],
+		slashCommands: [],
+		connectionState: 'disconnected',
+	};
+}
+
 /** Shared mutable webview state accessed across composer, context tray, mention picker, and messages. */
 export interface ComposerState {
 	config: PromptInputConfig;
@@ -52,6 +79,8 @@ export interface ComposerState {
 	trackedMentions: TrackedMention[];
 	lastTextareaValue: string;
 	picker: MentionPickerState;
+	harness: HarnessClientState;
+	openOptionDropdownId: string | null;
 }
 
 /** Creates an initialized {@link ComposerState} from bootstrap config and icon SVG records. */
@@ -79,5 +108,7 @@ export function createComposerState(
 			files: [],
 			lines: [],
 		},
+		harness: createInitialHarnessClientState(),
+		openOptionDropdownId: null,
 	};
 }

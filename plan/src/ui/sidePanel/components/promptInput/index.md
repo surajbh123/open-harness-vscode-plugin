@@ -1,11 +1,11 @@
 # `src/ui/sidePanel/components/promptInput/index.ts`
 
 ## Purpose
-Barrel entry point for the `promptInput` component, exporting its declarative config/message types, inline icons, HTML markup builder, script loader, and stylesheet helper.
+Public barrel export for the `promptInput` component (declarative config, harness IPC view types, icons, HTML markup, styles, and webview script loader).
 
 ## Exports
-- From `./config`: `ContextDisplayMode`, `DEFAULT_PROMPT_INPUT_CONFIG`, `ExtensionToWebviewMessage`, `PromptHeaderHint`, `PromptInputConfig`, `PromptOptionItem`, `PromptOptionVariant`, `WebviewToExtensionMessage`
-- From `./icons`: `PROMPT_INPUT_ICONS`, `getPromptInputIconSvg`
-- From `./markup`: `getPromptInputMarkup`
-- From `./script`: `getPromptInputScript`
-- From `./styles`: `getPromptInputStyles`
+- From `./config`: `ContextDisplayMode`, `DEFAULT_PROMPT_INPUT_CONFIG`, `ExtensionToWebviewMessage`, `HarnessAuthMethodView`, `HarnessCapabilitiesView`, `HarnessConnectionState`, `HarnessOptionChoiceView`, `HarnessStateSnapshot`, `HarnessSummaryView`, `PromptHeaderHint`, `PromptInputConfig`, `PromptOptionItem`, `PromptOptionVariant`, `TurnUsageSnapshot`, `WebviewToExtensionMessage`.
+- From `./icons`: `PROMPT_INPUT_ICONS`, `getPromptInputIconSvg`.
+- From `./markup`: `getPromptInputMarkup`.
+- From `./script`: `getPromptInputScript`.
+- From `./styles`: `getPromptInputStyles`.

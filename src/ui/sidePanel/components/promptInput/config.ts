@@ -13,6 +13,84 @@ import { PromptOptionValue, UserMessage } from '../../../../stateStore/messageSt
 export type PromptOptionVariant = 'dashed' | 'pill' | 'dropdown' | 'icon';
 export type ContextDisplayMode = 'both' | 'tray' | 'chips';
 
+/** Connection lifecycle state reported by the active agent harness to the webview. */
+export type HarnessConnectionState =
+	| 'disconnected'
+	| 'connecting'
+	| 'ready'
+	| 'auth_required'
+	| 'error';
+
+/** Discovery summary for a single configured agent harness shown in the Agent dropdown. */
+export interface HarnessSummaryView {
+	id: string;
+	displayName: string;
+	status: 'available' | 'not_installed' | 'error';
+	version?: string;
+	error?: string;
+}
+
+/** Selectable choice entry for dynamic model, mode, or effort dropdown menus. */
+export interface HarnessOptionChoiceView {
+	id: string;
+	label: string;
+	description?: string;
+}
+
+/** Authentication method offered by a harness when login is required. */
+export interface HarnessAuthMethodView {
+	id: string;
+	name: string;
+	description?: string;
+}
+
+/** Subset of harness capabilities used by the webview composer UI. */
+export interface HarnessCapabilitiesView {
+	midTurnCancel: boolean;
+	midTurnSteer: boolean;
+	dynamicModels: boolean;
+	dynamicModes: boolean;
+	dynamicEffortLevels: boolean;
+	remoteExecution: boolean;
+	imageInput: boolean;
+	audioInput: boolean;
+	contextWindowUsage: boolean;
+}
+
+/** Normalized usage snapshot pushed to the webview during or after a turn. */
+export interface TurnUsageSnapshot {
+	inputTokens: number;
+	cachedInputTokens: number;
+	outputTokens: number;
+	reasoningTokens?: number;
+	costUsd?: number;
+	contextWindowUsed?: number;
+	contextWindowSize?: number;
+}
+
+/** Full harness state snapshot pushed to the webview via `syncHarnessState`. */
+export interface HarnessStateSnapshot {
+	activeHarnessId?: string;
+	availableHarnesses: HarnessSummaryView[];
+	capabilities: HarnessCapabilitiesView;
+	models: HarnessOptionChoiceView[];
+	currentModelId?: string;
+	modes: HarnessOptionChoiceView[];
+	currentModeId?: string;
+	effortLevels: HarnessOptionChoiceView[];
+	currentEffortId?: string;
+	slashCommands: Array<{ name: string; description: string }>;
+	connectionState: HarnessConnectionState;
+	authMethods?: HarnessAuthMethodView[];
+	errorMessage?: string;
+	activeTurn?: {
+		messageId: string;
+		turnId: string;
+		harnessId: string;
+	};
+	contextWindow?: { used: number; size: number };
+}
+
 export interface PromptOptionItem {
 	id: string;
 	label?: string;
@@ -94,6 +172,24 @@ export type WebviewToExtensionMessage =
 			path: string;
 			startLine?: number;
 			endLine?: number;
+	  }
+	| {
+			type: 'selectHarness';
+			harnessId: string;
+	  }
+	| {
+			type: 'setHarnessOption';
+			key: 'model' | 'mode' | 'effort' | string;
+			value: string | boolean;
+	  }
+	| {
+			type: 'cancelActiveTurn';
+			turnId?: string;
+	  }
+	| {
+			type: 'triggerHarnessLogin';
+			harnessId: string;
+			authMethodId?: string;
 	  };
 
 export type ExtensionToWebviewMessage =
@@ -115,6 +211,37 @@ export type ExtensionToWebviewMessage =
 			item: ContextReference;
 			insertInline?: boolean;
 			pendingMentionId?: string;
+	  }
+	| ({ type: 'syncHarnessState' } & HarnessStateSnapshot)
+	| {
+			type: 'turnStarted';
+			messageId: string;
+			turnId: string;
+			harnessId: string;
+			message?: UserMessage;
+	  }
+	| {
+			type: 'assistantTextDelta';
+			messageId: string;
+			delta: string;
+	  }
+	| {
+			type: 'assistantThoughtDelta';
+			messageId: string;
+			delta: string;
+	  }
+	| {
+			type: 'turnUsageUpdated';
+			messageId?: string;
+			usage: TurnUsageSnapshot;
+	  }
+	| {
+			type: 'turnCompleted';
+			messageId: string;
+			turnId: string;
+			status: 'completed' | 'cancelled' | 'error';
+			finalMessage?: UserMessage;
+			errorMessage?: string;
 	  };
 
 export const DEFAULT_PROMPT_INPUT_CONFIG: PromptInputConfig = {
@@ -138,9 +265,10 @@ export const DEFAULT_PROMPT_INPUT_CONFIG: PromptInputConfig = {
 			id: 'agent',
 			label: 'Agent',
 			icon: 'code',
-			variant: 'pill',
-			tooltip: 'Toggle Agent mode',
-			value: true,
+			variant: 'dropdown',
+			tooltip: 'Select agent harness',
+			choices: ['Agent'],
+			value: 'Agent',
 			enabled: true,
 		},
 		{
@@ -156,21 +284,22 @@ export const DEFAULT_PROMPT_INPUT_CONFIG: PromptInputConfig = {
 			id: 'default',
 			label: 'Default',
 			icon: 'shield',
-			variant: 'pill',
-			tooltip: 'Toggle Default policy',
-			value: true,
+			variant: 'dropdown',
+			tooltip: 'Select execution mode',
+			choices: ['Default'],
+			value: 'Default',
 			enabled: true,
 		},
 	],
 	footerLeftOptions: [
 		{
 			id: 'efficiency',
-			label: 'Efficiency',
+			label: 'Model',
 			icon: 'bolt',
 			variant: 'dropdown',
-			tooltip: 'Select performance mode',
-			choices: ['Efficiency', 'Balanced', 'Quality'],
-			value: 'Efficiency',
+			tooltip: 'Select model and reasoning effort',
+			choices: ['Default'],
+			value: 'Default',
 			enabled: true,
 		},
 		{

@@ -48,10 +48,19 @@ export function activate(context: vscode.ExtensionContext) {
 		})
 	);
 
+	const sidePanelProvider = registerSidePanel(context, {
+		conversationStore,
+		harnessRegistry,
+		harnessSessionManager,
+	});
+
 	// Initialize persisted conversations and auto-discover local CLIs without blocking activation.
 	void conversationStore
 		.initialize()
 		.then(() => harnessRegistry.discoverAll())
+		.then(() => {
+			sidePanelProvider.notifyHarnessDiscoveryReady();
+		})
 		.catch((error: unknown) => {
 			harnessDiagnostics.error('extension', 'Failed during harness initialization', error);
 		});
@@ -99,7 +108,6 @@ export function activate(context: vscode.ExtensionContext) {
 		harnessRestartDisposable
 	);
 
-	const sidePanelProvider = registerSidePanel(context);
 	registerChunkSelector(context, {
 		chatSelectionStore: sidePanelProvider.getChatSelectionStore(),
 		bookmarkStore: sidePanelProvider.getBookmarkStore(),

@@ -14,6 +14,10 @@ export const PROMPT_INPUT_ICONS: Readonly<Record<string, string>> = {
 	paperclip: '<svg class="hk-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="m11.8 4.6-5.3 5.3a1.6 1.6 0 1 0 2.26 2.26l5.3-5.3a3.1 3.1 0 1 0-4.38-4.38L4.1 8.06a4.6 4.6 0 0 0 6.5 6.5l4.4-4.4"/></svg>',
 	'arrow-up-right': '<svg class="hk-icon hk-icon-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11 11 5M6 5h5v5"/></svg>',
 	close: '<svg class="hk-icon hk-icon-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4.5 4.5 11.5 11.5M11.5 4.5 4.5 11.5"/></svg>',
+	stop: '<svg class="hk-icon" viewBox="0 0 16 16" fill="currentColor"><rect x="4" y="4" width="8" height="8" rx="1.5"/></svg>',
+	check: '<svg class="hk-icon hk-icon-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.25 8.5 6.5 11.75 12.75 4.75"/></svg>',
+	terminal: '<svg class="hk-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.75" width="12" height="10.5" rx="1.5"/><path d="m4.75 6.25 2.25 1.75-2.25 1.75M8.25 10h3"/></svg>',
+	alert: '<svg class="hk-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.75"/><path d="M8 5v3.5M8 11h.01"/></svg>',
 };
 
 /** Returns inline SVG markup for a registered prompt composer icon key, or an empty string if unknown. */

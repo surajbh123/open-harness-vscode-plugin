@@ -57,7 +57,9 @@ export function getPromptInputMarkup(
 	const footerRightHtml = config.footerRightActions.map(renderOptionMarkup).join('');
 	const hint = config.headerHint;
 	const hintHiddenClass = hint ? '' : ' is-hidden';
-	const statusDotHtml = hint?.showStatusDot ? '<span class="hk-status-dot"></span>' : '';
+	const statusDotHtml = hint?.showStatusDot
+		? '<span id="hint-status-dot" class="hk-status-dot"></span>'
+		: '';
 	const hintText = hint ? escapeHtml(hint.text) : '';
 	const shortcutText = hint?.shortcut ? escapeHtml(hint.shortcut) : '';
 
@@ -68,6 +70,7 @@ export function getPromptInputMarkup(
 		</main>
 		<section class="hk-composer-wrapper">
 			<div id="mention-picker" class="hk-mention-picker is-hidden" role="listbox" aria-label="Context suggestions"></div>
+			<div id="option-dropdown" class="hk-option-dropdown is-hidden" role="listbox" aria-label="Option choices"></div>
 			<div id="attached-context-tray" class="hk-context-tray is-hidden" aria-label="${escapeHtml(UI_TEXT.CONTEXT_TRAY_TITLE)}"></div>
 			<div id="composer-drop-zone" class="hk-composer-outer">
 				<div class="hk-drop-overlay" aria-hidden="true">${escapeHtml(UI_TEXT.CONTEXT_DROP_HINT)}</div>

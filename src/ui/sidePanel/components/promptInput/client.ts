@@ -43,6 +43,7 @@ declare global {
 	const messageList = document.getElementById('message-list');
 	const emptyState = document.getElementById('empty-state');
 	const mentionPickerEl = document.getElementById('mention-picker');
+	const optionDropdownEl = document.getElementById('option-dropdown');
 	const contextTrayEl = document.getElementById('attached-context-tray');
 	const contextChipsEl = document.getElementById('chat-context-chips');
 	const dropZoneEl = document.getElementById('composer-drop-zone');
@@ -50,6 +51,7 @@ declare global {
 	const promptInput = document.getElementById('prompt-input') as HTMLTextAreaElement | null;
 	const sendButton = document.getElementById('send-button') as HTMLButtonElement | null;
 	const hintBar = document.getElementById('hint-bar');
+	const hintStatusDotEl = document.getElementById('hint-status-dot');
 	const hintTextEl = document.getElementById('hint-text');
 	const hintShortcutEl = document.getElementById('hint-shortcut');
 	const topOptionsEl = document.getElementById('top-options');
@@ -78,11 +80,13 @@ declare global {
 			promptForm,
 			promptInput,
 			hintBar,
+			hintStatusDotEl,
 			hintTextEl,
 			hintShortcutEl,
 			topOptionsEl,
 			footerLeftEl,
 			footerRightEl,
+			optionDropdownEl,
 		},
 		vscode,
 		syncContextViews
@@ -117,6 +121,10 @@ declare global {
 			handleInput: () => mentionPickerController.handleInput(),
 			handleKeyDown: (event) => mentionPickerController.handleKeyDown(event),
 			closePicker: () => mentionPickerController.closePicker(),
+		},
+		{
+			handleKeyDown: (event) => optionsController.handleKeyDown(event),
+			closeDropdown: () => optionsController.closeDropdown(),
 		}
 	);
 
@@ -182,6 +190,69 @@ declare global {
 						data.pendingMentionId
 					);
 				}
+				break;
+			}
+			case 'syncHarnessState': {
+				optionsController.applyHarnessState(data);
+				messageListController.syncAuthBanner(data);
+				textareaControllerRef?.updateSendButtonState();
+				break;
+			}
+			case 'turnStarted': {
+				state.harness = {
+					...state.harness,
+					activeTurn: {
+						messageId: data.messageId,
+						turnId: data.turnId,
+						harnessId: data.harnessId,
+					},
+				};
+				messageListController.handleTurnStarted(
+					data.messageId,
+					data.turnId,
+					data.harnessId,
+					data.message
+				);
+				textareaControllerRef?.updateSendButtonState();
+				break;
+			}
+			case 'assistantTextDelta': {
+				messageListController.appendAssistantTextDelta(data.messageId, data.delta);
+				break;
+			}
+			case 'assistantThoughtDelta': {
+				messageListController.appendAssistantThoughtDelta(data.messageId, data.delta);
+				break;
+			}
+			case 'turnUsageUpdated': {
+				if (
+					data.usage.contextWindowUsed !== undefined &&
+					data.usage.contextWindowSize !== undefined
+				) {
+					optionsController.applyHarnessState({
+						...state.harness,
+						contextWindow: {
+							used: data.usage.contextWindowUsed,
+							size: data.usage.contextWindowSize,
+						},
+					});
+				}
+				break;
+			}
+			case 'turnCompleted': {
+				if (state.harness.activeTurn?.turnId === data.turnId) {
+					state.harness = {
+						...state.harness,
+						activeTurn: undefined,
+					};
+				}
+				messageListController.completeAssistantTurn(
+					data.messageId,
+					data.status,
+					data.finalMessage,
+					data.errorMessage
+				);
+				textareaControllerRef?.updateSendButtonState();
 				break;
 			}
 			default:

@@ -1,11 +1,13 @@
 # `src/ui/sidePanel/components/promptInput/client/state/composerState.ts`
 
 ## Purpose
-Central mutable client-side state container shared across the composer toolbar, context tray, mention picker, and message list modules.
+Shared mutable webview state container accessed across composer options, textarea, context tray, mention picker, and message list controllers.
 
 ## Exports
-- `VsCodeWebviewApi<TMessage>`
-- `TrackedMention`: `{ contextId, pendingMentionId?, start, end, rawText }`
-- `MentionPickerState`: tracks open flag, active `trigger` (`@`, `@F:`, `@@`), `query`, `triggerStart`, `triggerEnd`, incrementing `requestId`, `activeIndex`, and grouped candidate lists (`folders`, `files`, `lines`).
-- `ComposerState`: holds active `config`, `icons`, `optionValues`, `attachedContext`, `contextDisplayMode`, `trackedMentions`, `lastTextareaValue`, and `picker`.
+- `VsCodeWebviewApi<TMessage>` — typed handle for `vscode.postMessage`.
+- `TrackedMention` — inline mention token span synced across textarea edits.
+- `MentionPickerState` — active floating mention picker query/results/cursor state.
+- `HarnessClientState` — alias of `HarnessStateSnapshot` tracking discovered harnesses, active harness/model/mode/effort, capabilities, connection state, auth methods, active turn, and context window usage.
+- `ComposerState` — root client state including `config`, `icons`, `optionValues`, `attachedContext`, `contextDisplayMode`, `trackedMentions`, `lastTextareaValue`, `picker`, `harness`, and `openOptionDropdownId`.
+- `createInitialHarnessClientState(): HarnessClientState`
 - `createComposerState(config, icons): ComposerState`

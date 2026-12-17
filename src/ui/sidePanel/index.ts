@@ -1,10 +1,12 @@
 import * as vscode from 'vscode';
 import { LOG_SCOPES, SIDE_PANEL } from '../../constants';
+import type { HarnessRegistry, HarnessSessionManager } from '../../harness';
 import { BookmarkStore } from '../../stateStore/bookmarkStore';
+import type { ConversationStore } from '../../stateStore/conversationStore';
 import { LineStore } from '../../stateStore/lineStore';
 import { MessageStore } from '../../stateStore/messageStore';
 import { logger } from '../../utils/logger/logger';
-import { ZolariSidePanelProvider } from './sidePanelProvider';
+import { SidePanelHarnessServices, ZolariSidePanelProvider } from './sidePanelProvider';
 
 export const SIDE_PANEL_CONTAINER_ID = SIDE_PANEL.CONTAINER_ID;
 export const SIDE_PANEL_VIEW_ID = SIDE_PANEL.VIEW_ID;
@@ -16,6 +18,9 @@ let activeSidePanelProvider: ZolariSidePanelProvider | undefined;
 export interface SidePanelOptions {
 	chatSelectionStore?: LineStore;
 	bookmarkStore?: BookmarkStore;
+	conversationStore?: ConversationStore;
+	harnessRegistry?: HarnessRegistry;
+	harnessSessionManager?: HarnessSessionManager;
 }
 
 export { BookmarkItem, BookmarkStore } from '../../stateStore/bookmarkStore';
@@ -47,7 +52,7 @@ export {
 	TopBarItem,
 	TopBarItemVariant,
 } from './components/topBar';
-export { ZolariSidePanelProvider } from './sidePanelProvider';
+export { SidePanelHarnessServices, ZolariSidePanelProvider } from './sidePanelProvider';
 
 /**
  * Registers the Zolari Secondary Side Bar webview provider with a session-scoped
@@ -64,13 +69,24 @@ export function registerSidePanel(
 	options: SidePanelOptions = {}
 ): ZolariSidePanelProvider {
 	const messageStore = new MessageStore();
+	const harnessServices: SidePanelHarnessServices | undefined =
+		options.conversationStore && options.harnessRegistry && options.harnessSessionManager
+			? {
+					conversationStore: options.conversationStore,
+					harnessRegistry: options.harnessRegistry,
+					harnessSessionManager: options.harnessSessionManager,
+				}
+			: undefined;
 	const provider = new ZolariSidePanelProvider(
 		context.extensionUri,
 		messageStore,
 		undefined,
 		undefined,
 		options.chatSelectionStore,
-		options.bookmarkStore
+		options.bookmarkStore,
+		undefined,
+		undefined,
+		harnessServices
 	);
 
 	const providerDisposable = vscode.window.registerWebviewViewProvider(

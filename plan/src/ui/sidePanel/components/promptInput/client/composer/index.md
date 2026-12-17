@@ -1,8 +1,8 @@
 # `src/ui/sidePanel/components/promptInput/client/composer/index.ts`
 
 ## Purpose
-Barrel exports for the core composer feature (`optionsController` and `textareaController`).
+Barrel export for composer toolbar and textarea controllers.
 
 ## Exports
-- `OptionsController`, `OptionsControllerElements`, `createOptionsController`
-- `TextareaController`, `TextareaMentionHooks`, `createTextareaController`
+- From `./optionsController`: `OptionsController`, `OptionsControllerElements`, `createOptionsController`.
+- From `./textareaController`: `TextareaController`, `TextareaDropdownHooks`, `TextareaMentionHooks`, `createTextareaController`.

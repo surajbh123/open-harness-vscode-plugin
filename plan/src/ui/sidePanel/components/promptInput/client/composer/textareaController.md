@@ -1,8 +1,17 @@
 # `src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts`
 
 ## Purpose
-Controls `#prompt-input` auto-resizing (up to `160px`), `#send-button` disabled state, `Enter`/`Shift+Enter` submission, and `inlineMentions` payload serialization.
+Manages prompt textarea auto-resizing (up to 160 px), Send (`↑`) vs. Stop (`■`) button toggling during active turns, `Enter`/`Shift+Enter` submission, `Escape` mid-turn cancellation, and inline mention span serialization.
+
+## Exports
+- `TextareaMentionHooks` — `{ handleInput, handleKeyDown, closePicker }`
+- `TextareaDropdownHooks` — `{ handleKeyDown, closeDropdown }`
+- `TextareaController` — `{ autoResize, updateSendButtonState, submitPrompt }`
+- `createTextareaController(state, promptForm, promptInput, sendButton, vscode, mentionHooks, dropdownHooks?): TextareaController`
 
 ## Behavior
-- Delegates `keydown` to `mentionHooks.handleKeyDown(event)` first so `Enter`, `Tab`, `ArrowUp`, `ArrowDown`, and `Escape` operate on the floating mention picker when open.
-- On form submit or `Enter` without `Shift`, closes the picker, posts `{ type: 'sendMessage', text, inlineMentions, selectedOptions }`, clears the textarea and `state.trackedMentions`, resets height/send button, and refocuses the textarea.
+- `updateSendButtonState()`:
+  - When `state.harness.activeTurn` is set and the textarea is empty, switches `#send-button` into Stop (`■`) mode (`.is-stop`, enabled, `Stop generating (Esc)`).
+  - Otherwise displays Send (`↑`) and disables the button when empty or while a turn is already streaming.
+- Submitting with an active turn and empty textarea (or pressing `Escape` when neither dropdown nor mention picker is open) posts `{ type: 'cancelActiveTurn', turnId }`.
+- Submitting when idle closes pickers, serializes tracked `inlineMentions` and `selectedOptions`, posts `{ type: 'sendMessage', ... }`, resets textarea height/state, and restores focus.

@@ -1,3 +1,10 @@
+export {
+	appendAssistantTurnTextDelta,
+	finalizeAssistantTurnElement,
+	markAssistantTurnThinking,
+	renderAssistantTurnElement,
+	renderHarnessAuthBanner,
+} from './assistantTurnRenderer';
 export { renderMessageTextWithInlineRefs } from './inlineRefsRenderer';
 export {
 	MessageListController,

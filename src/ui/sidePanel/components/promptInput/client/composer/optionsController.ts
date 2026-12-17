@@ -1,6 +1,10 @@
 import { UI_TEXT } from '../../../../../../constants';
 import type { PromptOptionValue } from '../../../../../../stateStore/messageStore';
-import type { PromptInputConfig, PromptOptionItem } from '../../config';
+import type {
+	HarnessStateSnapshot,
+	PromptInputConfig,
+	PromptOptionItem,
+} from '../../config';
 import type { ComposerState, VsCodeWebviewApi } from '../state/composerState';
 
 /** DOM element references managed by the composer options controller. */
@@ -8,16 +12,34 @@ export interface OptionsControllerElements {
 	promptForm: HTMLFormElement;
 	promptInput: HTMLTextAreaElement;
 	hintBar: HTMLElement | null;
+	hintStatusDotEl: HTMLElement | null;
 	hintTextEl: HTMLElement | null;
 	hintShortcutEl: HTMLElement | null;
 	topOptionsEl: HTMLElement | null;
 	footerLeftEl: HTMLElement | null;
 	footerRightEl: HTMLElement | null;
+	optionDropdownEl: HTMLElement | null;
 }
 
-/** Controller interface for composer toolbar options and configuration updates. */
+/** Controller interface for composer toolbar options, floating dropdowns, and harness telemetry. */
 export interface OptionsController {
 	applyConfig(config: PromptInputConfig): void;
+	applyHarnessState(snapshot: HarnessStateSnapshot): void;
+	closeDropdown(): void;
+	handleKeyDown(event: KeyboardEvent): boolean;
+}
+
+/** Internal entry rendered inside the floating `#option-dropdown` menu. */
+interface DropdownMenuEntry {
+	id: string;
+	label: string;
+	description?: string;
+	badge?: string;
+	statusDot?: 'available' | 'not_installed' | 'error';
+	selected: boolean;
+	disabled?: boolean;
+	section?: string;
+	onSelect: () => void;
 }
 
 /** Returns a flattened list of all configured option items across every composer slot. */
@@ -29,10 +51,40 @@ function getAllOptions(config: PromptInputConfig): PromptOptionItem[] {
 	];
 }
 
+/** Resolves a human-readable connection status label for the `#hint-bar`. */
+function formatConnectionStatus(snapshot: HarnessStateSnapshot): string {
+	const activeHarness = snapshot.availableHarnesses.find(
+		(h) => h.id === snapshot.activeHarnessId
+	);
+	const name = activeHarness?.displayName ?? snapshot.activeHarnessId ?? 'Agent';
+
+	if (snapshot.activeTurn) {
+		return `${name} · Generating…`;
+	}
+	switch (snapshot.connectionState) {
+		case 'connecting':
+			return `${name} · Connecting…`;
+		case 'ready':
+			return `${name} · Ready`;
+		case 'auth_required':
+			return `${name} · Sign in required`;
+		case 'error':
+			return `${name} · Error`;
+		case 'disconnected':
+		default:
+			if (snapshot.availableHarnesses.length === 0) {
+				return UI_TEXT.HEADER_HINT_TEXT;
+			}
+			return activeHarness?.status === 'available'
+				? `${name} · Idle`
+				: `${name} · Not detected`;
+	}
+}
+
 /**
  * Manages declarative toolbar options (`+ Add`, `Agent`, `Local`, `Default`,
- * `Efficiency`, settings, mic) and config updates. Intercepts the `+ Add` pill
- * to trigger the host context picker instead of logging a no-op option action.
+ * `Model/Effort`, settings, mic), floating dropdown menus with keyboard navigation,
+ * and dynamic harness state synchronization.
  */
 export function createOptionsController(
 	state: ComposerState,
@@ -40,13 +92,16 @@ export function createOptionsController(
 	vscode: VsCodeWebviewApi,
 	onDisplayModeChange: () => void
 ): OptionsController {
+	let activeDropdownEntries: DropdownMenuEntry[] = [];
+	let focusedIndex = -1;
+
 	/** Populates the local option state map from enabled items with initial values. */
 	function seedOptionValues(config: PromptInputConfig): void {
 		for (const item of getAllOptions(config)) {
 			if (item.enabled === false) {
 				continue;
 			}
-			if (item.value !== undefined) {
+			if (item.value !== undefined && state.optionValues[item.id] === undefined) {
 				state.optionValues[item.id] = item.value;
 			}
 		}
@@ -55,6 +110,48 @@ export function createOptionsController(
 	/** Finds an option item in the active configuration by its ID. */
 	function findOptionById(optionId: string): PromptOptionItem | undefined {
 		return getAllOptions(state.config).find((item) => item.id === optionId);
+	}
+
+	/** Resolves the display label for a dropdown button from live harness state or legacy config. */
+	function resolveDropdownLabel(item: PromptOptionItem): string {
+		if (item.id === 'agent') {
+			const active = state.harness.availableHarnesses.find(
+				(h) => h.id === state.harness.activeHarnessId
+			);
+			if (active) {
+				return active.displayName;
+			}
+		} else if (item.id === 'default') {
+			const activeMode = state.harness.modes.find(
+				(m) => m.id === state.harness.currentModeId
+			);
+			if (activeMode) {
+				return activeMode.label;
+			}
+		} else if (item.id === 'efficiency') {
+			const activeModel = state.harness.models.find(
+				(m) => m.id === state.harness.currentModelId
+			);
+			const activeEffort = state.harness.effortLevels.find(
+				(e) => e.id === state.harness.currentEffortId
+			);
+			if (activeModel && activeEffort) {
+				return `${activeModel.label} · ${activeEffort.label}`;
+			}
+			if (activeModel) {
+				return activeModel.label;
+			}
+			if (activeEffort) {
+				return activeEffort.label;
+			}
+		}
+
+		const currentVal =
+			state.optionValues[item.id] !== undefined ? state.optionValues[item.id] : item.value;
+		if (typeof currentVal === 'string' && currentVal.length > 0) {
+			return currentVal;
+		}
+		return item.label || '';
 	}
 
 	/** Builds a styled button element for a single composer option item. */
@@ -78,20 +175,31 @@ export function createOptionsController(
 		}
 
 		if (item.variant === 'dropdown') {
-			btn.className = 'hk-dropdown-btn';
+			const isOpen = state.openOptionDropdownId === item.id;
+			btn.className = 'hk-dropdown-btn' + (isOpen ? ' is-open' : '');
+			btn.setAttribute('aria-haspopup', 'listbox');
+			btn.setAttribute('aria-expanded', String(isOpen));
 			btn.innerHTML = iconMarkup;
 			const labelSpan = document.createElement('span');
 			labelSpan.className = 'hk-option-label';
-			labelSpan.textContent = typeof currentVal === 'string' ? currentVal : (item.label || '');
+			labelSpan.textContent = resolveDropdownLabel(item);
 			btn.appendChild(labelSpan);
 			btn.insertAdjacentHTML('beforeend', state.icons.chevron || '');
 			return btn;
 		}
 
 		const isDashed = item.variant === 'dashed';
+		const isLocalOnlyDisabled =
+			item.id === 'local' &&
+			state.harness.availableHarnesses.length > 0 &&
+			!state.harness.capabilities.remoteExecution;
 		btn.className =
 			(isDashed ? 'hk-pill hk-pill-dashed' : 'hk-pill') +
-			(!isDashed && currentVal === true ? ' is-active' : '');
+			(!isDashed && currentVal === true ? ' is-active' : '') +
+			(isLocalOnlyDisabled ? ' is-disabled' : '');
+		if (isLocalOnlyDisabled) {
+			btn.title = 'Local execution (active harness is local-only)';
+		}
 		btn.innerHTML = iconMarkup;
 		const labelSpan = document.createElement('span');
 		labelSpan.className = 'hk-option-label';
@@ -114,6 +222,331 @@ export function createOptionsController(
 		}
 	}
 
+	/** Re-renders all three composer option slots to reflect updated config or harness state. */
+	function renderAllSlots(): void {
+		renderSlot(elements.topOptionsEl, state.config.topOptions);
+		renderSlot(elements.footerLeftEl, state.config.footerLeftOptions);
+		renderSlot(elements.footerRightEl, state.config.footerRightActions);
+	}
+
+	/** Closes the floating option dropdown menu and resets keyboard focus state. */
+	function closeDropdown(): void {
+		if (!state.openOptionDropdownId) {
+			return;
+		}
+		state.openOptionDropdownId = null;
+		activeDropdownEntries = [];
+		focusedIndex = -1;
+		if (elements.optionDropdownEl) {
+			elements.optionDropdownEl.classList.add('is-hidden');
+			elements.optionDropdownEl.replaceChildren();
+		}
+		syncDropdownButtonOpenClasses();
+	}
+
+	/** Updates `.is-open` and `aria-expanded` on all dropdown buttons without rebuilding DOM. */
+	function syncDropdownButtonOpenClasses(): void {
+		const buttons = elements.promptForm.querySelectorAll<HTMLButtonElement>(
+			'button[data-variant="dropdown"]'
+		);
+		buttons.forEach((btn) => {
+			const isOpen = btn.dataset.optionId === state.openOptionDropdownId;
+			btn.classList.toggle('is-open', isOpen);
+			btn.setAttribute('aria-expanded', String(isOpen));
+		});
+	}
+
+	/** Builds the list of selectable entries for a given dropdown option ID. */
+	function buildDropdownEntries(option: PromptOptionItem): {
+		title: string;
+		entries: DropdownMenuEntry[];
+	} {
+		if (option.id === 'agent') {
+			const entries: DropdownMenuEntry[] = state.harness.availableHarnesses.map((harness) => ({
+				id: harness.id,
+				label: harness.displayName,
+				description:
+					harness.status === 'available'
+						? harness.version
+							? `v${harness.version}`
+							: 'Installed'
+						: harness.error || 'CLI not detected on PATH',
+				badge: harness.status === 'available' ? 'Ready' : 'Missing',
+				statusDot: harness.status,
+				selected: harness.id === state.harness.activeHarnessId,
+				disabled: harness.status !== 'available',
+				onSelect: () => {
+					state.optionValues.agent = harness.id;
+					closeDropdown();
+					vscode.postMessage({ type: 'selectHarness', harnessId: harness.id });
+				},
+			}));
+			return { title: 'Select Agent Harness', entries };
+		}
+
+		if (option.id === 'default') {
+			const entries: DropdownMenuEntry[] = state.harness.modes.map((mode) => ({
+				id: mode.id,
+				label: mode.label,
+				description: mode.description,
+				selected: mode.id === state.harness.currentModeId,
+				onSelect: () => {
+					state.optionValues.default = mode.id;
+					closeDropdown();
+					vscode.postMessage({
+						type: 'setHarnessOption',
+						key: 'mode',
+						value: mode.id,
+					});
+				},
+			}));
+			return { title: 'Execution Mode', entries };
+		}
+
+		if (option.id === 'efficiency') {
+			const entries: DropdownMenuEntry[] = [];
+			const hasModels = state.harness.models.length > 0;
+			const hasEfforts = state.harness.effortLevels.length > 0;
+
+			if (hasModels) {
+				for (const model of state.harness.models) {
+					entries.push({
+						id: `model:${model.id}`,
+						label: model.label,
+						description: model.description,
+						section: 'Model',
+						selected: model.id === state.harness.currentModelId,
+						onSelect: () => {
+							state.optionValues.efficiency = model.id;
+							closeDropdown();
+							vscode.postMessage({
+								type: 'setHarnessOption',
+								key: 'model',
+								value: model.id,
+							});
+						},
+					});
+				}
+			}
+
+			if (hasEfforts) {
+				for (const effort of state.harness.effortLevels) {
+					entries.push({
+						id: `effort:${effort.id}`,
+						label: effort.label,
+						description: effort.description,
+						section: 'Reasoning Effort',
+						selected: effort.id === state.harness.currentEffortId,
+						onSelect: () => {
+							closeDropdown();
+							vscode.postMessage({
+								type: 'setHarnessOption',
+								key: 'effort',
+								value: effort.id,
+							});
+						},
+					});
+				}
+			}
+
+			if (entries.length > 0) {
+				return {
+					title: hasModels && hasEfforts ? 'Model & Effort' : hasModels ? 'Model' : 'Reasoning Effort',
+					entries,
+				};
+			}
+		}
+
+		// Fallback to static config choices for backward compatibility.
+		const currentVal = state.optionValues[option.id] ?? option.value;
+		const entries: DropdownMenuEntry[] = (option.choices ?? []).map((choice) => ({
+			id: choice,
+			label: choice,
+			selected: currentVal === choice,
+			onSelect: () => {
+				state.optionValues[option.id] = choice;
+				closeDropdown();
+				renderAllSlots();
+				vscode.postMessage({
+					type: 'optionAction',
+					optionId: option.id,
+					value: choice,
+				});
+			},
+		}));
+		return { title: option.label || option.id, entries };
+	}
+
+	/** Renders the floating `#option-dropdown` menu for the specified option item. */
+	function openDropdown(option: PromptOptionItem): void {
+		const container = elements.optionDropdownEl;
+		if (!container) {
+			return;
+		}
+		const { title, entries } = buildDropdownEntries(option);
+		state.openOptionDropdownId = option.id;
+		activeDropdownEntries = entries;
+		focusedIndex = Math.max(
+			0,
+			entries.findIndex((entry) => entry.selected)
+		);
+		if (entries.length === 0) {
+			focusedIndex = -1;
+		}
+
+		container.replaceChildren();
+
+		const header = document.createElement('div');
+		header.className = 'hk-option-dropdown-header';
+		header.textContent = title;
+		container.appendChild(header);
+
+		const body = document.createElement('div');
+		body.className = 'hk-option-dropdown-body';
+
+		if (entries.length === 0) {
+			const empty = document.createElement('div');
+			empty.className = 'hk-option-dropdown-empty';
+			empty.textContent =
+				option.id === 'agent'
+					? 'No agent CLIs discovered yet.'
+					: 'Connect an agent harness to load available options.';
+			body.appendChild(empty);
+		} else {
+			let lastSection: string | undefined;
+			entries.forEach((entry, index) => {
+				if (entry.section && entry.section !== lastSection) {
+					lastSection = entry.section;
+					const sectionHeader = document.createElement('div');
+					sectionHeader.className = 'hk-option-dropdown-section';
+					sectionHeader.textContent = entry.section;
+					body.appendChild(sectionHeader);
+				}
+
+				const row = document.createElement('button');
+				row.type = 'button';
+				row.role = 'option';
+				row.dataset.dropdownIndex = String(index);
+				row.setAttribute('aria-selected', String(entry.selected));
+				row.className =
+					'hk-option-dropdown-item' +
+					(index === focusedIndex ? ' is-focused' : '') +
+					(entry.disabled ? ' is-disabled' : '');
+
+				const main = document.createElement('span');
+				main.className = 'hk-option-dropdown-item-main';
+
+				if (entry.statusDot) {
+					const dot = document.createElement('span');
+					dot.className = `hk-option-dropdown-dot hk-option-dropdown-dot--${entry.statusDot}`;
+					main.appendChild(dot);
+				}
+
+				const textCol = document.createElement('span');
+				textCol.className = 'hk-option-dropdown-item-text';
+
+				const labelEl = document.createElement('span');
+				labelEl.className = 'hk-option-dropdown-item-label';
+				labelEl.textContent = entry.label;
+				textCol.appendChild(labelEl);
+
+				if (entry.description) {
+					const descEl = document.createElement('span');
+					descEl.className = 'hk-option-dropdown-item-desc';
+					descEl.textContent = entry.description;
+					textCol.appendChild(descEl);
+				}
+
+				main.appendChild(textCol);
+				row.appendChild(main);
+
+				const meta = document.createElement('span');
+				meta.className = 'hk-option-dropdown-item-meta';
+				if (entry.badge) {
+					const badge = document.createElement('span');
+					badge.className = 'hk-option-dropdown-badge';
+					badge.textContent = entry.badge;
+					meta.appendChild(badge);
+				}
+				if (entry.selected && state.icons.check) {
+					const check = document.createElement('span');
+					check.className = 'hk-option-dropdown-check';
+					check.innerHTML = state.icons.check;
+					meta.appendChild(check);
+				}
+				row.appendChild(meta);
+
+				row.addEventListener('mouseenter', () => {
+					focusedIndex = index;
+					updateDropdownFocusVisuals();
+				});
+				row.addEventListener('click', (event) => {
+					event.stopPropagation();
+					entry.onSelect();
+				});
+
+				body.appendChild(row);
+			});
+		}
+
+		container.appendChild(body);
+		container.classList.remove('is-hidden');
+		syncDropdownButtonOpenClasses();
+	}
+
+	/** Highlights the currently keyboard-focused dropdown row and keeps it scrolled in view. */
+	function updateDropdownFocusVisuals(): void {
+		const container = elements.optionDropdownEl;
+		if (!container) {
+			return;
+		}
+		const rows = container.querySelectorAll<HTMLButtonElement>('.hk-option-dropdown-item');
+		rows.forEach((row, index) => {
+			const isFocused = index === focusedIndex;
+			row.classList.toggle('is-focused', isFocused);
+			if (isFocused) {
+				row.scrollIntoView({ block: 'nearest' });
+			}
+		});
+	}
+
+	/** Handles keyboard navigation (`ArrowDown`, `ArrowUp`, `Enter`, `Escape`) while dropdown is open. */
+	function handleKeyDown(event: KeyboardEvent): boolean {
+		if (!state.openOptionDropdownId) {
+			return false;
+		}
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			closeDropdown();
+			return true;
+		}
+		if (activeDropdownEntries.length === 0) {
+			return false;
+		}
+		if (event.key === 'ArrowDown') {
+			event.preventDefault();
+			focusedIndex = (focusedIndex + 1) % activeDropdownEntries.length;
+			updateDropdownFocusVisuals();
+			return true;
+		}
+		if (event.key === 'ArrowUp') {
+			event.preventDefault();
+			focusedIndex =
+				(focusedIndex - 1 + activeDropdownEntries.length) % activeDropdownEntries.length;
+			updateDropdownFocusVisuals();
+			return true;
+		}
+		if (event.key === 'Enter') {
+			event.preventDefault();
+			const entry = activeDropdownEntries[focusedIndex];
+			if (entry) {
+				entry.onSelect();
+			}
+			return true;
+		}
+		return false;
+	}
+
 	/** Applies a new composer configuration to the placeholder, hint bar, and option slots. */
 	function applyConfig(config: PromptInputConfig): void {
 		state.config = config;
@@ -134,12 +567,51 @@ export function createOptionsController(
 			}
 		}
 
-		renderSlot(elements.topOptionsEl, config.topOptions);
-		renderSlot(elements.footerLeftEl, config.footerLeftOptions);
-		renderSlot(elements.footerRightEl, config.footerRightActions);
+		renderAllSlots();
 	}
 
-	/** Handles delegated clicks on composer option buttons, routing `+ Add` to the context picker. */
+	/** Updates dynamic dropdown labels, status dot, and hint telemetry from `syncHarnessState`. */
+	function applyHarnessState(snapshot: HarnessStateSnapshot): void {
+		state.harness = snapshot;
+		if (snapshot.activeHarnessId) {
+			state.optionValues.agent = snapshot.activeHarnessId;
+		}
+		if (snapshot.currentModeId) {
+			state.optionValues.default = snapshot.currentModeId;
+		}
+		if (snapshot.currentModelId) {
+			state.optionValues.efficiency = snapshot.currentModelId;
+		}
+
+		if (elements.hintStatusDotEl) {
+			elements.hintStatusDotEl.className = `hk-status-dot hk-status-dot--${snapshot.connectionState}`;
+		}
+		if (elements.hintBar && elements.hintTextEl) {
+			elements.hintBar.classList.remove('is-hidden');
+			elements.hintTextEl.textContent = formatConnectionStatus(snapshot);
+		}
+		if (elements.hintShortcutEl) {
+			if (snapshot.contextWindow && snapshot.contextWindow.size > 0) {
+				const usedK = Math.round(snapshot.contextWindow.used / 1000);
+				const sizeK = Math.round(snapshot.contextWindow.size / 1000);
+				elements.hintShortcutEl.textContent = `${usedK}k / ${sizeK}k`;
+			} else if (state.config.headerHint?.shortcut) {
+				elements.hintShortcutEl.textContent = state.config.headerHint.shortcut;
+			}
+		}
+
+		renderAllSlots();
+
+		// Refresh open dropdown contents in place if one is currently visible.
+		if (state.openOptionDropdownId) {
+			const openOption = findOptionById(state.openOptionDropdownId);
+			if (openOption) {
+				openDropdown(openOption);
+			}
+		}
+	}
+
+	/** Handles delegated clicks on composer option buttons, opening floating dropdowns or toggling pills. */
 	function handleOptionClick(event: MouseEvent): void {
 		const target = event.target;
 		if (!(target instanceof Element)) {
@@ -151,6 +623,7 @@ export function createOptionsController(
 		}
 		const optionId = button.dataset.optionId;
 		if (optionId === 'add') {
+			closeDropdown();
 			vscode.postMessage({ type: 'openAddContextPicker' });
 			return;
 		}
@@ -160,21 +633,28 @@ export function createOptionsController(
 			return;
 		}
 
-		let nextValue: PromptOptionValue | undefined = state.optionValues[optionId];
+		if (option.variant === 'dropdown') {
+			event.stopPropagation();
+			if (state.openOptionDropdownId === optionId) {
+				closeDropdown();
+			} else {
+				openDropdown(option);
+			}
+			return;
+		}
+
+		closeDropdown();
 
 		if (
-			option.variant === 'dropdown' &&
-			Array.isArray(option.choices) &&
-			option.choices.length > 0
+			optionId === 'local' &&
+			state.harness.availableHarnesses.length > 0 &&
+			!state.harness.capabilities.remoteExecution
 		) {
-			const currentIndex = typeof nextValue === 'string' ? option.choices.indexOf(nextValue) : -1;
-			nextValue = option.choices[(currentIndex + 1) % option.choices.length];
-			state.optionValues[optionId] = nextValue;
-			const labelSpan = button.querySelector('.hk-option-label');
-			if (labelSpan) {
-				labelSpan.textContent = nextValue;
-			}
-		} else if (typeof option.value === 'boolean') {
+			return;
+		}
+
+		let nextValue: PromptOptionValue | undefined = state.optionValues[optionId];
+		if (typeof option.value === 'boolean') {
 			nextValue = !(state.optionValues[optionId] === true);
 			state.optionValues[optionId] = nextValue;
 			button.classList.toggle('is-active', nextValue);
@@ -189,6 +669,25 @@ export function createOptionsController(
 
 	seedOptionValues(state.config);
 	elements.promptForm.addEventListener('click', handleOptionClick);
+	document.addEventListener('click', (event: MouseEvent) => {
+		if (!state.openOptionDropdownId) {
+			return;
+		}
+		const target = event.target;
+		if (
+			target instanceof Node &&
+			(elements.optionDropdownEl?.contains(target) ||
+				(target instanceof Element && target.closest('button[data-variant="dropdown"]')))
+		) {
+			return;
+		}
+		closeDropdown();
+	});
 
-	return { applyConfig };
+	return {
+		applyConfig,
+		applyHarnessState,
+		closeDropdown,
+		handleKeyDown,
+	};
 }

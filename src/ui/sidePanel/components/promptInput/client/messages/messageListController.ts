@@ -2,23 +2,47 @@ import {
 	formatLineRange,
 	getFileBaseName,
 } from '../../../../../../stateStore/context/contextTypes';
-import type { UserMessage } from '../../../../../../stateStore/messageStore';
+import type { ChatMessageStatus, UserMessage } from '../../../../../../stateStore/messageStore';
+import type { HarnessStateSnapshot } from '../../config';
 import type { ComposerState, VsCodeWebviewApi } from '../state/composerState';
+import {
+	appendAssistantTurnTextDelta,
+	finalizeAssistantTurnElement,
+	markAssistantTurnThinking,
+	renderAssistantTurnElement,
+	renderHarnessAuthBanner,
+} from './assistantTurnRenderer';
 import { renderMessageTextWithInlineRefs } from './inlineRefsRenderer';
 import {
 	renderQuickActionRows,
 	renderUserContextRows,
 } from './referenceRowsRenderer';
 
-/** Public interface for rendering and syncing chat messages in `#message-list`. */
+/** Public interface for rendering, streaming, and syncing chat messages in `#message-list`. */
 export interface MessageListController {
 	appendMessage(message: UserMessage): void;
 	syncMessages(messages: readonly UserMessage[] | undefined): void;
+	handleTurnStarted(
+		messageId: string,
+		turnId: string,
+		harnessId: string,
+		placeholder?: UserMessage
+	): void;
+	appendAssistantTextDelta(messageId: string, delta: string): void;
+	appendAssistantThoughtDelta(messageId: string, delta: string): void;
+	completeAssistantTurn(
+		messageId: string,
+		status: ChatMessageStatus,
+		finalMessage?: UserMessage,
+		errorMessage?: string
+	): void;
+	syncAuthBanner(snapshot: HarnessStateSnapshot): void;
 }
 
 /**
  * Manages `#message-list` rendering, inline clickable reference pills, stacked
- * attached-context summary rows, quick-action reference rows, empty state, and auto-scroll.
+ * attached-context summary rows, live streaming assistant turn bubbles, 1-click
+ * `terminal-auth` login banners, empty state, and auto-scroll.
  */
 export function createMessageListController(
 	state: ComposerState,
@@ -26,63 +50,95 @@ export function createMessageListController(
 	emptyState: HTMLElement | null,
 	vscode: VsCodeWebviewApi
 ): MessageListController {
+	/** Finds an existing rendered message bubble element by its message ID. */
+	function findMessageElement(messageId: string): HTMLElement | null {
+		const nodes = messageListEl.querySelectorAll<HTMLElement>('.hk-message-item');
+		for (const node of nodes) {
+			if (node.dataset.messageId === messageId) {
+				return node;
+			}
+		}
+		return null;
+	}
+
+	/** Scrolls `#message-list` to the bottom when new content arrives. */
+	function scrollToBottom(): void {
+		messageListEl.scrollTop = messageListEl.scrollHeight;
+	}
+
 	/** Appends a single message bubble (user or assistant) safely to `#message-list` and scrolls down. */
 	function appendMessage(message: UserMessage): void {
 		if (emptyState) {
 			emptyState.style.display = 'none';
 		}
 
+		const existing = findMessageElement(message.id);
+		if (existing) {
+			return;
+		}
+
 		const role = message.role ?? 'user';
-		const item = document.createElement('div');
-		item.className = `hk-message-item hk-message-item--${role}`;
-		item.dataset.messageId = message.id;
+		let item: HTMLDivElement;
 
-		// Legacy fallback: render line-only chips if message predates `attachedContext`.
-		if (
-			(!message.attachedContext || message.attachedContext.length === 0) &&
-			message.attachedSelections &&
-			message.attachedSelections.length > 0
-		) {
-			const chipsRow = document.createElement('div');
-			chipsRow.className = 'hk-message-chips';
-			for (const chunk of message.attachedSelections) {
-				const chipBtn = document.createElement('button');
-				chipBtn.type = 'button';
-				chipBtn.className = 'hk-message-chip';
-				chipBtn.title = `${chunk.fileName} (${formatLineRange(chunk.startLine, chunk.endLine)})`;
-				chipBtn.textContent = `${getFileBaseName(chunk.fileName)}:${formatLineRange(chunk.startLine, chunk.endLine)}`;
-				chipBtn.addEventListener('click', () => {
-					vscode.postMessage({
-						type: 'openSelection',
-						fileName: chunk.fileName,
-						startLine: chunk.startLine,
-						endLine: chunk.endLine,
+		if (role === 'assistant') {
+			item = renderAssistantTurnElement(message, state, vscode);
+		} else {
+			item = document.createElement('div');
+			item.className = `hk-message-item hk-message-item--${role}`;
+			item.dataset.messageId = message.id;
+
+			// Legacy fallback: render line-only chips if message predates `attachedContext`.
+			if (
+				(!message.attachedContext || message.attachedContext.length === 0) &&
+				message.attachedSelections &&
+				message.attachedSelections.length > 0
+			) {
+				const chipsRow = document.createElement('div');
+				chipsRow.className = 'hk-message-chips';
+				for (const chunk of message.attachedSelections) {
+					const chipBtn = document.createElement('button');
+					chipBtn.type = 'button';
+					chipBtn.className = 'hk-message-chip';
+					chipBtn.title = `${chunk.fileName} (${formatLineRange(chunk.startLine, chunk.endLine)})`;
+					chipBtn.textContent = `${getFileBaseName(chunk.fileName)}:${formatLineRange(chunk.startLine, chunk.endLine)}`;
+					chipBtn.addEventListener('click', () => {
+						vscode.postMessage({
+							type: 'openSelection',
+							fileName: chunk.fileName,
+							startLine: chunk.startLine,
+							endLine: chunk.endLine,
+						});
 					});
-				});
-				chipsRow.appendChild(chipBtn);
+					chipsRow.appendChild(chipBtn);
+				}
+				item.appendChild(chipsRow);
 			}
-			item.appendChild(chipsRow);
+
+			const textNode = document.createElement('div');
+			textNode.className = 'hk-message-text';
+			renderMessageTextWithInlineRefs(textNode, message, state.icons, vscode);
+			item.appendChild(textNode);
+
+			if (message.attachedContext && message.attachedContext.length > 0) {
+				item.appendChild(
+					renderUserContextRows(message.attachedContext, state.icons, vscode)
+				);
+			}
+
+			if (message.references && message.references.length > 0) {
+				item.appendChild(
+					renderQuickActionRows(message.references, state.icons, vscode)
+				);
+			}
 		}
 
-		const textNode = document.createElement('div');
-		textNode.className = 'hk-message-text';
-		renderMessageTextWithInlineRefs(textNode, message, state.icons, vscode);
-		item.appendChild(textNode);
-
-		if (message.attachedContext && message.attachedContext.length > 0) {
-			item.appendChild(
-				renderUserContextRows(message.attachedContext, state.icons, vscode)
-			);
+		const authBanner = messageListEl.querySelector('.hk-auth-banner');
+		if (authBanner) {
+			messageListEl.insertBefore(item, authBanner);
+		} else {
+			messageListEl.appendChild(item);
 		}
-
-		if (message.references && message.references.length > 0) {
-			item.appendChild(
-				renderQuickActionRows(message.references, state.icons, vscode)
-			);
-		}
-
-		messageListEl.appendChild(item);
-		messageListEl.scrollTop = messageListEl.scrollHeight;
+		scrollToBottom();
 	}
 
 	/** Replaces all rendered message bubbles with the provided message list. */
@@ -102,8 +158,85 @@ export function createMessageListController(
 		}
 	}
 
+	/** Creates a live streaming assistant bubble when a harness turn begins. */
+	function handleTurnStarted(
+		messageId: string,
+		turnId: string,
+		harnessId: string,
+		placeholder?: UserMessage
+	): void {
+		const message: UserMessage = placeholder ?? {
+			id: messageId,
+			role: 'assistant',
+			text: '',
+			timestamp: Date.now(),
+			harnessId,
+			turnId,
+			status: 'streaming',
+		};
+		appendMessage(message);
+	}
+
+	/** Appends a coalesced assistant text chunk to the matching streaming bubble. */
+	function appendAssistantTextDelta(messageId: string, delta: string): void {
+		const bubble = findMessageElement(messageId);
+		if (!bubble) {
+			return;
+		}
+		appendAssistantTurnTextDelta(bubble, delta);
+		scrollToBottom();
+	}
+
+	/** Marks the matching streaming bubble as thinking when thought deltas arrive. */
+	function appendAssistantThoughtDelta(messageId: string, _delta: string): void {
+		const bubble = findMessageElement(messageId);
+		if (!bubble) {
+			return;
+		}
+		markAssistantTurnThinking(bubble);
+	}
+
+	/** Finalizes a streaming assistant bubble once the turn completes, cancels, or errors. */
+	function completeAssistantTurn(
+		messageId: string,
+		status: ChatMessageStatus,
+		finalMessage?: UserMessage,
+		errorMessage?: string
+	): void {
+		const bubble = findMessageElement(messageId);
+		if (!bubble) {
+			if (finalMessage) {
+				appendMessage(finalMessage);
+			}
+			return;
+		}
+		finalizeAssistantTurnElement(bubble, status, finalMessage, errorMessage, state, vscode);
+		scrollToBottom();
+	}
+
+	/** Renders or clears the 1-click `terminal-auth` login banner based on harness state. */
+	function syncAuthBanner(snapshot: HarnessStateSnapshot): void {
+		const existing = messageListEl.querySelector('.hk-auth-banner');
+		if (existing) {
+			existing.remove();
+		}
+		const banner = renderHarnessAuthBanner(snapshot, state, vscode);
+		if (banner) {
+			if (emptyState) {
+				emptyState.style.display = 'none';
+			}
+			messageListEl.appendChild(banner);
+			scrollToBottom();
+		}
+	}
+
 	return {
 		appendMessage,
 		syncMessages,
+		handleTurnStarted,
+		appendAssistantTextDelta,
+		appendAssistantThoughtDelta,
+		completeAssistantTurn,
+		syncAuthBanner,
 	};
 }

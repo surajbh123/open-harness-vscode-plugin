@@ -1,3 +1,4 @@
+import { UI_TEXT } from '../../../../../../constants';
 import type { InlineMentionSpan } from '../../../../../../stateStore/context/contextTypes';
 import type { ComposerState, VsCodeWebviewApi } from '../state/composerState';
 
@@ -8,7 +9,13 @@ export interface TextareaMentionHooks {
 	closePicker: () => void;
 }
 
-/** Controller interface for the prompt textarea and submit flow. */
+/** Optional hooks provided by the option dropdown so keyboard events coordinate cleanly. */
+export interface TextareaDropdownHooks {
+	handleKeyDown: (event: KeyboardEvent) => boolean;
+	closeDropdown: () => void;
+}
+
+/** Controller interface for the prompt textarea and Send/Stop submit flow. */
 export interface TextareaController {
 	autoResize(): void;
 	updateSendButtonState(): void;
@@ -16,8 +23,8 @@ export interface TextareaController {
 }
 
 /**
- * Manages prompt textarea auto-resizing, Send button enablement, Enter/Shift+Enter
- * keyboard submission, and inline mention span serialization on submit.
+ * Manages prompt textarea auto-resizing, Send (`↑`) vs. Stop (`■`) button state,
+ * Enter/Shift+Enter submission, `Escape` mid-turn cancellation, and inline mention serialization.
  */
 export function createTextareaController(
 	state: ComposerState,
@@ -25,11 +32,40 @@ export function createTextareaController(
 	promptInput: HTMLTextAreaElement,
 	sendButton: HTMLButtonElement,
 	vscode: VsCodeWebviewApi,
-	mentionHooks: TextareaMentionHooks
+	mentionHooks: TextareaMentionHooks,
+	dropdownHooks?: TextareaDropdownHooks
 ): TextareaController {
-	/** Disables the Send button when the textarea is empty or whitespace-only. */
+	/** Updates `#send-button` between Send (`↑`) and Stop (`■`) depending on turn activity and input text. */
 	function updateSendButtonState(): void {
-		sendButton.disabled = promptInput.value.trim().length === 0;
+		const isRunning = Boolean(state.harness.activeTurn);
+		const hasText = promptInput.value.trim().length > 0;
+
+		if (isRunning && !hasText) {
+			sendButton.disabled = false;
+			sendButton.classList.add('is-stop');
+			sendButton.innerHTML = state.icons.stop || '■';
+			sendButton.title = 'Stop generating (Esc)';
+			sendButton.setAttribute('aria-label', 'Stop generating');
+			return;
+		}
+
+		sendButton.classList.remove('is-stop');
+		sendButton.innerHTML = state.icons['arrow-up'] || '↑';
+		sendButton.title = UI_TEXT.SEND_MESSAGE_TOOLTIP;
+		sendButton.setAttribute('aria-label', UI_TEXT.SEND_MESSAGE_TOOLTIP);
+		sendButton.disabled = !hasText || isRunning;
+	}
+
+	/** Cancels the currently streaming harness turn via extension host IPC. */
+	function cancelActiveTurn(): void {
+		const activeTurn = state.harness.activeTurn;
+		if (!activeTurn) {
+			return;
+		}
+		vscode.postMessage({
+			type: 'cancelActiveTurn',
+			turnId: activeTurn.turnId,
+		});
 	}
 
 	/** Grows or shrinks the prompt textarea to fit its content up to 160px. */
@@ -40,11 +76,19 @@ export function createTextareaController(
 
 	/** Submits prompt text, tracked inline mentions, and selected option values to the host. */
 	function submitPrompt(): void {
+		const isRunning = Boolean(state.harness.activeTurn);
 		const rawText = promptInput.value;
+		if (isRunning) {
+			if (!rawText.trim()) {
+				cancelActiveTurn();
+			}
+			return;
+		}
 		if (!rawText.trim()) {
 			return;
 		}
 		mentionHooks.closePicker();
+		dropdownHooks?.closeDropdown();
 		const inlineMentions: InlineMentionSpan[] = state.trackedMentions
 			.filter((span) => span.end > span.start && span.contextId.length > 0)
 			.map((span) => ({
@@ -80,7 +124,15 @@ export function createTextareaController(
 	});
 
 	promptInput.addEventListener('keydown', (event: KeyboardEvent) => {
+		if (dropdownHooks?.handleKeyDown(event)) {
+			return;
+		}
 		if (mentionHooks.handleKeyDown(event)) {
+			return;
+		}
+		if (event.key === 'Escape' && state.harness.activeTurn) {
+			event.preventDefault();
+			cancelActiveTurn();
 			return;
 		}
 		if (event.key === 'Enter' && !event.shiftKey) {

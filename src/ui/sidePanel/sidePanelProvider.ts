@@ -1,12 +1,15 @@
 import * as crypto from 'crypto';
 import * as vscode from 'vscode';
 import { LOG_SCOPES, SIDE_PANEL, TOP_BAR_ITEM_IDS } from '../../constants';
+import type { HarnessRegistry, HarnessSessionManager } from '../../harness';
 import { BookmarkStore } from '../../stateStore/bookmarkStore';
 import { ContextStore } from '../../stateStore/context';
+import type { ConversationStore } from '../../stateStore/conversationStore';
 import { LineStore, SelectedLineChunk } from '../../stateStore/lineStore';
 import { MessageStore } from '../../stateStore/messageStore';
 import { logger } from '../../utils/logger/logger';
 import { handleBookmarksWebviewMessage } from './bookmarksMessageHandler';
+import { HarnessMessageHandler } from './harnessMessageHandler';
 import {
 	WorkspaceIndex,
 	handleContextWebviewMessage,
@@ -53,6 +56,13 @@ type SidePanelExtensionToWebviewMessage =
 	| TopBarExtensionToWebviewMessage
 	| BookmarksExtensionToWebviewMessage;
 
+/** Optional agent harness services injected into {@link ZolariSidePanelProvider}. */
+export interface SidePanelHarnessServices {
+	conversationStore: ConversationStore;
+	harnessRegistry: HarnessRegistry;
+	harnessSessionManager: HarnessSessionManager;
+}
+
 export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 	/** Extension root URI used to scope webview local resource access. */
 	private readonly extensionUri: vscode.Uri;
@@ -87,6 +97,9 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 	/** Active webview view instance while the side panel is alive. */
 	private webviewView?: vscode.WebviewView;
 
+	/** Optional bridge connecting side-panel prompt submissions and options to agent harnesses. */
+	private readonly harnessMessageHandler?: HarnessMessageHandler;
+
 	/** Initializes the side panel provider with stores and optional UI configs. */
 	public constructor(
 		extensionUri: vscode.Uri,
@@ -96,7 +109,8 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 		chatSelectionStore: LineStore = new LineStore(),
 		bookmarkStore: BookmarkStore = new BookmarkStore(),
 		bookmarksConfig: BookmarksConfig = DEFAULT_BOOKMARKS_CONFIG,
-		contextStore: ContextStore = new ContextStore()
+		contextStore: ContextStore = new ContextStore(),
+		harnessServices?: SidePanelHarnessServices
 	) {
 		this.extensionUri = extensionUri;
 		this.messageStore = messageStore;
@@ -107,11 +121,26 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 		this.promptInputConfig = promptInputConfig;
 		this.topBarConfig = topBarConfig;
 		this.bookmarksConfig = bookmarksConfig;
+		if (harnessServices) {
+			this.harnessMessageHandler = new HarnessMessageHandler({
+				conversationStore: harnessServices.conversationStore,
+				messageStore: this.messageStore,
+				harnessRegistry: harnessServices.harnessRegistry,
+				harnessSessionManager: harnessServices.harnessSessionManager,
+				postToWebview: (payload) => this.postToWebview(payload),
+			});
+		}
 	}
 
-	/** Disposes internal workspace index watchers held by this provider. */
+	/** Disposes internal workspace index watchers and harness subscriptions held by this provider. */
 	public dispose(): void {
+		this.harnessMessageHandler?.dispose();
 		this.workspaceIndex.dispose();
+	}
+
+	/** Pushes updated harness discovery and persisted conversation state to the webview. */
+	public notifyHarnessDiscoveryReady(): void {
+		this.harnessMessageHandler?.notifyDiscoveryReady();
 	}
 
 	/** Returns the session-scoped message store backing this side panel. */
@@ -271,7 +300,11 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 
 		switch (message.type) {
 			case 'ready': {
-				this.postMessagesSync();
+				if (this.harnessMessageHandler) {
+					void this.harnessMessageHandler.syncToWebview();
+				} else {
+					this.postMessagesSync();
+				}
 				this.postAttachedContextSync();
 				this.postChatSelectionsSync();
 				this.postBookmarksSync();
@@ -321,6 +354,9 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 					inlineMentionsCount: storedMessage.inlineMentions?.length ?? 0,
 				});
 				this.postToWebview({ type: 'messageAdded', message: storedMessage });
+				if (this.harnessMessageHandler) {
+					void this.harnessMessageHandler.handlePromptSubmission(storedMessage);
+				}
 				break;
 			}
 			case 'removeChatSelection': {
@@ -353,6 +389,12 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 				break;
 			}
 			default: {
+				const handledHarness = this.harnessMessageHandler?.handleWebviewMessage(
+					message as WebviewToExtensionMessage
+				);
+				if (handledHarness) {
+					break;
+				}
 				const handledContext = handleContextWebviewMessage(
 					message as WebviewToExtensionMessage,
 					{

@@ -5,8 +5,9 @@ Entry point and lifecycle manager for the Zolari Secondary Side Bar view (`regis
 
 ## Exports
 - Constants: `SIDE_PANEL_CONTAINER_ID`, `SIDE_PANEL_VIEW_ID`, `SIDE_PANEL_FOCUS_COMMAND`, `SIDE_PANEL_CLOSE_COMMAND`.
+- Interfaces: `SidePanelOptions` (`chatSelectionStore?`, `bookmarkStore?`, `conversationStore?`, `harnessRegistry?`, `harnessSessionManager?`).
 - Stores & types: `BookmarkItem`, `BookmarkStore`, `ContextReference`, `ContextReferenceKind`, `ContextStore`, `FileContextReference`, `FolderContextReference`, `InlineMentionSpan`, `LinesContextReference`, `LineStore`, `SelectedLineChunk`, `MessageStore`, `PromptOptionValue`, `UserMessage`.
-- Component configs & provider: `BookmarksConfig`, `DEFAULT_BOOKMARKS_CONFIG`, `DEFAULT_PROMPT_INPUT_CONFIG`, `PromptHeaderHint`, `PromptInputConfig`, `PromptOptionItem`, `PromptOptionVariant`, `DEFAULT_TOP_BAR_CONFIG`, `TopBarConfig`, `TopBarItem`, `TopBarItemVariant`, `ZolariSidePanelProvider`.
+- Component configs & provider: `BookmarksConfig`, `DEFAULT_BOOKMARKS_CONFIG`, `DEFAULT_PROMPT_INPUT_CONFIG`, `PromptHeaderHint`, `PromptInputConfig`, `PromptOptionItem`, `PromptOptionVariant`, `DEFAULT_TOP_BAR_CONFIG`, `TopBarConfig`, `TopBarItem`, `TopBarItemVariant`, `SidePanelHarnessServices`, `ZolariSidePanelProvider`.
 - Functions:
-  - `registerSidePanel(context, options?)`: creates `MessageStore` and `ZolariSidePanelProvider`, registers `WebviewViewProvider` with `retainContextWhenHidden: true`, pushes both the view registration and `provider` (for `WorkspaceIndex` disposal) onto `context.subscriptions`, and returns the provider.
+  - `registerSidePanel(context, options?)`: creates `MessageStore` and `ZolariSidePanelProvider` (passing `SidePanelHarnessServices` when `conversationStore`, `harnessRegistry`, and `harnessSessionManager` are provided), registers `WebviewViewProvider` with `retainContextWhenHidden: true`, pushes both the view registration and `provider` (for `WorkspaceIndex` and harness subscription disposal) onto `context.subscriptions`, and returns the provider.
   - `openSidePanel()`, `closeSidePanel()`, `toggleSidePanel()`.
