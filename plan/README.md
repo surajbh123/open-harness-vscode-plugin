@@ -4,7 +4,7 @@ This document outlines the planned and implemented features for the VS Code plug
 
 ## Overview
 - **Project**: VS Code Plugin (`ai-plugin`)
-- **Status**: In development (Chunk Selector + Plugin Launcher + Side Panel (Top Bar, Chat with Unified Context Referencing `@`/`@F:`/`@@` & Attached Context Tray, & Bookmarks) + Prompt Input Composer + Line, Context, Bookmark & Message Stores + Dev Logger implemented)
+- **Status**: In development (Chunk Selector + Plugin Launcher + Side Panel (Top Bar, Chat with Unified Context Referencing `@`/`@F:`/`@@` & Attached Context Tray, & Bookmarks) + Prompt Input Composer + Line, Context, Bookmark, Message & Conversation Stores + Universal Agent Harness Core & ACP Runtime + Dev Logger implemented)
 
 ## Core Features
 - **Chunk Selector — Zolari Selection Submenu (Editor Context Menu)**: Right-click selected lines in any editor and open the **Zolari** submenu to choose **Add Selection to Chat** (attaches the selection as a code chip in the Zolari Chat composer via `LineStore`) or **Add Selection to Bookmarks** (saves the selection into `BookmarkStore` and syncs the Zolari Bookmarks view).
@@ -80,7 +80,20 @@ This document outlines the planned and implemented features for the VS Code plug
   - [src/stateStore/bookmarkTypes.ts](./src/stateStore/bookmarkTypes.md)
   - [src/stateStore/bookmarkStore.ts](./src/stateStore/bookmarkStore.md)
   - [src/stateStore/messageStore.ts](./src/stateStore/messageStore.md)
+  - [src/stateStore/conversationStore.ts](./src/stateStore/conversationStore.md)
   - [tsconfig.webview.json](./tsconfig.webview.md)
+- **Universal Agent Harness Runtime (Backend & ACP Driver)**: Extension-host runtime connecting Zolari to external coding agent harnesses over persistent bidirectional JSON-RPC 2.0 stdio (`AcpHarnessAdapter` for `agy acp`, `copilot --acp`, `gemini --acp`, `opencode acp`, and custom ACP agents), featuring cross-platform Windows `.exe`/`.cmd`/`.ps1` safe spawning (`shell: false`), Workspace-Trust-gated configuration (`zolari.harnesses` + `.zolari/harnesses.json`), always-on `"Zolari: Agent Harness"` diagnostics with secret redaction, ACP/XML prompt context translation, persisted multi-thread `ConversationStore`, and `HarnessSessionManager` with ~40 ms streaming delta coalescing, idle eviction, and clean process teardown.
+  - [package.json contributions](./package.md)
+  - [src/extension.ts](./src/extension.md)
+  - [src/harness/index.ts](./src/harness/index.md)
+  - [src/harness/harnessTypes.ts](./src/harness/harnessTypes.md)
+  - [src/harness/harnessDiagnosticsChannel.ts](./src/harness/harnessDiagnosticsChannel.md)
+  - [src/harness/executableResolver.ts](./src/harness/executableResolver.md)
+  - [src/harness/jsonRpcStdioTransport.ts](./src/harness/jsonRpcStdioTransport.md)
+  - [src/harness/promptContextTranslator.ts](./src/harness/promptContextTranslator.md)
+  - [src/harness/adapters/acpHarnessAdapter.ts](./src/harness/adapters/acpHarnessAdapter.md)
+  - [src/harness/harnessRegistry.ts](./src/harness/harnessRegistry.md)
+  - [src/harness/harnessSessionManager.ts](./src/harness/harnessSessionManager.md)
 - **Central Application Constants**: Single source of truth for extension branding (`APP_NAME`), command IDs, selection targets & labels (`chat`, `bookmarks`), status bar config, side panel IDs, top bar IDs/labels, UI copy, and logger scopes shared across both extension host and webview scripts.
   - [src/constants.ts](./src/constants.md)
 - **Development Logger (Stripped in Production)**: Structured dev-only logger for tracing execution and errors, automatically removed in final production builds via `esbuild`.

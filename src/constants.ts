@@ -21,6 +21,8 @@ export const COMMANDS = {
 	ADD_SELECTION_TO_BOOKMARKS: 'Zolari.addSelectionToBookmarks',
 	OPEN_WINDOW: 'Zolari.openWindow',
 	CLOSE_AUXILIARY_BAR: 'workbench.action.closeAuxiliaryBar',
+	HARNESS_LOGIN: 'zolari.harness.login',
+	HARNESS_RESTART: 'zolari.harness.restart',
 } as const;
 
 /** Destination identifiers for captured editor selections. */
@@ -164,7 +166,24 @@ export const LOG_SCOPES = {
 	CHUNK_SELECTOR: 'chunkSelector',
 	BOOKMARK_STORE: 'stateStore:bookmarkStore',
 	CONTEXT_STORE: 'stateStore:contextStore',
+	CONVERSATION_STORE: 'stateStore:conversationStore',
+	MESSAGE_STORE: 'stateStore:messageStore',
 	LAUNCHER: 'ui:launcher',
 	SIDE_PANEL: 'ui:sidePanel',
 	WORKSPACE_CONTEXT: 'ui:sidePanel:context',
+	HARNESS: 'harness',
+} as const;
+
+/** Configuration, diagnostics channel, and persistence keys for the universal agent harness runtime. */
+export const HARNESS_CONFIG = {
+	DIAGNOSTICS_CHANNEL_NAME: `${APP_NAME}: Agent Harness`,
+	SETTINGS_SECTION: 'zolari',
+	HARNESSES_SETTING_KEY: 'harnesses',
+	WORKSPACE_CONFIG_REL_PATH: '.zolari/harnesses.json',
+	TRUSTED_COMMAND_HASHES_KEY: 'zolari.harness.trustedCommandHashes',
+	CONVERSATIONS_STATE_KEY: 'zolari.conversations.index',
+	ACTIVE_CONVERSATION_STATE_KEY: 'zolari.conversations.activeId',
+	DEFAULT_CONNECT_TIMEOUT_MS: 15_000,
+	DEFAULT_IDLE_TIMEOUT_MS: 30 * 60 * 1000,
+	DELTA_FLUSH_INTERVAL_MS: 40,
 } as const;

@@ -13,7 +13,95 @@
     "onStartupFinished"
   ],
   "main": "./dist/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Custom agent harness configurations and workspace .zolari/harnesses.json files are disabled in untrusted workspaces.",
+      "restrictedConfigurations": [
+        "zolari.harnesses"
+      ]
+    }
+  },
   "contributes": {
+    "configuration": {
+      "title": "Zolari",
+      "properties": {
+        "zolari.harnesses": {
+          "type": "object",
+          "scope": "machine",
+          "default": {},
+          "markdownDescription": "Per-harness overrides and custom ACP agent definitions (`enabled`, `displayName`, `protocol`, `command`, `args`, `extraArgs`, `env`, `cwd`, `defaults`, `connectTimeoutMs`, `idleTimeoutMs`). Scoped to machine settings for Workspace Trust safety.",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "displayName": {
+                "type": "string"
+              },
+              "protocol": {
+                "type": "string",
+                "enum": [
+                  "acp",
+                  "codex-app-server",
+                  "claude-stream-json",
+                  "agy-stream-json",
+                  "cursor-stream-json",
+                  "vscode-lm"
+                ]
+              },
+              "command": {
+                "type": "string"
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "extraArgs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "env": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "cwd": {
+                "type": "string"
+              },
+              "connectTimeoutMs": {
+                "type": "number",
+                "minimum": 1000
+              },
+              "idleTimeoutMs": {
+                "type": "number",
+                "minimum": 10000
+              },
+              "defaults": {
+                "type": "object",
+                "properties": {
+                  "model": {
+                    "type": "string"
+                  },
+                  "mode": {
+                    "type": "string"
+                  },
+                  "effort": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "commands": [
       {
         "command": "Zolari.helloWorld",
@@ -37,6 +125,16 @@
           "light": "resources/icon.svg",
           "dark": "resources/icon.svg"
         }
+      },
+      {
+        "command": "zolari.harness.login",
+        "title": "Sign In to Agent Harness",
+        "category": "Zolari"
+      },
+      {
+        "command": "zolari.harness.restart",
+        "title": "Restart Active Agent Harness",
+        "category": "Zolari"
       }
     ],
     "submenus": [
@@ -104,16 +202,17 @@
     "test": "vscode-test"
   },
   "devDependencies": {
-    "@types/vscode": "^1.146.0",
+    "@agentclientprotocol/sdk": "^2.15.0",
     "@types/mocha": "^10.0.10",
     "@types/node": "24.x",
-    "typescript-eslint": "^8.61.1",
-    "eslint": "^10.5.0",
+    "@types/vscode": "^1.146.0",
+    "@vscode/test-cli": "^0.0.15",
+    "@vscode/test-electron": "^3.0.0",
     "esbuild": "^0.28.1",
+    "eslint": "^10.5.0",
     "npm-run-all": "^4.1.5",
     "typescript": "^6.0.3",
-    "@vscode/test-cli": "^0.0.15",
-    "@vscode/test-electron": "^3.0.0"
+    "typescript-eslint": "^8.61.1"
   },
   "overrides": {
     "diff": "^8.0.4",

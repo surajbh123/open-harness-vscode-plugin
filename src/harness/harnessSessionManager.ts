@@ -1,0 +1,592 @@
+import * as vscode from 'vscode';
+import { HARNESS_CONFIG } from '../constants';
+import type { ConversationStore } from '../stateStore/conversationStore';
+import type {
+	MessageStore,
+	ToolCallRecord,
+} from '../stateStore/messageStore';
+import type { HarnessDiagnosticsChannel } from './harnessDiagnosticsChannel';
+import type { HarnessRegistry } from './harnessRegistry';
+import type {
+	ApprovalResolution,
+	HarnessCapabilities,
+	HarnessId,
+	HarnessSessionInfo,
+	IHarnessAdapter,
+	NormalizedHarnessEvent,
+	NormalizedTurnInput,
+	UserQuestionResolution,
+} from './harnessTypes';
+import { extractAdditionalDirectories } from './promptContextTranslator';
+
+/** Live snapshot of an active pooled harness session for a conversation thread. */
+export interface ActiveSessionSnapshot {
+	conversationId: string;
+	harnessId: HarnessId;
+	externalSessionId: string;
+	capabilities: HarnessCapabilities;
+	sessionInfo: HarnessSessionInfo;
+}
+
+/** Turn-level state tracked while a streaming assistant response is in flight. */
+interface ActiveTurnContext {
+	turnId: string;
+	messageId?: string;
+	messageStore?: MessageStore;
+	toolCalls: Map<string, ToolCallRecord>;
+}
+
+/** Pending coalesced text/thought delta buffers for a conversation turn. */
+interface PendingDeltaBuffer {
+	harnessId: HarnessId;
+	sessionId: string;
+	turnId: string;
+	textDelta: string;
+	thoughtDelta: string;
+	timer?: NodeJS.Timeout;
+}
+
+/** Pooled adapter + session entry bound to a single conversation thread. */
+interface PooledConversationSession {
+	conversationId: string;
+	harnessId: HarnessId;
+	adapter: IHarnessAdapter;
+	subscription: vscode.Disposable;
+	capabilities: HarnessCapabilities;
+	sessionInfo: HarnessSessionInfo;
+	activeTurn?: ActiveTurnContext;
+	deltaBuffer?: PendingDeltaBuffer;
+	idleTimer?: NodeJS.Timeout;
+}
+
+/**
+ * Orchestrates persistent agent harness sessions across conversations.
+ * Maintains at most one live child process per conversation with idle eviction,
+ * ~40 ms streaming delta coalescing, crash recovery via `resumeSession`,
+ * startup-flag respawn + `session/load`, and clean teardown on deactivation.
+ */
+export class HarnessSessionManager {
+	private readonly registry: HarnessRegistry;
+	private readonly conversationStore: ConversationStore;
+	private readonly diagnostics: HarnessDiagnosticsChannel;
+	private readonly pool = new Map<string, PooledConversationSession>();
+	private readonly eventEmitter = new vscode.EventEmitter<NormalizedHarnessEvent>();
+
+	/** Creates a session manager coordinating registry discovery and persisted conversations. */
+	public constructor(
+		registry: HarnessRegistry,
+		conversationStore: ConversationStore,
+		diagnostics: HarnessDiagnosticsChannel
+	) {
+		this.registry = registry;
+		this.conversationStore = conversationStore;
+		this.diagnostics = diagnostics;
+	}
+
+	/** Subscribes to coalesced, normalized harness events across all active sessions. */
+	public onEvent(listener: (event: NormalizedHarnessEvent) => void): vscode.Disposable {
+		return this.eventEmitter.event(listener);
+	}
+
+	/** Returns the active pooled session snapshot for a conversation, if connected. */
+	public getActiveSession(conversationId: string): ActiveSessionSnapshot | undefined {
+		const entry = this.pool.get(conversationId);
+		if (!entry) {
+			return undefined;
+		}
+		return {
+			conversationId: entry.conversationId,
+			harnessId: entry.harnessId,
+			externalSessionId: entry.sessionInfo.sessionId,
+			capabilities: entry.capabilities,
+			sessionInfo: entry.sessionInfo,
+		};
+	}
+
+	/**
+	 * Ensures a connected harness session exists for the given conversation thread.
+	 * Reuses the existing pooled process when the harness matches, attempts `resumeSession`
+	 * when recovering a persisted `externalSessionId`, and otherwise starts a new session.
+	 */
+	public async ensureSession(
+		conversationId: string,
+		requestedHarnessId?: HarnessId
+	): Promise<ActiveSessionSnapshot> {
+		const thread = this.conversationStore.getThread(conversationId);
+		const targetHarnessId =
+			requestedHarnessId ??
+			(thread?.harnessId as HarnessId | undefined) ??
+			this.pickDefaultHarnessId();
+
+		if (!targetHarnessId) {
+			throw new Error(
+				'No available agent harness was found. Install a supported CLI (e.g. agy, copilot, gemini, opencode) or configure zolari.harnesses.'
+			);
+		}
+
+		const existing = this.pool.get(conversationId);
+		if (existing && existing.harnessId === targetHarnessId) {
+			this.touchIdleTimer(existing);
+			return this.toSnapshot(existing);
+		}
+
+		if (existing) {
+			if (existing.activeTurn) {
+				throw new Error(
+					'Cannot switch agent harness while a turn is in progress. Cancel the active turn first.'
+				);
+			}
+			await this.disposeConversationSession(conversationId);
+		}
+
+		const config = this.registry.getConfig(targetHarnessId);
+		const cwd =
+			config?.cwd ??
+			vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ??
+			process.cwd();
+
+		const adapter = await this.registry.createAdapter(targetHarnessId);
+		let subscription: vscode.Disposable | undefined;
+		try {
+			const capabilities = await adapter.connect({
+				cwd,
+				connectTimeoutMs: config?.connectTimeoutMs,
+			});
+
+			let sessionInfo: HarnessSessionInfo;
+			const canResume =
+				Boolean(thread?.externalSessionId) &&
+				thread?.harnessId === targetHarnessId &&
+				capabilities.sessionResume &&
+				typeof adapter.resumeSession === 'function';
+
+			if (canResume && thread?.externalSessionId && adapter.resumeSession) {
+				try {
+					sessionInfo = await adapter.resumeSession(thread.externalSessionId, { cwd });
+					this.diagnostics.info(targetHarnessId, 'Resumed persisted session', {
+						conversationId,
+						externalSessionId: sessionInfo.sessionId,
+					});
+				} catch (resumeError) {
+					this.diagnostics.warn(
+						targetHarnessId,
+						'Failed to resume external session; starting a fresh session instead',
+						resumeError
+					);
+					sessionInfo = await adapter.startSession({ cwd });
+				}
+			} else {
+				sessionInfo = await adapter.startSession({ cwd });
+			}
+
+			const pooled: PooledConversationSession = {
+				conversationId,
+				harnessId: targetHarnessId,
+				adapter,
+				subscription: new vscode.Disposable(() => {}),
+				capabilities,
+				sessionInfo,
+			};
+
+			subscription = adapter.onEvent((event) => {
+				this.handleAdapterEvent(pooled, event);
+			});
+			pooled.subscription = subscription;
+
+			this.pool.set(conversationId, pooled);
+			this.touchIdleTimer(pooled);
+
+			await this.conversationStore.updateThreadMetadata(conversationId, {
+				harnessId: targetHarnessId,
+				externalSessionId: sessionInfo.sessionId,
+			});
+
+			// Apply configured default options if present
+			if (config?.defaults.model && sessionInfo.currentModelId !== config.defaults.model) {
+				await adapter.setSessionOption(sessionInfo.sessionId, 'model', config.defaults.model);
+			}
+			if (config?.defaults.mode && sessionInfo.currentModeId !== config.defaults.mode) {
+				await adapter.setSessionOption(sessionInfo.sessionId, 'mode', config.defaults.mode);
+			}
+			if (config?.defaults.effort && sessionInfo.currentEffortId !== config.defaults.effort) {
+				await adapter.setSessionOption(sessionInfo.sessionId, 'effort', config.defaults.effort);
+			}
+
+			return this.toSnapshot(pooled);
+		} catch (error) {
+			subscription?.dispose();
+			await adapter.dispose();
+			throw error;
+		}
+	}
+
+	/**
+	 * Sends a user prompt turn to the conversation's active harness session, optionally
+	 * creating and streaming directly into a {@link MessageStore} assistant placeholder.
+	 */
+	public async sendPrompt(
+		conversationId: string,
+		input: NormalizedTurnInput,
+		options?: {
+			harnessId?: HarnessId;
+			messageStore?: MessageStore;
+		}
+	): Promise<{ turnId: string; messageId?: string }> {
+		await this.ensureSession(conversationId, options?.harnessId);
+		const pooled = this.pool.get(conversationId);
+		if (!pooled) {
+			throw new Error(`No active harness session for conversation "${conversationId}".`);
+		}
+		if (pooled.activeTurn) {
+			throw new Error('A turn is already in progress for this conversation.');
+		}
+
+		this.touchIdleTimer(pooled);
+
+		// Log any attached directories outside the workspace root for diagnostics
+		const workspaceRoots = (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
+		const extraDirs = extractAdditionalDirectories(input.attachedContext ?? [], workspaceRoots);
+		if (extraDirs.length > 0) {
+			this.diagnostics.debug(pooled.harnessId, 'Turn references external directories', {
+				extraDirs,
+			});
+		}
+
+		const { turnId } = await pooled.adapter.sendTurn(pooled.sessionInfo.sessionId, input);
+		let messageId: string | undefined;
+
+		if (options?.messageStore) {
+			const placeholder = options.messageStore.createAssistantPlaceholder({
+				harnessId: pooled.harnessId,
+				externalSessionId: pooled.sessionInfo.sessionId,
+				turnId,
+				modelId: pooled.sessionInfo.currentModelId,
+			});
+			messageId = placeholder.id;
+		}
+
+		pooled.activeTurn = {
+			turnId,
+			messageId,
+			messageStore: options?.messageStore,
+			toolCalls: new Map(),
+		};
+
+		return { turnId, messageId };
+	}
+
+	/** Cancels an active in-flight turn for a conversation without tearing down the process. */
+	public async cancelActiveTurn(conversationId: string): Promise<void> {
+		const pooled = this.pool.get(conversationId);
+		if (!pooled) {
+			return;
+		}
+		await pooled.adapter.cancelTurn(pooled.sessionInfo.sessionId, pooled.activeTurn?.turnId);
+	}
+
+	/** Resolves a pending tool-approval or agent-question prompt for a conversation. */
+	public async resolveInteraction(
+		conversationId: string,
+		requestId: string,
+		resolution: ApprovalResolution | UserQuestionResolution
+	): Promise<void> {
+		const pooled = this.pool.get(conversationId);
+		if (!pooled) {
+			return;
+		}
+		await pooled.adapter.resolveInteraction(requestId, resolution);
+	}
+
+	/** Updates a dynamic session option (`model`, `mode`, `effort`) on the active harness. */
+	public async setSessionOption(
+		conversationId: string,
+		key: 'model' | 'mode' | 'effort' | string,
+		value: string | boolean
+	): Promise<void> {
+		const pooled = this.pool.get(conversationId);
+		if (!pooled) {
+			throw new Error(`No active harness session for conversation "${conversationId}".`);
+		}
+		this.touchIdleTimer(pooled);
+		await pooled.adapter.setSessionOption(pooled.sessionInfo.sessionId, key, value);
+	}
+
+	/**
+	 * Disposes the current harness process for a conversation, reloads settings from
+	 * {@link HarnessRegistry}, respawns with updated startup flags, and reloads the
+	 * prior `externalSessionId` via `session/load` when supported.
+	 */
+	public async respawnConversationSession(
+		conversationId: string
+	): Promise<ActiveSessionSnapshot> {
+		const existing = this.pool.get(conversationId);
+		const harnessId = existing?.harnessId;
+		await this.disposeConversationSession(conversationId);
+		await this.registry.reloadConfigs();
+		return this.ensureSession(conversationId, harnessId);
+	}
+
+	/** Restarts all active pooled harness processes and refreshes CLI discovery. */
+	public async restartAllSessions(): Promise<void> {
+		const ids = [...this.pool.keys()];
+		for (const id of ids) {
+			await this.disposeConversationSession(id);
+		}
+		await this.registry.discoverAll();
+		this.diagnostics.info('sessionManager', 'Restarted all active harness sessions', {
+			restartedCount: ids.length,
+		});
+	}
+
+	/** Disposes a single pooled conversation session and clears its timers and delta buffers. */
+	public async disposeConversationSession(conversationId: string): Promise<void> {
+		const pooled = this.pool.get(conversationId);
+		if (!pooled) {
+			return;
+		}
+		this.pool.delete(conversationId);
+		this.flushDeltaBuffer(pooled);
+		if (pooled.idleTimer) {
+			clearTimeout(pooled.idleTimer);
+			pooled.idleTimer = undefined;
+		}
+		pooled.subscription.dispose();
+		await pooled.adapter.dispose();
+	}
+
+	/** Terminates every active child process and releases all resources on extension shutdown. */
+	public async dispose(): Promise<void> {
+		const ids = [...this.pool.keys()];
+		await Promise.all(ids.map((id) => this.disposeConversationSession(id)));
+		this.eventEmitter.dispose();
+	}
+
+	/** Selects the first available discovered harness ID when no explicit harness is requested. */
+	private pickDefaultHarnessId(): HarnessId | undefined {
+		const probes = this.registry.getCachedProbes();
+		const firstAvailable = probes.find((probe) => probe.status === 'available');
+		if (firstAvailable) {
+			return firstAvailable.id;
+		}
+		return this.registry.getConfigs().find((cfg) => cfg.enabled)?.id;
+	}
+
+	/** Resets the idle eviction timer for a pooled conversation session. */
+	private touchIdleTimer(pooled: PooledConversationSession): void {
+		if (pooled.idleTimer) {
+			clearTimeout(pooled.idleTimer);
+		}
+		const idleTimeoutMs =
+			this.registry.getConfig(pooled.harnessId)?.idleTimeoutMs ??
+			HARNESS_CONFIG.DEFAULT_IDLE_TIMEOUT_MS;
+		pooled.idleTimer = setTimeout(() => {
+			if (pooled.activeTurn) {
+				this.touchIdleTimer(pooled);
+				return;
+			}
+			this.diagnostics.info(pooled.harnessId, 'Evicting idle harness session', {
+				conversationId: pooled.conversationId,
+			});
+			void this.disposeConversationSession(pooled.conversationId);
+		}, idleTimeoutMs);
+	}
+
+	/**
+	 * Processes an inbound adapter event, coalescing high-frequency text/thought deltas
+	 * on a ~40 ms cadence while updating `MessageStore` and `ConversationStore`.
+	 */
+	private handleAdapterEvent(
+		pooled: PooledConversationSession,
+		event: NormalizedHarnessEvent
+	): void {
+		this.touchIdleTimer(pooled);
+
+		if (event.type === 'session.ready') {
+			pooled.sessionInfo = event.session;
+			this.eventEmitter.fire(event);
+			return;
+		}
+
+		if (event.type === 'assistant.text.delta' || event.type === 'assistant.thought.delta') {
+			this.bufferDelta(pooled, event);
+			return;
+		}
+
+		// Flush any buffered deltas immediately before structured turn events or completion.
+		this.flushDeltaBuffer(pooled);
+
+		const activeTurn = pooled.activeTurn;
+		if (activeTurn?.messageStore && activeTurn.messageId) {
+			if (event.type === 'plan.updated') {
+				activeTurn.messageStore.updateMessageTurnState(activeTurn.messageId, {
+					planSteps: event.steps,
+				});
+			} else if (event.type === 'tool.started') {
+				activeTurn.toolCalls.set(event.toolCallId, {
+					toolCallId: event.toolCallId,
+					kind: event.kind,
+					title: event.title,
+					status: event.status,
+					input: event.input,
+					locations: event.locations,
+				});
+				activeTurn.messageStore.updateMessageTurnState(activeTurn.messageId, {
+					toolCalls: [...activeTurn.toolCalls.values()],
+				});
+			} else if (event.type === 'tool.updated') {
+				const existing = activeTurn.toolCalls.get(event.toolCallId);
+				if (existing) {
+					activeTurn.toolCalls.set(event.toolCallId, {
+						...existing,
+						...(event.kind ? { kind: event.kind } : {}),
+						...(event.title ? { title: event.title } : {}),
+						...(event.status ? { status: event.status } : {}),
+						...(event.input !== undefined ? { input: event.input } : {}),
+						...(event.output !== undefined ? { output: event.output } : {}),
+						...(event.locations ? { locations: event.locations } : {}),
+					});
+					activeTurn.messageStore.updateMessageTurnState(activeTurn.messageId, {
+						toolCalls: [...activeTurn.toolCalls.values()],
+					});
+				}
+			} else if (event.type === 'tool.completed') {
+				const existing = activeTurn.toolCalls.get(event.toolCallId);
+				if (existing) {
+					activeTurn.toolCalls.set(event.toolCallId, {
+						...existing,
+						status: event.status,
+						...(event.output !== undefined ? { output: event.output } : {}),
+						...(event.locations ? { locations: event.locations } : {}),
+					});
+					activeTurn.messageStore.updateMessageTurnState(activeTurn.messageId, {
+						toolCalls: [...activeTurn.toolCalls.values()],
+					});
+				}
+			} else if (event.type === 'diff.proposed' || event.type === 'diff.applied') {
+				const existing = activeTurn.toolCalls.get(event.toolCallId);
+				if (existing) {
+					activeTurn.toolCalls.set(event.toolCallId, {
+						...existing,
+						diff: event.diff,
+					});
+					activeTurn.messageStore.updateMessageTurnState(activeTurn.messageId, {
+						toolCalls: [...activeTurn.toolCalls.values()],
+					});
+				}
+			} else if (event.type === 'usage.updated' && event.usage.turnUsage) {
+				activeTurn.messageStore.updateMessageTurnState(activeTurn.messageId, {
+					usage: event.usage.turnUsage,
+				});
+			}
+		}
+
+		if (event.type === 'turn.completed') {
+			if (activeTurn?.messageStore && activeTurn.messageId) {
+				const finalStatus =
+					event.status === 'success'
+						? 'completed'
+						: event.status === 'cancelled'
+							? 'cancelled'
+							: 'error';
+				const finalized = activeTurn.messageStore.finalizeMessage(
+					activeTurn.messageId,
+					finalStatus,
+					event.error
+				);
+				void this.conversationStore.upsertMessage(pooled.conversationId, finalized);
+			}
+			pooled.activeTurn = undefined;
+		}
+
+		this.eventEmitter.fire(event);
+	}
+
+	/** Accumulates text/thought deltas and schedules a ~40 ms coalesced flush. */
+	private bufferDelta(
+		pooled: PooledConversationSession,
+		event: Extract<
+			NormalizedHarnessEvent,
+			{ type: 'assistant.text.delta' | 'assistant.thought.delta' }
+		>
+	): void {
+		if (!pooled.deltaBuffer) {
+			pooled.deltaBuffer = {
+				harnessId: event.harnessId,
+				sessionId: event.sessionId,
+				turnId: event.turnId,
+				textDelta: '',
+				thoughtDelta: '',
+			};
+		}
+
+		if (event.type === 'assistant.thought.delta') {
+			pooled.deltaBuffer.thoughtDelta += event.delta;
+		} else {
+			pooled.deltaBuffer.textDelta += event.delta;
+		}
+
+		if (!pooled.deltaBuffer.timer) {
+			pooled.deltaBuffer.timer = setTimeout(() => {
+				this.flushDeltaBuffer(pooled);
+			}, HARNESS_CONFIG.DELTA_FLUSH_INTERVAL_MS);
+		}
+	}
+
+	/** Flushes any coalesced text/thought deltas to `MessageStore` and listeners immediately. */
+	private flushDeltaBuffer(pooled: PooledConversationSession): void {
+		const buffer = pooled.deltaBuffer;
+		if (!buffer) {
+			return;
+		}
+		if (buffer.timer) {
+			clearTimeout(buffer.timer);
+		}
+		pooled.deltaBuffer = undefined;
+
+		const activeTurn = pooled.activeTurn;
+		if (buffer.thoughtDelta) {
+			if (activeTurn?.messageStore && activeTurn.messageId) {
+				activeTurn.messageStore.appendMessageDelta(
+					activeTurn.messageId,
+					'thought',
+					buffer.thoughtDelta
+				);
+			}
+			this.eventEmitter.fire({
+				type: 'assistant.thought.delta',
+				harnessId: buffer.harnessId,
+				sessionId: buffer.sessionId,
+				turnId: buffer.turnId,
+				delta: buffer.thoughtDelta,
+			});
+		}
+
+		if (buffer.textDelta) {
+			if (activeTurn?.messageStore && activeTurn.messageId) {
+				activeTurn.messageStore.appendMessageDelta(
+					activeTurn.messageId,
+					'text',
+					buffer.textDelta
+				);
+			}
+			this.eventEmitter.fire({
+				type: 'assistant.text.delta',
+				harnessId: buffer.harnessId,
+				sessionId: buffer.sessionId,
+				turnId: buffer.turnId,
+				delta: buffer.textDelta,
+			});
+		}
+	}
+
+	/** Converts an internal pooled entry into a read-only {@link ActiveSessionSnapshot}. */
+	private toSnapshot(pooled: PooledConversationSession): ActiveSessionSnapshot {
+		return {
+			conversationId: pooled.conversationId,
+			harnessId: pooled.harnessId,
+			externalSessionId: pooled.sessionInfo.sessionId,
+			capabilities: pooled.capabilities,
+			sessionInfo: pooled.sessionInfo,
+		};
+	}
+}

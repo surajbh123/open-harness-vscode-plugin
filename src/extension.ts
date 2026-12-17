@@ -3,17 +3,24 @@
 import * as vscode from 'vscode';
 import { registerChunkSelector } from './chunkSelector';
 import { COMMANDS, LOG_SCOPES, UI_TEXT } from './constants';
+import {
+	HarnessDiagnosticsChannel,
+	HarnessRegistry,
+	HarnessSessionManager,
+} from './harness';
+import { ConversationStore } from './stateStore/conversationStore';
 import { registerLauncher } from './ui/launcher';
 import { openSidePanel, registerSidePanel } from './ui/sidePanel';
 import { initLogger, logger } from './utils/logger/logger';
 
+let activeHarnessSessionManager: HarnessSessionManager | undefined;
+
 /**
  * Bootstraps the Zolari extension when VS Code activates it for the first time.
- * Calls {@link initLogger} before registering commands via `vscode.commands.registerCommand`,
- * registering the Secondary Side Bar view via {@link registerSidePanel}, wiring up
- * {@link registerChunkSelector} with the side panel's chat selection and bookmark stores,
- * and setting up the plugin launcher UI via {@link registerLauncher}, attaching all
- * disposables to `context.subscriptions` for automatic cleanup on unload.
+ * Initializes the dev logger, always-on harness diagnostics channel, persisted
+ * {@link ConversationStore}, {@link HarnessRegistry}, and {@link HarnessSessionManager},
+ * registers extension commands, sets up the Secondary Side Bar view, chunk selector,
+ * and launcher UI, and kicks off non-blocking CLI harness auto-discovery.
  *
  * @example
  * activate(context);
@@ -24,16 +31,73 @@ export function activate(context: vscode.ExtensionContext) {
 	initLogger(context);
 	logger.info(LOG_SCOPES.EXTENSION, 'Zolari extension activated');
 
-	// The command has been defined in the package.json file
-	// Now provide the implementation of the command with registerCommand
-	// The commandId parameter must match the command field in package.json
-	const disposable = vscode.commands.registerCommand(COMMANDS.HELLO_WORLD, () => {
-		// The code you place here will be executed every time your command is executed
-		// Display a message box to the user
+	const harnessDiagnostics = new HarnessDiagnosticsChannel();
+	const conversationStore = new ConversationStore(context);
+	const harnessRegistry = new HarnessRegistry(context, harnessDiagnostics);
+	const harnessSessionManager = new HarnessSessionManager(
+		harnessRegistry,
+		conversationStore,
+		harnessDiagnostics
+	);
+	activeHarnessSessionManager = harnessSessionManager;
+
+	context.subscriptions.push(
+		harnessDiagnostics,
+		new vscode.Disposable(() => {
+			void harnessSessionManager.dispose();
+		})
+	);
+
+	// Initialize persisted conversations and auto-discover local CLIs without blocking activation.
+	void conversationStore
+		.initialize()
+		.then(() => harnessRegistry.discoverAll())
+		.catch((error: unknown) => {
+			harnessDiagnostics.error('extension', 'Failed during harness initialization', error);
+		});
+
+	const helloWorldDisposable = vscode.commands.registerCommand(COMMANDS.HELLO_WORLD, () => {
 		vscode.window.showInformationMessage(UI_TEXT.HELLO_WORLD_MESSAGE);
 	});
 
-	context.subscriptions.push(disposable);
+	const harnessLoginDisposable = vscode.commands.registerCommand(
+		COMMANDS.HARNESS_LOGIN,
+		async () => {
+			const configs = harnessRegistry.getConfigs().filter((cfg) => cfg.enabled);
+			if (configs.length === 0) {
+				await harnessRegistry.reloadConfigs();
+			}
+			const items = harnessRegistry
+				.getConfigs()
+				.filter((cfg) => cfg.enabled)
+				.map((cfg) => ({
+					label: cfg.displayName,
+					description: cfg.command,
+					harnessId: cfg.id,
+				}));
+
+			const picked = await vscode.window.showQuickPick(items, {
+				placeHolder: 'Select an agent harness to sign in via terminal',
+			});
+			if (picked) {
+				await harnessRegistry.openLoginTerminal(picked.harnessId);
+			}
+		}
+	);
+
+	const harnessRestartDisposable = vscode.commands.registerCommand(
+		COMMANDS.HARNESS_RESTART,
+		async () => {
+			await harnessSessionManager.restartAllSessions();
+			vscode.window.showInformationMessage('Restarted Zolari agent harness sessions.');
+		}
+	);
+
+	context.subscriptions.push(
+		helloWorldDisposable,
+		harnessLoginDisposable,
+		harnessRestartDisposable
+	);
 
 	const sidePanelProvider = registerSidePanel(context);
 	registerChunkSelector(context, {
@@ -51,5 +115,11 @@ export function activate(context: vscode.ExtensionContext) {
 	registerLauncher(context);
 }
 
-/** Cleans up resources when VS Code deactivates the Zolari extension. */
-export function deactivate() {}
+/** Terminates active harness child processes cleanly when VS Code deactivates Zolari. */
+export async function deactivate(): Promise<void> {
+	if (activeHarnessSessionManager) {
+		const manager = activeHarnessSessionManager;
+		activeHarnessSessionManager = undefined;
+		await manager.dispose();
+	}
+}

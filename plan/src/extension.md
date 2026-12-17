@@ -5,8 +5,15 @@ Main entry point for the **Zolari** VS Code extension (`activate` and `deactivat
 
 ## Responsibilities
 - Initialize the dev logger via `initLogger(context)` (`src/utils/logger/logger.ts`) and log extension activation using `LOG_SCOPES.EXTENSION` (`src/constants.ts`).
-- Register the `COMMANDS.HELLO_WORLD` (`Zolari.helloWorld`) sample command showing `UI_TEXT.HELLO_WORLD_MESSAGE` (`src/constants.ts`).
-- Register the Zolari Secondary Side Bar view provider via `registerSidePanel(context)` (`src/ui/sidePanel/index.ts`) before registering the chunk selector and launcher so the view and its stores are ready when opened.
-- Register the `chunkSelector` feature via `registerChunkSelector(context, ...)` (`src/chunkSelector/index.ts`), sharing `sidePanelProvider.getChatSelectionStore()` and `sidePanelProvider.getBookmarkStore()` and wiring `onAddToChat` / `onAddToBookmarks` to open the side panel (`openSidePanel()`) and sync the corresponding tab (`addLineChunksToContext(chunks, true)` / `syncBookmarks(true)`).
-- Register the plugin launcher UI (editor title logo button + bottom status bar `Zolari` link) via `registerLauncher(context)` (`src/ui/launcher/index.ts`).
-- Keep `deactivate` ready for any future cleanup.
+- Instantiate the Phase 1 Universal Agent Harness backend services:
+  - `HarnessDiagnosticsChannel` (`"Zolari: Agent Harness"` always-on `LogOutputChannel`)
+  - `ConversationStore` (persisted multi-thread store)
+  - `HarnessRegistry` (built-in presets, `zolari.harnesses` overrides, Workspace Trust `.zolari/harnesses.json`, and CLI auto-discovery)
+  - `HarnessSessionManager` (session pooling, ~40 ms delta coalescing, and child-process lifecycle management)
+- Kick off non-blocking `conversationStore.initialize().then(() => harnessRegistry.discoverAll())` on activation so discovered CLIs are logged to `"Zolari: Agent Harness"` without delaying extension startup.
+- Register commands:
+  - `COMMANDS.HELLO_WORLD` (`Zolari.helloWorld`) showing `UI_TEXT.HELLO_WORLD_MESSAGE`
+  - `COMMANDS.HARNESS_LOGIN` (`zolari.harness.login`) presenting a QuickPick of enabled harnesses and opening an interactive login terminal via `harnessRegistry.openLoginTerminal()`
+  - `COMMANDS.HARNESS_RESTART` (`zolari.harness.restart`) calling `harnessSessionManager.restartAllSessions()` and notifying the user
+- Register the Zolari Secondary Side Bar view provider via `registerSidePanel(context)` (`src/ui/sidePanel/index.ts`), the `chunkSelector` feature via `registerChunkSelector(context, ...)`, and the plugin launcher UI via `registerLauncher(context)`.
+- Implement `async deactivate(): Promise<void>` to cleanly dispose `activeHarnessSessionManager` and terminate any running harness child processes on VS Code reload or shutdown.

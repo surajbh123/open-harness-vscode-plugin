@@ -1,16 +1,25 @@
 # `package.json` Contributions
 
 ## Purpose
-Define VS Code activation events, commands, and menu entries for Zolari features (Chunk Selector and Plugin Launcher).
+Define VS Code activation events, Workspace Trust capabilities, settings, commands, and menu entries for Zolari features (Chunk Selector, Plugin Launcher, Side Panel, and Universal Agent Harness Runtime).
 
 ## Package Metadata
 - **`name`**: `zolari`
 - **`displayName`**: `Zolari`
 
 ## `activationEvents`
-- **`onStartupFinished`** — activates the extension after VS Code startup finishes so the bottom status bar launcher (`Zolari`) appears immediately without slowing down startup.
+- **`onStartupFinished`** — activates the extension after VS Code startup finishes so the bottom status bar launcher (`Zolari`) appears immediately and local agent harness auto-discovery runs in the background without slowing down startup.
+
+## `capabilities`
+- **`untrustedWorkspaces`**:
+  - `supported: "limited"`
+  - `restrictedConfigurations: ["zolari.harnesses"]`
+  - Disables custom harness overrides and workspace `.zolari/harnesses.json` loading when a workspace is untrusted.
 
 ## Contributions
+
+### `contributes.configuration`
+- **`zolari.harnesses`** (`type: "object"`, `scope: "machine"`, `default: {}`) — per-harness overrides and custom ACP agent definitions (`enabled`, `displayName`, `protocol`, `command`, `args`, `extraArgs`, `env`, `cwd`, `connectTimeoutMs`, `idleTimeoutMs`, `defaults`). Scoped to `machine` so untrusted workspace settings cannot execute arbitrary commands.
 
 ### `contributes.commands`
 - **`Zolari.helloWorld`**
@@ -25,6 +34,12 @@ Define VS Code activation events, commands, and menu entries for Zolari features
   - **Title**: `Toggle Zolari`
   - **Category**: `Zolari`
   - **Icon**: `{ "light": "resources/icon.svg", "dark": "resources/icon.svg" }` (uses `resources/icon.svg` for the editor title bar logo)
+- **`zolari.harness.login`**
+  - **Title**: `Sign In to Agent Harness`
+  - **Category**: `Zolari`
+- **`zolari.harness.restart`**
+  - **Title**: `Restart Active Agent Harness`
+  - **Category**: `Zolari`
 
 ### `contributes.submenus`
 - **`Zolari.selectionMenu`**
@@ -56,5 +71,6 @@ Define VS Code activation events, commands, and menu entries for Zolari features
   - **Name**: `Zolari`
   - Automatically exposes VS Code's `Zolari.sidePanelView.focus` command used by `Zolari.openWindow` to reveal and focus the side panel.
 
-## Scripts
-- `check-types`: runs `tsc --noEmit && tsc -p tsconfig.webview.json --noEmit` to type-check both the Node extension host and browser-targeted webview `client.ts` files.
+## Dependencies & Scripts
+- **`devDependencies`**: includes `@agentclientprotocol/sdk` (used strictly with `import type` so zero runtime bundle bloat is added to `dist/extension.js`).
+- **`check-types`**: runs `tsc --noEmit && tsc -p tsconfig.webview.json --noEmit` to type-check both the Node extension host and browser-targeted webview `client.ts` files.

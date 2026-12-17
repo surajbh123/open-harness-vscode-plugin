@@ -1,0 +1,298 @@
+import * as fs from 'fs/promises';
+import * as path from 'path';
+import * as vscode from 'vscode';
+import type { ContentBlock } from '@agentclientprotocol/sdk' with { 'resolution-mode': 'import' };
+import type {
+	ContextReference,
+	FileContextReference,
+	FolderContextReference,
+	LinesContextReference,
+} from '../stateStore/context';
+import type { NormalizedTurnInput } from './harnessTypes';
+
+const MAX_INLINE_FILE_BYTES = 32 * 1024;
+const MAX_FOLDER_DEPTH = 3;
+const MAX_FOLDER_ENTRIES = 100;
+
+const IGNORED_DIRECTORY_NAMES = new Set([
+	'.git',
+	'node_modules',
+	'dist',
+	'out',
+	'.next',
+	'.nuxt',
+	'build',
+	'target',
+	'__pycache__',
+	'.venv',
+]);
+
+/** Maps common VS Code language IDs or file extensions to MIME types for ACP resource blocks. */
+function inferMimeType(filePath: string, languageId?: string): string {
+	switch (languageId) {
+		case 'typescript':
+		case 'typescriptreact':
+			return 'text/typescript';
+		case 'javascript':
+		case 'javascriptreact':
+			return 'text/javascript';
+		case 'json':
+		case 'jsonc':
+			return 'application/json';
+		case 'markdown':
+			return 'text/markdown';
+		case 'css':
+			return 'text/css';
+		case 'html':
+			return 'text/html';
+		case 'python':
+			return 'text/x-python';
+		case 'yaml':
+			return 'text/yaml';
+		default:
+			break;
+	}
+	const ext = path.extname(filePath).toLowerCase();
+	if (ext === '.ts' || ext === '.tsx') {
+		return 'text/typescript';
+	}
+	if (ext === '.js' || ext === '.jsx' || ext === '.mjs' || ext === '.cjs') {
+		return 'text/javascript';
+	}
+	if (ext === '.json') {
+		return 'application/json';
+	}
+	if (ext === '.md') {
+		return 'text/markdown';
+	}
+	return 'text/plain';
+}
+
+/** Escapes special XML characters inside attribute values. */
+function escapeXmlAttr(value: string): string {
+	return value
+		.replace(/&/g, '&amp;')
+		.replace(/"/g, '&quot;')
+		.replace(/</g, '&lt;')
+		.replace(/>/g, '&gt;');
+}
+
+/** Finds an open VS Code text document matching an absolute filesystem path, if any. */
+function findOpenDocument(fsPath: string): vscode.TextDocument | undefined {
+	const target = path.resolve(fsPath).toLowerCase();
+	return vscode.workspace.textDocuments.find(
+		(doc) => doc.uri.scheme === 'file' && path.resolve(doc.uri.fsPath).toLowerCase() === target
+	);
+}
+
+/** Collects a bounded relative file/folder tree listing for a directory up to depth 3. */
+async function collectBoundedFolderListing(rootPath: string): Promise<string[]> {
+	const results: string[] = [];
+
+	const walk = async (dirPath: string, relPrefix: string, depth: number): Promise<void> => {
+		if (depth > MAX_FOLDER_DEPTH || results.length >= MAX_FOLDER_ENTRIES) {
+			return;
+		}
+		let entries;
+		try {
+			entries = await fs.readdir(dirPath, { withFileTypes: true });
+		} catch {
+			return;
+		}
+
+		entries.sort((a, b) => a.name.localeCompare(b.name));
+		for (const entry of entries) {
+			if (results.length >= MAX_FOLDER_ENTRIES) {
+				break;
+			}
+			if (entry.isDirectory() && IGNORED_DIRECTORY_NAMES.has(entry.name)) {
+				continue;
+			}
+			const rel = relPrefix ? `${relPrefix}/${entry.name}` : entry.name;
+			if (entry.isDirectory()) {
+				results.push(`${rel}/`);
+				await walk(path.join(dirPath, entry.name), rel, depth + 1);
+			} else {
+				results.push(rel);
+			}
+		}
+	};
+
+	await walk(rootPath, '', 1);
+	return results;
+}
+
+/** Builds an ACP `resource` or `resource_link` block for a {@link FileContextReference}. */
+async function buildAcpFileBlock(ref: FileContextReference): Promise<ContentBlock> {
+	const uri = vscode.Uri.file(ref.path).toString();
+	const mimeType = inferMimeType(ref.path, ref.languageId);
+
+	// Embed dirty unsaved VS Code editor buffers directly so the agent sees live edits.
+	const openDoc = findOpenDocument(ref.path);
+	if (openDoc?.isDirty) {
+		const text = openDoc.getText();
+		if (Buffer.byteLength(text, 'utf8') <= MAX_INLINE_FILE_BYTES) {
+			return {
+				type: 'resource',
+				resource: {
+					uri,
+					mimeType,
+					text,
+				},
+			};
+		}
+	}
+
+	return {
+		type: 'resource_link',
+		uri,
+		name: ref.displayName,
+		mimeType,
+	};
+}
+
+/** Builds an embedded ACP `resource` block for a {@link LinesContextReference}. */
+function buildAcpLinesBlock(ref: LinesContextReference): ContentBlock {
+	const baseUri = vscode.Uri.file(ref.path).toString();
+	const rangeFragment =
+		ref.startLine === ref.endLine
+			? `L${ref.startLine}`
+			: `L${ref.startLine}-L${ref.endLine}`;
+	const header = ref.note?.trim()
+		? `// ${ref.relativePath} (${rangeFragment}) — Note: ${ref.note.trim()}\n`
+		: `// ${ref.relativePath} (${rangeFragment})\n`;
+
+	return {
+		type: 'resource',
+		resource: {
+			uri: `${baseUri}#${rangeFragment}`,
+			mimeType: inferMimeType(ref.path, ref.languageId),
+			text: `${header}${ref.lines.join('\n')}`,
+		},
+	};
+}
+
+/** Builds an embedded ACP `resource` block containing a bounded directory tree listing. */
+async function buildAcpFolderBlock(ref: FolderContextReference): Promise<ContentBlock> {
+	const entries = await collectBoundedFolderListing(ref.path);
+	const truncatedSuffix =
+		entries.length >= MAX_FOLDER_ENTRIES ? `\n... (truncated at ${MAX_FOLDER_ENTRIES} entries)` : '';
+	const body =
+		entries.length > 0
+			? `Directory listing for ${ref.relativePath || ref.displayName} (${ref.fileCount} files):\n${entries.join('\n')}${truncatedSuffix}`
+			: `Directory ${ref.relativePath || ref.displayName} (${ref.fileCount} files)`;
+
+	return {
+		type: 'resource',
+		resource: {
+			uri: vscode.Uri.file(ref.path).toString(),
+			mimeType: 'text/plain',
+			text: body,
+		},
+	};
+}
+
+/**
+ * Translates a {@link NormalizedTurnInput} into ACP v1 {@link ContentBlock} items.
+ * Emits the user's prompt as a `text` block followed by structured `resource` /
+ * `resource_link` blocks for attached files, line ranges/bookmarks, and folders.
+ */
+export async function translateToAcpContentBlocks(
+	input: NormalizedTurnInput
+): Promise<ContentBlock[]> {
+	const blocks: ContentBlock[] = [{ type: 'text', text: input.text }];
+	const contextItems = input.attachedContext ?? [];
+
+	for (const item of contextItems) {
+		if (item.kind === 'file') {
+			blocks.push(await buildAcpFileBlock(item));
+		} else if (item.kind === 'lines') {
+			blocks.push(buildAcpLinesBlock(item));
+		} else if (item.kind === 'folder') {
+			blocks.push(await buildAcpFolderBlock(item));
+		}
+	}
+
+	return blocks;
+}
+
+/**
+ * Translates a {@link NormalizedTurnInput} into a deterministic, cache-friendly
+ * `<attached_context>` XML envelope prepended to the user's prompt text for
+ * harnesses that do not support native ACP `resource` blocks.
+ */
+export async function translateToXmlEnvelope(input: NormalizedTurnInput): Promise<string> {
+	const contextItems = input.attachedContext ?? [];
+	if (contextItems.length === 0) {
+		return input.text;
+	}
+
+	const sections: string[] = [];
+	for (const item of contextItems) {
+		if (item.kind === 'folder') {
+			const entries = await collectBoundedFolderListing(item.path);
+			const listing = entries.join(', ');
+			sections.push(
+				`  <folder path="${escapeXmlAttr(item.relativePath || item.path)}" files="${item.fileCount}">\n    ${listing}\n  </folder>`
+			);
+		} else if (item.kind === 'file') {
+			const openDoc = findOpenDocument(item.path);
+			const langAttr = item.languageId ? ` language="${escapeXmlAttr(item.languageId)}"` : '';
+			const linesAttr = item.lineCount >= 0 ? ` lines="${item.lineCount}"` : '';
+			if (openDoc?.isDirty) {
+				const text = openDoc.getText();
+				if (Buffer.byteLength(text, 'utf8') <= MAX_INLINE_FILE_BYTES) {
+					sections.push(
+						`  <file path="${escapeXmlAttr(item.relativePath || item.path)}"${linesAttr}${langAttr} dirty="true">\n${text}\n  </file>`
+					);
+					continue;
+				}
+			}
+			sections.push(
+				`  <file path="${escapeXmlAttr(item.relativePath || item.path)}"${linesAttr}${langAttr} />`
+			);
+		} else if (item.kind === 'lines') {
+			const langAttr = item.languageId ? ` language="${escapeXmlAttr(item.languageId)}"` : '';
+			const noteAttr = item.note?.trim() ? ` note="${escapeXmlAttr(item.note.trim())}"` : '';
+			const lineRange =
+				item.startLine === item.endLine
+					? `${item.startLine}`
+					: `${item.startLine}-${item.endLine}`;
+			sections.push(
+				`  <selection path="${escapeXmlAttr(item.relativePath || item.path)}" lines="${lineRange}"${langAttr}${noteAttr}>\n${item.lines.join('\n')}\n  </selection>`
+			);
+		}
+	}
+
+	return `<attached_context>\n${sections.join('\n')}\n</attached_context>\n\n${input.text}`;
+}
+
+/**
+ * Returns attached folder paths that lie outside the current workspace root folders
+ * so adapters can register them via `additionalDirectories` / `--add-dir`.
+ */
+export function extractAdditionalDirectories(
+	context: readonly ContextReference[],
+	workspaceRoots: readonly string[]
+): string[] {
+	const normalizedRoots = workspaceRoots.map((root) =>
+		path.resolve(root).toLowerCase()
+	);
+	const extras = new Set<string>();
+
+	for (const item of context) {
+		if (item.kind !== 'folder') {
+			continue;
+		}
+		const resolved = path.resolve(item.path);
+		const lower = resolved.toLowerCase();
+		const insideWorkspace = normalizedRoots.some(
+			(root) => lower === root || lower.startsWith(`${root}${path.sep}`)
+		);
+		if (!insideWorkspace) {
+			extras.add(resolved);
+		}
+	}
+
+	return [...extras];
+}
