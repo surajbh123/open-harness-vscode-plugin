@@ -8,6 +8,12 @@ export const PROMPT_INPUT_ICONS: Readonly<Record<string, string>> = {
 	mic: '<svg class="hk-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5.75" y="2" width="4.5" height="7.5" rx="2.25"/><path d="M3.5 7.75a4.5 4.5 0 0 0 9 0M8 12.25V14"/></svg>',
 	chevron: '<svg class="hk-icon hk-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 6.25 3.5 3.5 3.5-3.5"/></svg>',
 	'arrow-up': '<svg class="hk-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12.75V3.5M4.25 7.25 8 3.5l3.75 3.75"/></svg>',
+	folder: '<svg class="hk-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.25A1.25 1.25 0 0 1 3.25 3h3l1.3 1.5h5.2A1.25 1.25 0 0 1 14 5.75v6A1.25 1.25 0 0 1 12.75 13h-9.5A1.25 1.25 0 0 1 2 11.75v-7.5Z"/></svg>',
+	file: '<svg class="hk-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2.25h5.25L12.5 5.5v8.25a.75.75 0 0 1-.75.75H4a.75.75 0 0 1-.75-.75V3A.75.75 0 0 1 4 2.25Z"/><path d="M9 2.25V5.75h3.5"/></svg>',
+	lines: '<svg class="hk-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h10M3 8h7M3 12h10"/></svg>',
+	paperclip: '<svg class="hk-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="m11.8 4.6-5.3 5.3a1.6 1.6 0 1 0 2.26 2.26l5.3-5.3a3.1 3.1 0 1 0-4.38-4.38L4.1 8.06a4.6 4.6 0 0 0 6.5 6.5l4.4-4.4"/></svg>',
+	'arrow-up-right': '<svg class="hk-icon hk-icon-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11 11 5M6 5h5v5"/></svg>',
+	close: '<svg class="hk-icon hk-icon-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4.5 4.5 11.5 11.5M11.5 4.5 4.5 11.5"/></svg>',
 };
 
 /** Returns inline SVG markup for a registered prompt composer icon key, or an empty string if unknown. */

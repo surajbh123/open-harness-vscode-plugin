@@ -1,0 +1,113 @@
+.hk-context-chips {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+}
+
+.hk-context-chips:empty {
+	display: none;
+}
+
+.hk-context-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	max-width: 100%;
+	height: 24px;
+	padding: 0 5px 0 7px;
+	border-radius: 6px;
+	border: 1px solid var(--vscode-focusBorder, rgba(255, 255, 255, 0.22));
+	background-color: var(--vscode-badge-background, rgba(128, 128, 128, 0.18));
+	color: var(--vscode-foreground);
+	font-size: 11px;
+}
+
+.hk-context-chip--folder .hk-context-chip-icon {
+	color: var(--vscode-charts-yellow, #e2c08d);
+}
+
+.hk-context-chip--file .hk-context-chip-icon {
+	color: var(--vscode-textLink-foreground, #3794ff);
+}
+
+.hk-context-chip--lines .hk-context-chip-icon {
+	color: var(--vscode-charts-green, #73c991);
+}
+
+.hk-context-chip-open {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 0;
+	border: none;
+	background: transparent;
+	color: inherit;
+	font-family: inherit;
+	font-size: inherit;
+	cursor: pointer;
+	min-width: 0;
+}
+
+.hk-context-chip-open:hover .hk-context-chip-label {
+	text-decoration: underline;
+}
+
+.hk-context-chip-icon {
+	display: inline-flex;
+	align-items: center;
+	flex-shrink: 0;
+}
+
+.hk-context-chip-icon .hk-icon {
+	width: 12px;
+	height: 12px;
+}
+
+.hk-context-chip-label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.hk-context-chip-remove {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 16px;
+	height: 16px;
+	padding: 0;
+	border: none;
+	border-radius: 4px;
+	background: transparent;
+	color: var(--vscode-descriptionForeground);
+	font-size: 13px;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.hk-context-chip-remove:hover {
+	color: var(--vscode-foreground);
+	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.12));
+}
+
+.hk-context-chip-action {
+	height: 22px;
+	padding: 0 7px;
+	border-radius: 5px;
+	border: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.14));
+	background: transparent;
+	color: var(--vscode-descriptionForeground);
+	font-family: inherit;
+	font-size: 10.5px;
+	cursor: pointer;
+}
+
+.hk-context-chip-action:hover {
+	color: var(--vscode-foreground);
+	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.08));
+}
+
+.hk-context-chip-clear:hover {
+	color: var(--vscode-errorForeground, #f48771);
+}

@@ -1,20 +1,16 @@
 # `src/ui/sidePanel/components/promptInput/client.ts`
 
 ## Purpose
-Typed client-side webview script for the `promptInput` component (type-checked with DOM libs via `tsconfig.webview.json`, bundled by `esbuild` to `dist/webview/promptInput/client.js`, and loaded via `<script nonce="..." src="...">`).
+Slim webview entry point for the `promptInput` component (bundled by `esbuild` to `dist/webview/promptInput/client.js`). Initializes shared `ComposerState` and orchestrates the feature-segregated client modules under `client/`.
 
 ## Behavior
-1. **Initialization**: Reuses `window.__hkVsCodeApi` (calling `acquireVsCodeApi()` once if not yet initialized), exits silently if `#message-list`, `#prompt-form`, `#prompt-input`, or `#send-button` is missing, reads `window.__hkPromptInputBootstrap` (`config` and `icons`, falling back to `UI_TEXT.DEFAULT_PLACEHOLDER` from `src/constants.ts` when `bootstrap.config` is omitted), seeds local option values from `config`, updates Send button state, and posts `{ type: 'ready' }`.
-2. **Customizable Options**:
-   - Delegates clicks on `button[data-option-id]` inside `#prompt-form` (ignoring unknown option IDs).
-   - Cycles `choices` for `dropdown` options, toggles boolean `is-active` state for options whose configured `option.value` is a boolean, and posts `{ type: 'optionAction', optionId, value }` for every clicked option (passing the current stored value, or `undefined` for stateless action options like `add` and `settings`).
-   - Handles `{ type: 'updateConfig', config }` to re-seed option values, update textarea `placeholder` (falling back to `UI_TEXT.DEFAULT_PLACEHOLDER`), toggle `.is-hidden` and update text/shortcut on `#hint-bar`, and re-render `#top-options`, `#footer-left-options`, and `#footer-right-actions`.
-3. **Message Submission**:
-   - On every `input` event, auto-resizes the textarea up to `160px` and updates `#send-button` disabled state (disabled when input is empty or whitespace-only).
-   - Submits on form submit (clicking `#send-button`) or pressing `Enter` without `Shift`; `Shift+Enter` inserts a newline.
-   - Ignores whitespace-only input; posts `{ type: 'sendMessage', text, selectedOptions }`, clears the input, resets textarea height and Send button state, and refocuses it.
-4. **Message Printing**:
-   - Handles `syncMessages` (clearing existing `.hk-message-item` elements and re-showing `#empty-state` when empty) and `messageAdded` from the extension host, rendering message text strictly via `textContent` (never `innerHTML`), displaying clickable attached selection chips (`basename:L{start}` or `basename:L{start}-{end}`) when `message.attachedSelections` is present, and scrolling `#message-list` to the bottom.
-5. **Chat Selection Chips & View Visibility**:
-   - Listens for the `hk-topbar-tab-change` window event from `topBar/client.ts` (with `{ actionId, bookmarksMode }`) to hide `#chat-view` only when `actionId === TOP_BAR_ITEM_IDS.BOOKMARKS && bookmarksMode === 'full'`, keeping `#chat-view` visible below Bookmarks in `'split'` mode (Bookmark view visibility and rendering are owned by `src/ui/sidePanel/components/bookmarks/client.ts`).
-   - Handles `syncChatSelections` to render removable file+line-range chips (`basename:L{start}` or `basename:L{start}-{end}`) in `#chat-selection-chips` (click label to post `openSelection`, click `×` with `UI_TEXT.SELECTION_REMOVE_TOOLTIP` to post `removeChatSelection`).
+1. Acquires/reuses `window.__hkVsCodeApi` and reads `window.__hkPromptInputBootstrap` (`config`, `icons`), exiting silently if core DOM elements (`#message-list`, `#prompt-form`, `#prompt-input`, `#send-button`) are missing.
+2. Instantiates and wires:
+   - `createComposerState` (`client/state/composerState.ts`)
+   - `createOptionsController` (`client/composer/optionsController.ts`)
+   - `createMessageListController` (`client/messages/messageListController.ts`)
+   - `createMentionPickerController` (`client/mentionPicker/mentionPickerController.ts`)
+   - `createTextareaController` (`client/composer/textareaController.ts`)
+   - `attachContextDropZone` & `renderAttachedContext` (`client/contextTray/`)
+3. Listens for `hk-topbar-tab-change` to hide `#chat-view` only when Bookmarks is in `'full'` mode.
+4. Handles incoming extension messages (`syncMessages`, `messageAdded`, `updateConfig`, `syncAttachedContext`, `contextSearchResults`, `contextItemAttached`) and posts `{ type: 'ready' }` on startup.

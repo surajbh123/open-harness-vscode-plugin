@@ -20,5 +20,5 @@ Central source of truth for shared string constants, identifiers, labels, UI tex
 - `TOP_BAR_LABELS` — display labels/tooltips for top bar items (`NEW_CHAT`, `CHAT`, `HISTORY`, `BOOKMARKS`, `CLOUD`, `MORE`).
 - `DEFAULT_BOOKMARK_CATEGORY` — built-in default category metadata (`ID: 'general'`, `NAME: 'General'`).
 - `BOOKMARKS_FILTER_IDS` — sentinel filter IDs (`ALL: '__all__'`, `TRASH: '__trash__'`) shared between bookmarks toolbar and client state selectors.
-- `UI_TEXT` — centralized UI strings for notifications, prompt composer placeholder/hints, empty states, full/split Bookmarks workspace labels/tooltips (categories, search, grouping, Trash recovery, Code Preview, notes), and bookmark/selection actions.
-- `LOG_SCOPES` — structured logger scope identifiers (`EXTENSION`, `LOGGER`, `CHUNK_SELECTOR`, `BOOKMARK_STORE`, `LAUNCHER`, `SIDE_PANEL`).
+- `UI_TEXT` — centralized UI strings for notifications, prompt composer placeholder/hints, empty states, Attached Context tray (`CONTEXT_TRAY_TITLE`, `CONTEXT_CLEAR_ALL`, `CONTEXT_COMPACT_LABEL`, `CONTEXT_EXPAND_LABEL`, `CONTEXT_DROP_HINT`), `@`/`@F:`/`@@` mention picker hints/empty states/footer shortcuts, quick-action reference labels (`ACTION_JUMP_TO_FOLDER`, `ACTION_JUMP_SHORT`, `ACTION_OPEN`, `ACTION_PREVIEW_LINES`, `ACTION_PREVIEW_SHORT`), full/split Bookmarks workspace labels/tooltips, and bookmark/selection actions.
+- `LOG_SCOPES` — structured logger scope identifiers (`EXTENSION`, `LOGGER`, `CHUNK_SELECTOR`, `BOOKMARK_STORE`, `CONTEXT_STORE`, `LAUNCHER`, `SIDE_PANEL`, `WORKSPACE_CONTEXT`).

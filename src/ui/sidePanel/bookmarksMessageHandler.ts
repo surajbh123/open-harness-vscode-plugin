@@ -8,6 +8,7 @@ import type { BookmarksWebviewToExtensionMessage } from './components/bookmarks'
 export interface BookmarksMessageHandlerContext {
 	bookmarkStore: BookmarkStore;
 	chatSelectionStore: LineStore;
+	addLineChunksToContext?: (chunks: readonly SelectedLineChunk[], focusChatTab: boolean) => void;
 	syncBookmarks: () => void;
 	syncChatSelections: (focusChatTab: boolean) => void;
 	shouldFocusChatOnAdd: () => boolean;
@@ -109,16 +110,26 @@ export function handleBookmarksWebviewMessage(
 		case 'addBookmarkToChat': {
 			const bookmark = ctx.bookmarkStore.getBookmark(message.bookmarkId);
 			if (bookmark) {
-				ctx.chatSelectionStore.addChunks([toChatSelectionChunk(bookmark)]);
-				ctx.syncChatSelections(ctx.shouldFocusChatOnAdd());
+				const chunk = toChatSelectionChunk(bookmark);
+				ctx.chatSelectionStore.addChunks([chunk]);
+				if (ctx.addLineChunksToContext) {
+					ctx.addLineChunksToContext([chunk], ctx.shouldFocusChatOnAdd());
+				} else {
+					ctx.syncChatSelections(ctx.shouldFocusChatOnAdd());
+				}
 			}
 			return true;
 		}
 		case 'addBookmarksToChat': {
 			const bookmarks = ctx.bookmarkStore.getBookmarksByIds(message.bookmarkIds);
 			if (bookmarks.length > 0) {
-				ctx.chatSelectionStore.addChunks(bookmarks.map(toChatSelectionChunk));
-				ctx.syncChatSelections(ctx.shouldFocusChatOnAdd());
+				const chunks = bookmarks.map(toChatSelectionChunk);
+				ctx.chatSelectionStore.addChunks(chunks);
+				if (ctx.addLineChunksToContext) {
+					ctx.addLineChunksToContext(chunks, ctx.shouldFocusChatOnAdd());
+				} else {
+					ctx.syncChatSelections(ctx.shouldFocusChatOnAdd());
+				}
 			}
 			return true;
 		}

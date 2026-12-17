@@ -1,0 +1,21 @@
+export {
+	BaseContextReference,
+	ChatMessageRole,
+	ContextAttachmentCandidate,
+	ContextNavigationTarget,
+	ContextReference,
+	ContextReferenceKind,
+	ContextSearchCandidate,
+	ContextTrigger,
+	FileContextReference,
+	FolderContextReference,
+	InlineMentionSpan,
+	LinesContextReference,
+	extractSnippetPreview,
+	formatLineRange,
+	formatMentionToken,
+	getContextDedupeKey,
+	getFileBaseName,
+	normalizePathForKey,
+} from './contextTypes';
+export { ContextStore, NewContextReference } from './contextStore';

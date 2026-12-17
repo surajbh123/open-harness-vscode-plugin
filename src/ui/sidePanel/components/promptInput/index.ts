@@ -1,4 +1,5 @@
 export {
+	ContextDisplayMode,
 	DEFAULT_PROMPT_INPUT_CONFIG,
 	ExtensionToWebviewMessage,
 	PromptHeaderHint,

@@ -39,9 +39,9 @@ export function activate(context: vscode.ExtensionContext) {
 	registerChunkSelector(context, {
 		chatSelectionStore: sidePanelProvider.getChatSelectionStore(),
 		bookmarkStore: sidePanelProvider.getBookmarkStore(),
-		onAddToChat: async () => {
+		onAddToChat: async (chunks) => {
 			await openSidePanel();
-			sidePanelProvider.syncChatSelections(true);
+			sidePanelProvider.addLineChunksToContext(chunks, true);
 		},
 		onAddToBookmarks: async () => {
 			await openSidePanel();

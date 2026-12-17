@@ -19,6 +19,15 @@ export interface SidePanelOptions {
 }
 
 export { BookmarkItem, BookmarkStore } from '../../stateStore/bookmarkStore';
+export {
+	ContextReference,
+	ContextReferenceKind,
+	ContextStore,
+	FileContextReference,
+	FolderContextReference,
+	InlineMentionSpan,
+	LinesContextReference,
+} from '../../stateStore/context';
 export { LineStore, SelectedLineChunk } from '../../stateStore/lineStore';
 export { MessageStore, PromptOptionValue, UserMessage } from '../../stateStore/messageStore';
 export {
@@ -76,7 +85,7 @@ export function registerSidePanel(
 
 	activeSidePanelProvider = provider;
 
-	context.subscriptions.push(providerDisposable, {
+	context.subscriptions.push(providerDisposable, provider, {
 		dispose: () => {
 			if (activeSidePanelProvider === provider) {
 				activeSidePanelProvider = undefined;

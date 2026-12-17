@@ -1,16 +1,14 @@
-# `src/ui/sidePanel/components/promptInput/styles.ts` & `styles.css`
+# `src/ui/sidePanel/components/promptInput/styles.ts`, `styles.css` & `styles/*`
 
 ## Purpose
-Provides scoped, VS Code-themed CSS for the `promptInput` message output list and bottom-pinned prompt composer card in `styles.css` (bundled by `esbuild` to `dist/webview/promptInput/styles.css`) and loads it via a `<link>` tag from `styles.ts`.
+Provides feature-segregated, VS Code-themed CSS for the `promptInput` component bundled by `esbuild` from `styles.css` to `dist/webview/promptInput/styles.css` and loaded via `<link>` from `styles.ts`.
 
 ## Exports (`styles.ts`)
-- `getPromptInputStyles(webview: vscode.Webview, extensionUri: vscode.Uri): string` — resolves `dist/webview/promptInput/styles.css` via `webview.asWebviewUri` and returns `<link rel="stylesheet" href="..." />`.
+- `getPromptInputStyles(webview: vscode.Webview, extensionUri: vscode.Uri): string`
 
-## Styles (`styles.css`)
-- Panel view container (`.hk-panel-view`, `.hk-panel-view.is-hidden`) for toggling Chat view visibility.
-- Scrollable message output container (`.hk-messages`, with `min-height: 0` so it shrinks cleanly in split view), empty state (`.hk-empty-state`), printed message bubbles (`.hk-message-item`), and attached message selection chips (`.hk-message-chips`, `.hk-message-chip`).
-- Outer composer wrapper and rounded shell (`.hk-composer-wrapper`, `.hk-composer-outer`), top hint bar (`.hk-hint-bar`, `.hk-hint-left`, `.hk-hint-text`, `.hk-status-dot`, `.hk-shortcut`), inner composer card (`.hk-composer-card`), and pending selection chips (`.hk-selection-chips`, `.hk-selection-chip`, `.hk-selection-chip-open`, `.hk-selection-chip-label`, `.hk-selection-chip-remove`).
-- Customizable option slots and controls (`.hk-top-options`, `.hk-footer-row`, `.hk-footer-left`, `.hk-footer-right`, `.hk-pill`, `.hk-pill-dashed`, `.hk-dropdown-btn`, `.hk-icon-btn`, `.hk-icon`, `.hk-chevron`), borderless auto-growing `.hk-textarea`, and circular `.hk-send-btn`.
-
-## Notes
-- Built primarily on native `--vscode-*` CSS custom properties with fallback colors (such as subtle `rgba(...)` overlays and `#3fb998`) so it adapts to light, dark, and high-contrast VS Code themes.
+## Stylesheet Manifest (`styles.css` → `styles/*`)
+- `styles/layout.css`: panel view, scrollable `#message-list`, message bubbles (user & assistant), composer wrapper/outer/card, hint bar, option pills/dropdowns/icons, textarea, send button, and icon sizes.
+- `styles/contextTray.css`: `#attached-context-tray`, header (`Attached Context`, `Compact`, `Clear All`), responsive metadata-rich cards (`.hk-context-card` with folder/file/lines accents and ellipsis truncation), and Explorer drag-and-drop overlay (`.is-drag-over`, `.hk-drop-overlay`).
+- `styles/compactChips.css`: `.hk-context-chips`, removable `.hk-context-chip` pills with kind-colored icons, and compact `Cards` / `Clear All` actions.
+- `styles/mentionPicker.css`: floating `.hk-mention-picker` popover above the composer, mode header & trigger badge, categorised section headers (`FOLDERS`, `FILES`, `LINES`), active/hover rows, type badges, empty state, and keyboard shortcut footer.
+- `styles/messageRefs.css`: inline clickable reference pills (`.hk-inline-ref`), stacked user summary rows & quick-action reference rows (`.hk-message-ref-rows`, `.hk-ref-row`), collapsible code preview drawer (`.hk-ref-preview-drawer`), and legacy `.hk-message-chips`.

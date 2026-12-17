@@ -1,11 +1,8 @@
 # `src/ui/sidePanel/components/promptInput/icons.ts`
 
 ## Purpose
-Single source of truth for all inline SVG icons used by the `promptInput` component (both server-rendered markup in `markup.ts` and dynamic runtime re-rendering in `client.ts`, bootstrapped via `script.ts`).
+Central registry of inline SVG icons used by the prompt composer toolbar, Attached Context tray, compact chips, floating mention picker, and inline/action message references.
 
 ## Exports
-- `PROMPT_INPUT_ICONS: Readonly<Record<string, string>>` — map of icon keys (`plus`, `code`, `monitor`, `shield`, `bolt`, `sliders`, `mic`, `chevron`, `arrow-up`) to inline `<svg>` strings.
-- `getPromptInputIconSvg(icon?: string): string` — returns the inline SVG string for a registered icon key, or `''` if missing/unknown.
-
-## Notes
-- Uses inline SVG markup with `currentColor` stroke so icons inherit VS Code theme colors automatically and comply with the strict webview CSP (`default-src 'none'`).
+- `PROMPT_INPUT_ICONS: Readonly<Record<string, string>>` — includes `plus`, `code`, `monitor`, `shield`, `bolt`, `sliders`, `mic`, `chevron`, `arrow-up`, `folder`, `file`, `lines`, `paperclip`, `arrow-up-right`, and `close`.
+- `getPromptInputIconSvg(icon?: string): string` — returns the matching inline SVG markup or `''` if unknown.

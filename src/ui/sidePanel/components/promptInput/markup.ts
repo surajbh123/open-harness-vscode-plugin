@@ -42,9 +42,9 @@ function renderOptionMarkup(item: PromptOptionItem): string {
 }
 
 /**
- * Builds the HTML markup for the scrollable message list and bottom-pinned prompt composer
- * using the supplied {@link PromptInputConfig}. Defaults to {@link DEFAULT_PROMPT_INPUT_CONFIG}
- * so all toolbar options remain declarative and easy to customize.
+ * Builds the HTML markup for the scrollable message list, Attached Context tray,
+ * floating `@`/`@F:`/`@@` mention picker, and bottom-pinned prompt composer using
+ * the supplied {@link PromptInputConfig}.
  *
  * @example
  * const html = getPromptInputMarkup(DEFAULT_PROMPT_INPUT_CONFIG);
@@ -67,7 +67,10 @@ export function getPromptInputMarkup(
 			<div id="empty-state" class="hk-empty-state">${escapeHtml(UI_TEXT.EMPTY_MESSAGES)}</div>
 		</main>
 		<section class="hk-composer-wrapper">
-			<div class="hk-composer-outer">
+			<div id="mention-picker" class="hk-mention-picker is-hidden" role="listbox" aria-label="Context suggestions"></div>
+			<div id="attached-context-tray" class="hk-context-tray is-hidden" aria-label="${escapeHtml(UI_TEXT.CONTEXT_TRAY_TITLE)}"></div>
+			<div id="composer-drop-zone" class="hk-composer-outer">
+				<div class="hk-drop-overlay" aria-hidden="true">${escapeHtml(UI_TEXT.CONTEXT_DROP_HINT)}</div>
 				<div id="hint-bar" class="hk-hint-bar${hintHiddenClass}">
 					<div class="hk-hint-left">
 						${statusDotHtml}
@@ -76,7 +79,7 @@ export function getPromptInputMarkup(
 					<span id="hint-shortcut" class="hk-shortcut">${shortcutText}</span>
 				</div>
 				<form id="prompt-form" class="hk-composer-card">
-					<div id="chat-selection-chips" class="hk-selection-chips" aria-label="Attached selections"></div>
+					<div id="chat-context-chips" class="hk-context-chips" aria-label="Attached context"></div>
 					<div id="top-options" class="hk-top-options">${topOptionsHtml}</div>
 					<textarea
 						id="prompt-input"
@@ -84,6 +87,9 @@ export function getPromptInputMarkup(
 						rows="2"
 						placeholder="${escapeHtml(config.placeholder)}"
 						aria-label="Prompt input"
+						aria-autocomplete="list"
+						aria-expanded="false"
+						aria-controls="mention-picker"
 					></textarea>
 					<div class="hk-footer-row">
 						<div id="footer-left-options" class="hk-footer-left">${footerLeftHtml}</div>

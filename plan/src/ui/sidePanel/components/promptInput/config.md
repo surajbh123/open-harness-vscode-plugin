@@ -1,27 +1,27 @@
 # `src/ui/sidePanel/components/promptInput/config.ts`
 
 ## Purpose
-Defines the declarative configuration types, webview ↔ extension message protocol, and default composer options for the `promptInput` component. Centralizes all customizable toolbar options so items (`+ Add`, `Agent`, `Local`, `Default`, `Efficiency`, settings, `mic`, etc.) can be added, removed, or toggled in one place.
+Defines the declarative configuration types, webview ↔ extension message protocol (including `@` / `@F:` / `@@` context search, attachment, drag-and-drop, and direct IDE navigation), and default composer options for `promptInput`.
 
 ## Exports
 - `PromptOptionVariant = 'dashed' | 'pill' | 'dropdown' | 'icon'`
-- `PromptOptionItem` — `{ id, label?, icon?, variant, tooltip?, choices?, value?, enabled? }`
-- `PromptHeaderHint` — `{ text, shortcut?, showStatusDot? }`
-- `PromptInputConfig` — `{ placeholder, headerHint?, topOptions, footerLeftOptions, footerRightActions }`
+- `ContextDisplayMode = 'both' | 'tray' | 'chips'`
+- `PromptOptionItem`, `PromptHeaderHint`
+- `PromptInputConfig`: `{ placeholder, headerHint?, contextDisplayMode?, topOptions, footerLeftOptions, footerRightActions }`
 - `WebviewToExtensionMessage`:
-  - `{ type: 'ready' }`
-  - `{ type: 'sendMessage'; text: string; selectedOptions?: Record<string, PromptOptionValue> }`
-  - `{ type: 'optionAction'; optionId: string; value?: PromptOptionValue }`
-  - `{ type: 'removeChatSelection'; chunkId: string }`
-  - `{ type: 'openSelection'; fileName: string; startLine: number; endLine: number }`
+  - `ready`
+  - `sendMessage` (`text`, optional `inlineMentions`, optional `selectedOptions`)
+  - `optionAction` (`optionId`, optional `value`)
+  - `removeChatSelection` (`chunkId`), `openSelection` (`fileName`, `startLine`, `endLine`)
+  - `searchContext` (`requestId`, `trigger`, `query`)
+  - `attachContextItem` (`item`, optional `insertInline`, optional `pendingMentionId`)
+  - `attachDroppedUris` (`uris`)
+  - `openAddContextPicker`
+  - `removeContextItem` (`itemId`), `clearContextItems`
+  - `openContextItem` (`kind`, `path`, optional `startLine`, optional `endLine`)
 - `ExtensionToWebviewMessage`:
-  - `{ type: 'syncMessages'; messages: readonly UserMessage[] }`
-  - `{ type: 'messageAdded'; message: UserMessage }`
-  - `{ type: 'updateConfig'; config: PromptInputConfig }`
-  - `{ type: 'syncChatSelections'; selections: readonly SelectedLineChunk[] }`
-- `DEFAULT_PROMPT_INPUT_CONFIG: PromptInputConfig`:
-  - `placeholder`: `UI_TEXT.DEFAULT_PLACEHOLDER` (`'Describe what to build'`, `src/constants.ts`)
-  - `headerHint`: green status dot + `UI_TEXT.HEADER_HINT_TEXT` + `UI_TEXT.HEADER_HINT_SHORTCUT` (`src/constants.ts`)
-  - `topOptions`: `+ Add` (`dashed`), `Agent` (`pill`), `Local` (`pill`), `Default` (`pill`)
-  - `footerLeftOptions`: `Efficiency` (`dropdown` with `['Efficiency', 'Balanced', 'Quality']`), `settings` (`icon`, sliders)
-  - `footerRightActions`: `mic` (`icon`, microphone)
+  - `syncMessages`, `messageAdded`, `updateConfig`, `syncChatSelections`
+  - `syncAttachedContext` (`items`)
+  - `contextSearchResults` (`requestId`, `trigger`, `folders`, `files`, `lines`)
+  - `contextItemAttached` (`item`, optional `insertInline`, optional `pendingMentionId`)
+- `DEFAULT_PROMPT_INPUT_CONFIG`: defaults `contextDisplayMode: 'tray'`, `placeholder: UI_TEXT.DEFAULT_PLACEHOLDER`, `headerHint`, `topOptions` (`+ Add`, `Agent`, `Local`, `Default`), `footerLeftOptions` (`Efficiency`, `settings`), and `footerRightActions` (`mic`).

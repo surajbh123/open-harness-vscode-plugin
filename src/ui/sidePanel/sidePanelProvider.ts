@@ -2,10 +2,18 @@ import * as crypto from 'crypto';
 import * as vscode from 'vscode';
 import { LOG_SCOPES, SIDE_PANEL, TOP_BAR_ITEM_IDS } from '../../constants';
 import { BookmarkStore } from '../../stateStore/bookmarkStore';
-import { LineStore } from '../../stateStore/lineStore';
+import { ContextStore } from '../../stateStore/context';
+import { LineStore, SelectedLineChunk } from '../../stateStore/lineStore';
 import { MessageStore } from '../../stateStore/messageStore';
 import { logger } from '../../utils/logger/logger';
 import { handleBookmarksWebviewMessage } from './bookmarksMessageHandler';
+import {
+	WorkspaceIndex,
+	handleContextWebviewMessage,
+	openFileInEditor,
+	openSelectionInEditor,
+	toWorkspaceRelativePath,
+} from './context';
 import {
 	BookmarksConfig,
 	BookmarksExtensionToWebviewMessage,
@@ -55,6 +63,12 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 	/** Session-scoped store holding editor selections attached to the chat composer. */
 	private readonly chatSelectionStore: LineStore;
 
+	/** Session-scoped unified store holding attached folders, files, and line ranges. */
+	private readonly contextStore: ContextStore;
+
+	/** Cached workspace file and folder index powering `@` and `@F:` mention lookups. */
+	private readonly workspaceIndex: WorkspaceIndex;
+
 	/** Session-scoped store holding bookmarked editor selections. */
 	private readonly bookmarkStore: BookmarkStore;
 
@@ -81,15 +95,23 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 		topBarConfig: TopBarConfig = DEFAULT_TOP_BAR_CONFIG,
 		chatSelectionStore: LineStore = new LineStore(),
 		bookmarkStore: BookmarkStore = new BookmarkStore(),
-		bookmarksConfig: BookmarksConfig = DEFAULT_BOOKMARKS_CONFIG
+		bookmarksConfig: BookmarksConfig = DEFAULT_BOOKMARKS_CONFIG,
+		contextStore: ContextStore = new ContextStore()
 	) {
 		this.extensionUri = extensionUri;
 		this.messageStore = messageStore;
 		this.chatSelectionStore = chatSelectionStore;
+		this.contextStore = contextStore;
+		this.workspaceIndex = new WorkspaceIndex();
 		this.bookmarkStore = bookmarkStore;
 		this.promptInputConfig = promptInputConfig;
 		this.topBarConfig = topBarConfig;
 		this.bookmarksConfig = bookmarksConfig;
+	}
+
+	/** Disposes internal workspace index watchers held by this provider. */
+	public dispose(): void {
+		this.workspaceIndex.dispose();
 	}
 
 	/** Returns the session-scoped message store backing this side panel. */
@@ -102,16 +124,41 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 		return this.chatSelectionStore;
 	}
 
+	/** Returns the session-scoped unified context store holding pending folders, files, and lines. */
+	public getContextStore(): ContextStore {
+		return this.contextStore;
+	}
+
 	/** Returns the session-scoped store holding bookmarked line chunks. */
 	public getBookmarkStore(): BookmarkStore {
 		return this.bookmarkStore;
 	}
 
-	/** Switches to the Chat tab and syncs attached selection chips to the webview. */
-	public syncChatSelections(focusChatTab = true): void {
+	/** Adds editor or bookmark line chunks into the unified context store and syncs the webview. */
+	public addLineChunksToContext(
+		chunks: readonly SelectedLineChunk[],
+		focusChatTab = true
+	): void {
+		if (chunks.length > 0) {
+			this.contextStore.addLineChunks(chunks, toWorkspaceRelativePath);
+		}
 		if (focusChatTab) {
 			this.setTopBarActiveItem(TOP_BAR_ITEM_IDS.CHAT, 'hidden');
 		}
+		this.postAttachedContextSync();
+		this.postChatSelectionsSync();
+	}
+
+	/** Switches to the Chat tab and syncs attached selection chips and unified context to the webview. */
+	public syncChatSelections(focusChatTab = true): void {
+		const existingChunks = this.chatSelectionStore.getChunks();
+		if (existingChunks.length > 0) {
+			this.contextStore.addLineChunks(existingChunks, toWorkspaceRelativePath);
+		}
+		if (focusChatTab) {
+			this.setTopBarActiveItem(TOP_BAR_ITEM_IDS.CHAT, 'hidden');
+		}
+		this.postAttachedContextSync();
 		this.postChatSelectionsSync();
 	}
 
@@ -225,6 +272,7 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 		switch (message.type) {
 			case 'ready': {
 				this.postMessagesSync();
+				this.postAttachedContextSync();
 				this.postChatSelectionsSync();
 				this.postBookmarksSync();
 				const activeTab = this.topBarConfig.items.find(
@@ -244,14 +292,24 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 				if (!trimmedText) {
 					return;
 				}
-				const attachedSelections = this.chatSelectionStore.getChunks();
+				const attachedContext = this.contextStore.getItems();
+				const attachedSelections =
+					attachedContext.length > 0
+						? this.contextStore.toLineChunks()
+						: this.chatSelectionStore.getChunks();
 				const storedMessage = this.messageStore.addMessage(
-					trimmedText,
+					message.text,
 					message.selectedOptions,
-					attachedSelections
+					attachedSelections,
+					{
+						attachedContext,
+						inlineMentions: message.inlineMentions,
+					}
 				);
-				if (attachedSelections.length > 0) {
+				if (attachedContext.length > 0 || this.chatSelectionStore.getChunks().length > 0) {
+					this.contextStore.clearItems();
 					this.chatSelectionStore.clearChunks();
+					this.postAttachedContextSync();
 					this.postChatSelectionsSync();
 				}
 				logger.info(LOG_SCOPES.SIDE_PANEL, 'Stored side panel message', {
@@ -259,19 +317,23 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 					text: storedMessage.text,
 					totalMessages: this.messageStore.getMessages().length,
 					selectedOptions: storedMessage.selectedOptions,
-					attachedSelectionsCount: attachedSelections.length,
+					attachedContextCount: attachedContext.length,
+					inlineMentionsCount: storedMessage.inlineMentions?.length ?? 0,
 				});
 				this.postToWebview({ type: 'messageAdded', message: storedMessage });
 				break;
 			}
 			case 'removeChatSelection': {
-				if (this.chatSelectionStore.removeChunk(message.chunkId)) {
+				const removedLegacy = this.chatSelectionStore.removeChunk(message.chunkId);
+				const removedContext = this.contextStore.removeItem(message.chunkId);
+				if (removedLegacy || removedContext) {
+					this.postAttachedContextSync();
 					this.postChatSelectionsSync();
 				}
 				break;
 			}
 			case 'openSelection': {
-				void this.openSelectionInEditor(message.fileName, message.startLine, message.endLine);
+				void openSelectionInEditor(message.fileName, message.startLine, message.endLine);
 				break;
 			}
 			case 'optionAction': {
@@ -291,56 +353,34 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 				break;
 			}
 			default: {
-				handleBookmarksWebviewMessage(message, {
+				const handledContext = handleContextWebviewMessage(
+					message as WebviewToExtensionMessage,
+					{
+						contextStore: this.contextStore,
+						workspaceIndex: this.workspaceIndex,
+						bookmarkStore: this.bookmarkStore,
+						syncAttachedContext: () => {
+							this.postAttachedContextSync();
+							this.postChatSelectionsSync();
+						},
+						postToWebview: (payload) => this.postToWebview(payload),
+					}
+				);
+				if (handledContext) {
+					break;
+				}
+				handleBookmarksWebviewMessage(message as BookmarksWebviewToExtensionMessage, {
 					bookmarkStore: this.bookmarkStore,
 					chatSelectionStore: this.chatSelectionStore,
+					addLineChunksToContext: (chunks, focusChatTab) =>
+						this.addLineChunksToContext(chunks, focusChatTab),
 					syncBookmarks: () => this.postBookmarksSync(),
 					syncChatSelections: (focusChatTab) => this.syncChatSelections(focusChatTab),
 					shouldFocusChatOnAdd: () => this.bookmarksViewMode === 'full',
-					openFileInEditor: (fileName) => this.openFileInEditor(fileName),
+					openFileInEditor: (fileName) => openFileInEditor(fileName),
 				});
 				break;
 			}
-		}
-	}
-
-	/** Opens the target file in VS Code without altering its selection range. */
-	private async openFileInEditor(fileName: string): Promise<void> {
-		try {
-			const document = await vscode.workspace.openTextDocument(vscode.Uri.file(fileName));
-			await vscode.window.showTextDocument(document, { preview: false });
-		} catch (error) {
-			logger.error(LOG_SCOPES.SIDE_PANEL, 'Failed to open file in editor', {
-				fileName,
-				error,
-			});
-			vscode.window.showErrorMessage(`Unable to open ${fileName}.`);
-		}
-	}
-
-	/** Opens the target file in VS Code and highlights the 1-based line range. */
-	private async openSelectionInEditor(
-		fileName: string,
-		startLine: number,
-		endLine: number
-	): Promise<void> {
-		try {
-			const document = await vscode.workspace.openTextDocument(vscode.Uri.file(fileName));
-			const editor = await vscode.window.showTextDocument(document, { preview: false });
-			const startIdx = Math.max(0, Math.min(startLine - 1, document.lineCount - 1));
-			const endIdx = Math.max(startIdx, Math.min(endLine - 1, document.lineCount - 1));
-			const endChar = document.lineAt(endIdx).text.length;
-			const range = new vscode.Range(startIdx, 0, endIdx, endChar);
-			editor.selection = new vscode.Selection(range.start, range.end);
-			editor.revealRange(range, vscode.TextEditorRevealType.InCenter);
-		} catch (error) {
-			logger.error(LOG_SCOPES.SIDE_PANEL, 'Failed to open selection in editor', {
-				fileName,
-				startLine,
-				endLine,
-				error,
-			});
-			vscode.window.showErrorMessage(`Unable to open ${fileName}.`);
 		}
 	}
 
@@ -379,6 +419,14 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 		this.postToWebview({
 			type: 'syncMessages',
 			messages: this.messageStore.getMessages(),
+		});
+	}
+
+	/** Sends all pending unified context references (folders, files, lines) to the active webview. */
+	private postAttachedContextSync(): void {
+		this.postToWebview({
+			type: 'syncAttachedContext',
+			items: this.contextStore.getItems(),
 		});
 	}
 

@@ -1,0 +1,192 @@
+.hk-context-tray {
+	border-radius: 10px;
+	border: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.12));
+	background-color: var(--vscode-editorWidget-background, rgba(255, 255, 255, 0.04));
+	padding: 8px 10px;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.hk-context-tray.is-hidden {
+	display: none;
+}
+
+.hk-context-tray-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.hk-context-tray-title {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	font-size: 11px;
+	font-weight: 600;
+	color: var(--vscode-foreground);
+}
+
+.hk-context-tray-icon {
+	display: inline-flex;
+	color: var(--vscode-descriptionForeground);
+}
+
+.hk-context-tray-label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.hk-context-tray-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	flex-shrink: 0;
+}
+
+.hk-context-tray-btn {
+	border: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.12));
+	border-radius: 5px;
+	background: transparent;
+	color: var(--vscode-descriptionForeground);
+	font-family: inherit;
+	font-size: 11px;
+	padding: 2px 7px;
+	cursor: pointer;
+	transition: background-color 120ms ease, color 120ms ease;
+}
+
+.hk-context-tray-btn:hover {
+	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.08));
+	color: var(--vscode-foreground);
+}
+
+.hk-context-tray-clear:hover {
+	color: var(--vscode-errorForeground, #f48771);
+}
+
+.hk-context-cards {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	max-height: 132px;
+	overflow-y: auto;
+}
+
+.hk-context-card {
+	display: inline-flex;
+	align-items: stretch;
+	max-width: 100%;
+	min-width: 140px;
+	flex: 1 1 160px;
+	border-radius: 8px;
+	border: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.14));
+	background-color: var(--vscode-input-background, rgba(255, 255, 255, 0.04));
+	overflow: hidden;
+	transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.hk-context-card:hover {
+	border-color: var(--vscode-focusBorder, rgba(255, 255, 255, 0.28));
+	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.07));
+}
+
+.hk-context-card-main {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	padding: 6px 8px;
+	border: none;
+	background: transparent;
+	color: var(--vscode-foreground);
+	text-align: left;
+	font-family: inherit;
+	cursor: pointer;
+}
+
+.hk-context-card-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	color: var(--vscode-textLink-foreground, #3794ff);
+}
+
+.hk-context-card--folder .hk-context-card-icon {
+	color: var(--vscode-charts-yellow, #e2c08d);
+}
+
+.hk-context-card--lines .hk-context-card-icon {
+	color: var(--vscode-charts-green, #73c991);
+}
+
+.hk-context-card-body {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	gap: 2px;
+}
+
+.hk-context-card-title {
+	font-size: 12px;
+	font-weight: 500;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.hk-context-card-subtitle {
+	font-size: 10.5px;
+	color: var(--vscode-descriptionForeground);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.hk-context-card-remove {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	flex-shrink: 0;
+	border: none;
+	border-left: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.08));
+	background: transparent;
+	color: var(--vscode-descriptionForeground);
+	cursor: pointer;
+}
+
+.hk-context-card-remove:hover {
+	color: var(--vscode-foreground);
+	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.1));
+}
+
+.hk-composer-outer.is-drag-over {
+	border-color: var(--vscode-focusBorder, #3794ff);
+	box-shadow: 0 0 0 1px var(--vscode-focusBorder, #3794ff);
+}
+
+.hk-drop-overlay {
+	display: none;
+	position: absolute;
+	inset: 4px;
+	z-index: 5;
+	border-radius: 10px;
+	border: 1.5px dashed var(--vscode-focusBorder, #3794ff);
+	background-color: var(--vscode-editorWidget-background, rgba(30, 30, 30, 0.9));
+	color: var(--vscode-foreground);
+	font-size: 12px;
+	font-weight: 500;
+	align-items: center;
+	justify-content: center;
+	pointer-events: none;
+}
+
+.hk-composer-outer.is-drag-over .hk-drop-overlay {
+	display: flex;
+}

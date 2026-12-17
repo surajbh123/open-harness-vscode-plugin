@@ -1,8 +1,17 @@
 import { UI_TEXT } from '../../../../constants';
+import type {
+	ContextAttachmentCandidate,
+	ContextReference,
+	ContextReferenceKind,
+	ContextSearchCandidate,
+	ContextTrigger,
+	InlineMentionSpan,
+} from '../../../../stateStore/context';
 import { SelectedLineChunk } from '../../../../stateStore/lineStore';
 import { PromptOptionValue, UserMessage } from '../../../../stateStore/messageStore';
 
 export type PromptOptionVariant = 'dashed' | 'pill' | 'dropdown' | 'icon';
+export type ContextDisplayMode = 'both' | 'tray' | 'chips';
 
 export interface PromptOptionItem {
 	id: string;
@@ -24,6 +33,7 @@ export interface PromptHeaderHint {
 export interface PromptInputConfig {
 	placeholder: string;
 	headerHint?: PromptHeaderHint;
+	contextDisplayMode?: ContextDisplayMode;
 	topOptions: PromptOptionItem[];
 	footerLeftOptions: PromptOptionItem[];
 	footerRightActions: PromptOptionItem[];
@@ -32,34 +42,84 @@ export interface PromptInputConfig {
 export type WebviewToExtensionMessage =
 	| { type: 'ready' }
 	| {
-		type: 'sendMessage';
-		text: string;
-		selectedOptions?: Record<string, PromptOptionValue>;
-	}
+			type: 'sendMessage';
+			text: string;
+			inlineMentions?: InlineMentionSpan[];
+			selectedOptions?: Record<string, PromptOptionValue>;
+	  }
 	| {
-		type: 'optionAction';
-		optionId: string;
-		value?: PromptOptionValue;
-	}
+			type: 'optionAction';
+			optionId: string;
+			value?: PromptOptionValue;
+	  }
 	| {
-		type: 'removeChatSelection';
-		chunkId: string;
-	}
+			type: 'removeChatSelection';
+			chunkId: string;
+	  }
 	| {
-		type: 'openSelection';
-		fileName: string;
-		startLine: number;
-		endLine: number;
-	};
+			type: 'openSelection';
+			fileName: string;
+			startLine: number;
+			endLine: number;
+	  }
+	| {
+			type: 'searchContext';
+			requestId: number;
+			trigger: ContextTrigger;
+			query: string;
+	  }
+	| {
+			type: 'attachContextItem';
+			item: ContextAttachmentCandidate;
+			insertInline?: boolean;
+			pendingMentionId?: string;
+	  }
+	| {
+			type: 'attachDroppedUris';
+			uris: string[];
+	  }
+	| {
+			type: 'openAddContextPicker';
+	  }
+	| {
+			type: 'removeContextItem';
+			itemId: string;
+	  }
+	| {
+			type: 'clearContextItems';
+	  }
+	| {
+			type: 'openContextItem';
+			kind: ContextReferenceKind;
+			path: string;
+			startLine?: number;
+			endLine?: number;
+	  };
 
 export type ExtensionToWebviewMessage =
 	| { type: 'syncMessages'; messages: readonly UserMessage[] }
 	| { type: 'messageAdded'; message: UserMessage }
 	| { type: 'updateConfig'; config: PromptInputConfig }
-	| { type: 'syncChatSelections'; selections: readonly SelectedLineChunk[] };
+	| { type: 'syncChatSelections'; selections: readonly SelectedLineChunk[] }
+	| { type: 'syncAttachedContext'; items: readonly ContextReference[] }
+	| {
+			type: 'contextSearchResults';
+			requestId: number;
+			trigger: ContextTrigger;
+			folders: ContextSearchCandidate[];
+			files: ContextSearchCandidate[];
+			lines: ContextSearchCandidate[];
+	  }
+	| {
+			type: 'contextItemAttached';
+			item: ContextReference;
+			insertInline?: boolean;
+			pendingMentionId?: string;
+	  };
 
 export const DEFAULT_PROMPT_INPUT_CONFIG: PromptInputConfig = {
 	placeholder: UI_TEXT.DEFAULT_PLACEHOLDER,
+	contextDisplayMode: 'tray',
 	headerHint: {
 		text: UI_TEXT.HEADER_HINT_TEXT,
 		shortcut: UI_TEXT.HEADER_HINT_SHORTCUT,
@@ -71,7 +131,7 @@ export const DEFAULT_PROMPT_INPUT_CONFIG: PromptInputConfig = {
 			label: 'Add',
 			icon: 'plus',
 			variant: 'dashed',
-			tooltip: 'Attach context chips',
+			tooltip: 'Attach workspace files, folders, or selections',
 			enabled: true,
 		},
 		{
