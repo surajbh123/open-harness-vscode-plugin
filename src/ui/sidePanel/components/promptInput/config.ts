@@ -57,6 +57,42 @@ export interface HarnessCapabilitiesView {
 	contextWindowUsage: boolean;
 }
 
+/** Tool call card view model streamed to the webview for `#message-list`. */
+export interface ToolCallViewModel {
+	toolCallId: string;
+	kind: 'read' | 'edit' | 'command' | 'search' | 'mcp' | 'subagent' | 'other';
+	title: string;
+	status: 'pending' | 'running' | 'completed' | 'failed';
+	locations?: Array<{ path: string; line?: number }>;
+	hasDiff?: boolean;
+	diffFilePath?: string;
+}
+
+/** Cooperative tool approval prompt view model rendered inline in `#message-list`. */
+export interface ToolApprovalViewModel {
+	requestId: string;
+	kind: 'command' | 'fileChange' | 'mcp' | 'url' | 'other';
+	title: string;
+	details?: string;
+	options: Array<{
+		optionId: string;
+		decision: 'allow_once' | 'allow_session' | 'deny' | 'cancel_turn';
+		label: string;
+	}>;
+	canModifyInput: boolean;
+}
+
+/** Structured multi-choice question prompt view model rendered inline in `#message-list`. */
+export interface AgentQuestionViewModel {
+	requestId: string;
+	questions: Array<{
+		id: string;
+		question: string;
+		options: Array<{ id: string; label: string; description?: string }>;
+		multiSelect?: boolean;
+	}>;
+}
+
 /** Normalized usage snapshot pushed to the webview during or after a turn. */
 export interface TurnUsageSnapshot {
 	inputTokens: number;
@@ -190,6 +226,30 @@ export type WebviewToExtensionMessage =
 			type: 'triggerHarnessLogin';
 			harnessId: string;
 			authMethodId?: string;
+	  }
+	| {
+			type: 'resolveToolApproval';
+			requestId: string;
+			decision: 'allow_once' | 'allow_session' | 'deny' | 'cancel_turn';
+			feedback?: string;
+			updatedInput?: Record<string, unknown>;
+	  }
+	| {
+			type: 'resolveAgentQuestion';
+			requestId: string;
+			answers: Record<string, string[]>;
+	  }
+	| {
+			type: 'openDiffPreview';
+			toolCallId: string;
+	  }
+	| {
+			type: 'attachImageData';
+			displayName: string;
+			mimeType: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif';
+			base64Data: string;
+			width?: number;
+			height?: number;
 	  };
 
 export type ExtensionToWebviewMessage =
@@ -242,6 +302,26 @@ export type ExtensionToWebviewMessage =
 			status: 'completed' | 'cancelled' | 'error';
 			finalMessage?: UserMessage;
 			errorMessage?: string;
+	  }
+	| {
+			type: 'turnPlanUpdated';
+			messageId: string;
+			steps: Array<{ title: string; status: string }>;
+	  }
+	| {
+			type: 'toolCallUpdated';
+			messageId: string;
+			toolCall: ToolCallViewModel;
+	  }
+	| {
+			type: 'toolApprovalRequested';
+			messageId: string;
+			request: ToolApprovalViewModel;
+	  }
+	| {
+			type: 'agentQuestionRequested';
+			messageId: string;
+			request: AgentQuestionViewModel;
 	  };
 
 export const DEFAULT_PROMPT_INPUT_CONFIG: PromptInputConfig = {

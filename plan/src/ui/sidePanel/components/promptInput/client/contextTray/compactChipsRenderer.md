@@ -1,9 +1,7 @@
 # `src/ui/sidePanel/components/promptInput/client/contextTray/compactChipsRenderer.ts`
 
 ## Purpose
-Renders lightweight removable context chips inside `#chat-context-chips` when `attachedContext.length > 0` and `contextDisplayMode` is `'chips'` or `'both'`.
+Renders lightweight removable context chips inside the prompt composer card for folders, files, line ranges, and staged images (rendering `.hk-image-thumb` thumbnails when `dataUrlPreview` is present) whenever display mode is `chips` or `both`.
 
-## Behavior
-- Renders folder, file, and line-range chips (`displayName` or `displayName : Lstart-end`) with type icons.
-- Clicking a chip label posts `openContextItem`; clicking `×` posts `removeContextItem`.
-- In `'chips'` mode, appends compact `Cards` (expand to tray) and `Clear All` buttons.
+## Exports
+- `renderCompactContextChips(chipsEl, state, vscode, onExpandCards): void`

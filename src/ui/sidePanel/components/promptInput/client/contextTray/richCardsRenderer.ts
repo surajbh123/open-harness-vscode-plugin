@@ -5,16 +5,19 @@ import {
 } from '../../../../../../stateStore/context/contextTypes';
 import type { ComposerState, VsCodeWebviewApi } from '../state/composerState';
 
-/** Formats a smart summary count for the tray header (e.g. `2 files, 1 folder`). */
+/** Formats a smart summary count for the tray header (e.g. `2 files, 1 folder, 1 image`). */
 function formatContextSummary(items: readonly ContextReference[]): string {
 	let folders = 0;
 	let files = 0;
 	let lines = 0;
+	let images = 0;
 	for (const item of items) {
 		if (item.kind === 'folder') {
 			folders += 1;
 		} else if (item.kind === 'lines') {
 			lines += 1;
+		} else if (item.kind === 'image') {
+			images += 1;
 		} else {
 			files += 1;
 		}
@@ -27,6 +30,9 @@ function formatContextSummary(items: readonly ContextReference[]): string {
 	}
 	if (folders > 0) {
 		parts.push(`${folders} ${folders === 1 ? 'folder' : 'folders'}`);
+	}
+	if (images > 0) {
+		parts.push(`${images} ${images === 1 ? 'image' : 'images'}`);
 	}
 	return parts.join(', ');
 }
@@ -42,6 +48,10 @@ function formatCardSubtitle(item: ContextReference): string {
 		return item.snippetPreview
 			? `Lines • ${countText} • ${item.snippetPreview}`
 			: `Lines • ${countText}`;
+	}
+	if (item.kind === 'image') {
+		const kb = Math.max(1, Math.round(item.byteLength / 1024));
+		return `Image • ${kb} KB`;
 	}
 	if (item.lineCount < 0) {
 		return 'File • Binary';
@@ -77,10 +87,18 @@ function buildRichCard(
 		});
 	});
 
-	const iconWrap = document.createElement('span');
-	iconWrap.className = 'hk-context-card-icon';
-	iconWrap.innerHTML = icons[item.kind] ?? '';
-	openBtn.appendChild(iconWrap);
+	if (item.kind === 'image' && item.dataUrlPreview) {
+		const thumb = document.createElement('img');
+		thumb.className = 'hk-image-card-thumb';
+		thumb.src = item.dataUrlPreview;
+		thumb.alt = item.displayName;
+		openBtn.appendChild(thumb);
+	} else {
+		const iconWrap = document.createElement('span');
+		iconWrap.className = 'hk-context-card-icon';
+		iconWrap.innerHTML = icons[item.kind] ?? '';
+		openBtn.appendChild(iconWrap);
+	}
 
 	const body = document.createElement('span');
 	body.className = 'hk-context-card-body';

@@ -1,4 +1,5 @@
 export {
+	AgentQuestionViewModel,
 	ContextDisplayMode,
 	DEFAULT_PROMPT_INPUT_CONFIG,
 	ExtensionToWebviewMessage,
@@ -12,6 +13,8 @@ export {
 	PromptInputConfig,
 	PromptOptionItem,
 	PromptOptionVariant,
+	ToolApprovalViewModel,
+	ToolCallViewModel,
 	TurnUsageSnapshot,
 	WebviewToExtensionMessage,
 } from './config';

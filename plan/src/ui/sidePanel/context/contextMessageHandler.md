@@ -1,14 +1,12 @@
 # `src/ui/sidePanel/context/contextMessageHandler.ts`
 
 ## Purpose
-Thin webview message router handling all context-related actions on the extension host.
+Routes context-related webview messages (`searchContext`, `attachContextItem`, `attachDroppedUris`, `attachImageData`, `openAddContextPicker`, `removeContextItem`, `clearContextItems`, `openContextItem`) on the extension host.
 
 ## Exports
-- `ContextMessageHandlerDeps`: `{ contextStore, workspaceIndex, bookmarkStore, syncAttachedContext, postToWebview }`
-- `handleContextWebviewMessage(message: WebviewToExtensionMessage, deps: ContextMessageHandlerDeps): boolean` — handles:
-  - `searchContext`: queries `searchContext(...)` and posts `contextSearchResults` with matching `requestId`.
-  - `attachContextItem`: resolves metadata via `resolveContextAttachment`, adds to `ContextStore`, syncs attached context, and posts `contextItemAttached` (including `pendingMentionId` when supplied).
-  - `attachDroppedUris`: resolves dropped URIs via `resolveDroppedUri`, adds valid items to `ContextStore`, and syncs attached context.
-  - `openAddContextPicker`: opens a native VS Code QuickPick offering *Add Workspace File*, *Add Workspace Folder*, or *Add Active Editor Selection*.
-  - `removeContextItem` / `clearContextItems`: removes one or all items from `ContextStore` and syncs.
-  - `openContextItem`: delegates to `openContextItem` in `contextNavigator.ts`.
+- `ContextMessageHandlerDeps` — `{ contextStore, workspaceIndex, bookmarkStore, storageUri?, syncAttachedContext, postToWebview }`.
+- `handleContextWebviewMessage(message, deps): boolean`.
+
+## Behavior
+- `attachImageData`: decodes base64 dropped/pasted images, computes SHA-256, writes the staged file to `storageUri/clipboard-images/<sha256>.<ext>` (falling back to OS tmpdir), creates a `dataUrlPreview` (≤ 256 KB), attaches an `ImageContextReference` into `ContextStore`, and syncs the webview.
+- Handles workspace search (`searchContext`), QuickPick attachment (`openAddContextPicker`), drag-and-drop URIs (`attachDroppedUris`), removal/clearing, and editor navigation (`openContextItem`).

@@ -93,6 +93,19 @@ function referenceToCandidate(item: ContextReference): ContextSearchCandidate {
 		};
 	}
 
+	if (item.kind === 'image') {
+		return {
+			contextId: item.id,
+			kind: 'image',
+			path: item.path,
+			relativePath: item.relativePath,
+			displayName: item.displayName,
+			subtitle: `${Math.max(1, Math.round(item.byteLength / 1024))} KB`,
+			badge: 'Image',
+			alreadyAttached: true,
+		};
+	}
+
 	return {
 		contextId: item.id,
 		kind: 'file',

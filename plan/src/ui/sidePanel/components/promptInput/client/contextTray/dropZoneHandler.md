@@ -1,7 +1,7 @@
 # `src/ui/sidePanel/components/promptInput/client/contextTray/dropZoneHandler.ts`
 
 ## Purpose
-Enables dragging files or folders from VS Code Explorer directly onto `#composer-drop-zone` to attach them to the prompt's Attached Context.
+Attaches drag-and-drop listeners to `#composer-drop-zone` so users can drag workspace files/folders from VS Code Explorer (`attachDroppedUris`) or binary image files (`image/png`, `image/jpeg`, `image/webp`, `image/gif` → `attachImageData`) directly into Zolari's Attached Context.
 
 ## Exports
-- `attachContextDropZone(dropZoneEl, vscode)` — tracks drag enter/leave depth to toggle `.is-drag-over`, extracts URIs from `text/uri-list`, `codeeditors`, or `text/plain`, and posts `{ type: 'attachDroppedUris', uris }`.
+- `attachContextDropZone(dropZoneEl: HTMLElement | null, vscode: VsCodeWebviewApi): void`

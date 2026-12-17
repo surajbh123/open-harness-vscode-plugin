@@ -75,6 +75,7 @@ export function registerSidePanel(
 					conversationStore: options.conversationStore,
 					harnessRegistry: options.harnessRegistry,
 					harnessSessionManager: options.harnessSessionManager,
+					storageUri: context.storageUri,
 				}
 			: undefined;
 	const provider = new ZolariSidePanelProvider(

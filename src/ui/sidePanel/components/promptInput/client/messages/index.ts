@@ -1,9 +1,15 @@
 export {
+	renderAgentQuestionCard,
+	renderToolApprovalCard,
+} from './approvalCardRenderer';
+export {
 	appendAssistantTurnTextDelta,
+	appendAssistantTurnThoughtDelta,
 	finalizeAssistantTurnElement,
 	markAssistantTurnThinking,
 	renderAssistantTurnElement,
 	renderHarnessAuthBanner,
+	updateAssistantTurnPlan,
 } from './assistantTurnRenderer';
 export { renderMessageTextWithInlineRefs } from './inlineRefsRenderer';
 export {
@@ -14,3 +20,7 @@ export {
 	renderQuickActionRows,
 	renderUserContextRows,
 } from './referenceRowsRenderer';
+export {
+	renderToolCallCard,
+	upsertToolCallCard,
+} from './toolCallCardRenderer';

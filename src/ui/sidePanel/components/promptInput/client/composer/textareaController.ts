@@ -22,9 +22,17 @@ export interface TextareaController {
 	submitPrompt(): void;
 }
 
+const SUPPORTED_PASTE_IMAGE_MIMES = new Set([
+	'image/png',
+	'image/jpeg',
+	'image/webp',
+	'image/gif',
+]);
+
 /**
  * Manages prompt textarea auto-resizing, Send (`↑`) vs. Stop (`■`) button state,
- * Enter/Shift+Enter submission, `Escape` mid-turn cancellation, and inline mention serialization.
+ * Enter/Shift+Enter submission, `Escape` mid-turn cancellation, clipboard image paste,
+ * and inline mention serialization.
  */
 export function createTextareaController(
 	state: ComposerState,
@@ -33,7 +41,8 @@ export function createTextareaController(
 	sendButton: HTMLButtonElement,
 	vscode: VsCodeWebviewApi,
 	mentionHooks: TextareaMentionHooks,
-	dropdownHooks?: TextareaDropdownHooks
+	dropdownHooks?: TextareaDropdownHooks,
+	slashHooks?: TextareaMentionHooks
 ): TextareaController {
 	/** Updates `#send-button` between Send (`↑`) and Stop (`■`) depending on turn activity and input text. */
 	function updateSendButtonState(): void {
@@ -88,6 +97,7 @@ export function createTextareaController(
 			return;
 		}
 		mentionHooks.closePicker();
+		slashHooks?.closePicker();
 		dropdownHooks?.closeDropdown();
 		const inlineMentions: InlineMentionSpan[] = state.trackedMentions
 			.filter((span) => span.end > span.start && span.contextId.length > 0)
@@ -120,11 +130,49 @@ export function createTextareaController(
 	promptInput.addEventListener('input', () => {
 		autoResize();
 		updateSendButtonState();
+		slashHooks?.handleInput();
 		mentionHooks.handleInput();
+	});
+
+	promptInput.addEventListener('paste', (event: ClipboardEvent) => {
+		const items = event.clipboardData?.items;
+		if (!items) {
+			return;
+		}
+		for (let i = 0; i < items.length; i += 1) {
+			const item = items[i];
+			if (item.kind === 'file' && SUPPORTED_PASTE_IMAGE_MIMES.has(item.type)) {
+				const file = item.getAsFile();
+				if (!file) {
+					continue;
+				}
+				event.preventDefault();
+				const reader = new FileReader();
+				reader.onload = () => {
+					if (typeof reader.result !== 'string') {
+						return;
+					}
+					vscode.postMessage({
+						type: 'attachImageData',
+						displayName: file.name || `screenshot-${Date.now()}.png`,
+						mimeType: item.type as
+							| 'image/png'
+							| 'image/jpeg'
+							| 'image/webp'
+							| 'image/gif',
+						base64Data: reader.result,
+					});
+				};
+				reader.readAsDataURL(file);
+			}
+		}
 	});
 
 	promptInput.addEventListener('keydown', (event: KeyboardEvent) => {
 		if (dropdownHooks?.handleKeyDown(event)) {
+			return;
+		}
+		if (slashHooks?.handleKeyDown(event)) {
 			return;
 		}
 		if (mentionHooks.handleKeyDown(event)) {

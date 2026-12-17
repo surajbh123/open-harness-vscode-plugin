@@ -10,6 +10,7 @@ import {
 } from './client/contextTray';
 import { createMentionPickerController } from './client/mentionPicker';
 import { createMessageListController } from './client/messages';
+import { createSlashPickerController } from './client/slashPicker';
 import {
 	VsCodeWebviewApi,
 	createComposerState,
@@ -43,6 +44,7 @@ declare global {
 	const messageList = document.getElementById('message-list');
 	const emptyState = document.getElementById('empty-state');
 	const mentionPickerEl = document.getElementById('mention-picker');
+	const slashPickerEl = document.getElementById('slash-picker');
 	const optionDropdownEl = document.getElementById('option-dropdown');
 	const contextTrayEl = document.getElementById('attached-context-tray');
 	const contextChipsEl = document.getElementById('chat-context-chips');
@@ -54,6 +56,12 @@ declare global {
 	const hintStatusDotEl = document.getElementById('hint-status-dot');
 	const hintTextEl = document.getElementById('hint-text');
 	const hintShortcutEl = document.getElementById('hint-shortcut');
+	const contextMeterEl = document.getElementById('context-meter');
+	const contextMeterFillEl = document.getElementById('context-meter-fill');
+	const contextMeterLabelEl = document.getElementById('context-meter-label');
+	const compactTriggerBtn = document.getElementById(
+		'compact-trigger-btn'
+	) as HTMLButtonElement | null;
 	const topOptionsEl = document.getElementById('top-options');
 	const footerLeftEl = document.getElementById('footer-left-options');
 	const footerRightEl = document.getElementById('footer-right-actions');
@@ -83,6 +91,10 @@ declare global {
 			hintStatusDotEl,
 			hintTextEl,
 			hintShortcutEl,
+			contextMeterEl,
+			contextMeterFillEl,
+			contextMeterLabelEl,
+			compactTriggerBtn,
 			topOptionsEl,
 			footerLeftEl,
 			footerRightEl,
@@ -111,6 +123,16 @@ declare global {
 		}
 	);
 
+	const slashPickerController = createSlashPickerController(
+		state,
+		slashPickerEl,
+		promptInput,
+		() => {
+			textareaControllerRef?.autoResize();
+			textareaControllerRef?.updateSendButtonState();
+		}
+	);
+
 	textareaControllerRef = createTextareaController(
 		state,
 		promptForm,
@@ -125,6 +147,11 @@ declare global {
 		{
 			handleKeyDown: (event) => optionsController.handleKeyDown(event),
 			closeDropdown: () => optionsController.closeDropdown(),
+		},
+		{
+			handleInput: () => slashPickerController.handleInput(),
+			handleKeyDown: (event) => slashPickerController.handleKeyDown(event),
+			closePicker: () => slashPickerController.closePicker(),
 		}
 	);
 
@@ -237,6 +264,22 @@ declare global {
 						},
 					});
 				}
+				break;
+			}
+			case 'turnPlanUpdated': {
+				messageListController.updateTurnPlan(data.messageId, data.steps);
+				break;
+			}
+			case 'toolCallUpdated': {
+				messageListController.updateToolCall(data.messageId, data.toolCall);
+				break;
+			}
+			case 'toolApprovalRequested': {
+				messageListController.showToolApproval(data.messageId, data.request);
+				break;
+			}
+			case 'agentQuestionRequested': {
+				messageListController.showAgentQuestion(data.messageId, data.request);
 				break;
 			}
 			case 'turnCompleted': {

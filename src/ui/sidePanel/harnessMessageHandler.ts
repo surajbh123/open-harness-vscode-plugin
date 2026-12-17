@@ -1,8 +1,10 @@
+import * as path from 'path';
 import * as vscode from 'vscode';
 import { LOG_SCOPES } from '../../constants';
 import {
 	createDefaultHarnessCapabilities,
 	type ActiveSessionSnapshot,
+	type ApprovalResolution,
 	type HarnessAuthMethod,
 	type HarnessCapabilities,
 	type HarnessId,
@@ -10,19 +12,25 @@ import {
 	type HarnessSessionManager,
 	type NormalizedHarnessEvent,
 	type NormalizedTurnInput,
+	type UserQuestionResolution,
 } from '../../harness';
 import type { ConversationStore } from '../../stateStore/conversationStore';
-import type { ChatMessage, MessageStore } from '../../stateStore/messageStore';
+import type { ChatMessage, MessageStore, ToolCallDiff } from '../../stateStore/messageStore';
 import { logger } from '../../utils/logger/logger';
 import type {
+	AgentQuestionViewModel,
 	ExtensionToWebviewMessage,
 	HarnessAuthMethodView,
 	HarnessCapabilitiesView,
 	HarnessConnectionState,
 	HarnessStateSnapshot,
 	HarnessSummaryView,
+	ToolApprovalViewModel,
+	ToolCallViewModel,
 	WebviewToExtensionMessage,
 } from './components/promptInput/config';
+
+const ZOLARI_DIFF_SCHEME = 'zolari-diff';
 
 /** Host dependencies required by {@link HarnessMessageHandler}. */
 export interface HarnessMessageHandlerDeps {
@@ -65,6 +73,18 @@ function isAuthErrorMessage(message: string): boolean {
 export class HarnessMessageHandler implements vscode.Disposable {
 	private readonly deps: HarnessMessageHandlerDeps;
 	private readonly eventSubscription: vscode.Disposable;
+	private readonly diffProviderDisposable: vscode.Disposable;
+	private readonly diffVirtualContents = new Map<string, string>();
+	private readonly diffsByToolCallId = new Map<string, ToolCallDiff>();
+	private readonly toolCallsById = new Map<string, ToolCallViewModel>();
+	private readonly pendingApprovals = new Map<
+		string,
+		{ messageId: string; request: ToolApprovalViewModel }
+	>();
+	private readonly pendingQuestions = new Map<
+		string,
+		{ messageId: string; request: AgentQuestionViewModel }
+	>();
 
 	private activeConversationId: string | undefined;
 	private selectedHarnessId: HarnessId | undefined;
@@ -82,11 +102,24 @@ export class HarnessMessageHandler implements vscode.Disposable {
 		this.eventSubscription = this.deps.harnessSessionManager.onEvent((event) => {
 			this.handleHarnessEvent(event);
 		});
+		this.diffProviderDisposable = vscode.workspace.registerTextDocumentContentProvider(
+			ZOLARI_DIFF_SCHEME,
+			{
+				provideTextDocumentContent: (uri: vscode.Uri): string =>
+					this.diffVirtualContents.get(uri.toString()) ?? '',
+			}
+		);
 	}
 
-	/** Disposes the session manager event subscription. */
+	/** Disposes the session manager event subscription and virtual diff provider. */
 	public dispose(): void {
 		this.eventSubscription.dispose();
+		this.diffProviderDisposable.dispose();
+		this.diffVirtualContents.clear();
+		this.diffsByToolCallId.clear();
+		this.toolCallsById.clear();
+		this.pendingApprovals.clear();
+		this.pendingQuestions.clear();
 	}
 
 	/** Pushes refreshed harness discovery results and persisted messages once startup init finishes. */
@@ -107,6 +140,20 @@ export class HarnessMessageHandler implements vscode.Disposable {
 			messages: this.deps.messageStore.getMessages(),
 		});
 		this.postHarnessStateSync();
+		for (const pending of this.pendingApprovals.values()) {
+			this.deps.postToWebview({
+				type: 'toolApprovalRequested',
+				messageId: pending.messageId,
+				request: pending.request,
+			});
+		}
+		for (const pending of this.pendingQuestions.values()) {
+			this.deps.postToWebview({
+				type: 'agentQuestionRequested',
+				messageId: pending.messageId,
+				request: pending.request,
+			});
+		}
 	}
 
 	/**
@@ -132,6 +179,18 @@ export class HarnessMessageHandler implements vscode.Disposable {
 					message.harnessId as HarnessId,
 					message.authMethodId
 				);
+				return true;
+			}
+			case 'resolveToolApproval': {
+				void this.handleResolveToolApproval(message);
+				return true;
+			}
+			case 'resolveAgentQuestion': {
+				void this.handleResolveAgentQuestion(message);
+				return true;
+			}
+			case 'openDiffPreview': {
+				void this.handleOpenDiffPreview(message.toolCallId);
 				return true;
 			}
 			default:
@@ -323,6 +382,82 @@ export class HarnessMessageHandler implements vscode.Disposable {
 		await this.deps.harnessRegistry.openLoginTerminal(harnessId);
 	}
 
+	/** Resolves a pending cooperative tool approval request from the inline chat card. */
+	private async handleResolveToolApproval(
+		message: Extract<WebviewToExtensionMessage, { type: 'resolveToolApproval' }>
+	): Promise<void> {
+		this.pendingApprovals.delete(message.requestId);
+		const conversationId = this.activeConversationId;
+		if (!conversationId) {
+			return;
+		}
+		const resolution: ApprovalResolution = {
+			kind: 'approval',
+			decision: message.decision,
+			feedback: message.feedback,
+			updatedInput: message.updatedInput,
+		};
+		await this.deps.harnessSessionManager.resolveInteraction(
+			conversationId,
+			message.requestId,
+			resolution
+		);
+	}
+
+	/** Resolves a pending structured agent question card with user-selected answers. */
+	private async handleResolveAgentQuestion(
+		message: Extract<WebviewToExtensionMessage, { type: 'resolveAgentQuestion' }>
+	): Promise<void> {
+		this.pendingQuestions.delete(message.requestId);
+		const conversationId = this.activeConversationId;
+		if (!conversationId) {
+			return;
+		}
+		const resolution: UserQuestionResolution = {
+			kind: 'question',
+			answers: message.answers,
+		};
+		await this.deps.harnessSessionManager.resolveInteraction(
+			conversationId,
+			message.requestId,
+			resolution
+		);
+	}
+
+	/** Opens a native VS Code side-by-side diff editor for a proposed or applied tool diff. */
+	private async handleOpenDiffPreview(toolCallId: string): Promise<void> {
+		const diff = this.diffsByToolCallId.get(toolCallId);
+		if (!diff) {
+			vscode.window.showInformationMessage('No diff preview is available for this tool call.');
+			return;
+		}
+
+		const baseName = path.basename(diff.filePath || 'file');
+		const encodedId = encodeURIComponent(toolCallId);
+		const leftUri = vscode.Uri.parse(`${ZOLARI_DIFF_SCHEME}:/before/${encodedId}/${baseName}`);
+		const rightUri = vscode.Uri.parse(`${ZOLARI_DIFF_SCHEME}:/after/${encodedId}/${baseName}`);
+
+		if (diff.oldText !== undefined || diff.newText !== undefined) {
+			this.diffVirtualContents.set(leftUri.toString(), diff.oldText ?? '');
+			this.diffVirtualContents.set(rightUri.toString(), diff.newText ?? '');
+			await vscode.commands.executeCommand(
+				'vscode.diff',
+				leftUri,
+				rightUri,
+				`Zolari Diff: ${baseName}`
+			);
+			return;
+		}
+
+		if (diff.patch) {
+			const doc = await vscode.workspace.openTextDocument({
+				language: 'diff',
+				content: diff.patch,
+			});
+			await vscode.window.showTextDocument(doc, { preview: true });
+		}
+	}
+
 	/** Forwards normalized events emitted by {@link HarnessSessionManager} to the webview. */
 	private handleHarnessEvent(event: NormalizedHarnessEvent): void {
 		switch (event.type) {
@@ -351,6 +486,142 @@ export class HarnessMessageHandler implements vscode.Disposable {
 						type: 'assistantThoughtDelta',
 						messageId,
 						delta: event.delta,
+					});
+				}
+				break;
+			}
+			case 'plan.updated': {
+				const messageId = this.resolveMessageIdForTurn(event.turnId);
+				if (messageId) {
+					this.deps.postToWebview({
+						type: 'turnPlanUpdated',
+						messageId,
+						steps: event.steps,
+					});
+				}
+				break;
+			}
+			case 'tool.started': {
+				const messageId = this.resolveMessageIdForTurn(event.turnId);
+				const viewModel: ToolCallViewModel = {
+					toolCallId: event.toolCallId,
+					kind: event.kind,
+					title: event.title,
+					status: event.status,
+					locations: event.locations,
+				};
+				this.toolCallsById.set(event.toolCallId, viewModel);
+				if (messageId) {
+					this.deps.postToWebview({
+						type: 'toolCallUpdated',
+						messageId,
+						toolCall: viewModel,
+					});
+				}
+				break;
+			}
+			case 'tool.updated': {
+				const messageId = this.resolveMessageIdForTurn(event.turnId);
+				const existing = this.toolCallsById.get(event.toolCallId);
+				const updated: ToolCallViewModel = {
+					toolCallId: event.toolCallId,
+					kind: event.kind ?? existing?.kind ?? 'other',
+					title: event.title ?? existing?.title ?? 'Tool call',
+					status: event.status ?? existing?.status ?? 'running',
+					locations: event.locations ?? existing?.locations,
+					hasDiff: existing?.hasDiff,
+					diffFilePath: existing?.diffFilePath,
+				};
+				this.toolCallsById.set(event.toolCallId, updated);
+				if (messageId) {
+					this.deps.postToWebview({
+						type: 'toolCallUpdated',
+						messageId,
+						toolCall: updated,
+					});
+				}
+				break;
+			}
+			case 'tool.completed': {
+				const messageId = this.resolveMessageIdForTurn(event.turnId);
+				const existing = this.toolCallsById.get(event.toolCallId);
+				const completed: ToolCallViewModel = {
+					toolCallId: event.toolCallId,
+					kind: existing?.kind ?? 'other',
+					title: existing?.title ?? 'Tool call',
+					status: event.status,
+					locations: event.locations ?? existing?.locations,
+					hasDiff: existing?.hasDiff,
+					diffFilePath: existing?.diffFilePath,
+				};
+				this.toolCallsById.set(event.toolCallId, completed);
+				if (messageId) {
+					this.deps.postToWebview({
+						type: 'toolCallUpdated',
+						messageId,
+						toolCall: completed,
+					});
+				}
+				break;
+			}
+			case 'diff.proposed':
+			case 'diff.applied': {
+				this.diffsByToolCallId.set(event.toolCallId, event.diff);
+				const messageId = this.resolveMessageIdForTurn(event.turnId);
+				const existing = this.toolCallsById.get(event.toolCallId);
+				const updated: ToolCallViewModel = {
+					toolCallId: event.toolCallId,
+					kind: existing?.kind ?? 'edit',
+					title: existing?.title ?? `Edit ${path.basename(event.diff.filePath)}`,
+					status: existing?.status ?? (event.type === 'diff.applied' ? 'completed' : 'running'),
+					locations: existing?.locations,
+					hasDiff: true,
+					diffFilePath: event.diff.filePath,
+				};
+				this.toolCallsById.set(event.toolCallId, updated);
+				if (messageId) {
+					this.deps.postToWebview({
+						type: 'toolCallUpdated',
+						messageId,
+						toolCall: updated,
+					});
+				}
+				break;
+			}
+			case 'interaction.approval_requested': {
+				const messageId =
+					this.resolveMessageIdForTurn(event.turnId) ?? this.activeTurn?.messageId;
+				if (messageId) {
+					const request: ToolApprovalViewModel = {
+						requestId: event.requestId,
+						kind: event.kind,
+						title: event.title,
+						details: event.details,
+						options: event.options,
+						canModifyInput: event.canModifyInput,
+					};
+					this.pendingApprovals.set(event.requestId, { messageId, request });
+					this.deps.postToWebview({
+						type: 'toolApprovalRequested',
+						messageId,
+						request,
+					});
+				}
+				break;
+			}
+			case 'interaction.question_requested': {
+				const messageId =
+					this.resolveMessageIdForTurn(event.turnId) ?? this.activeTurn?.messageId;
+				if (messageId) {
+					const request: AgentQuestionViewModel = {
+						requestId: event.requestId,
+						questions: event.questions,
+					};
+					this.pendingQuestions.set(event.requestId, { messageId, request });
+					this.deps.postToWebview({
+						type: 'agentQuestionRequested',
+						messageId,
+						request,
 					});
 				}
 				break;

@@ -4,7 +4,7 @@
 Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI inside the Secondary Side Bar webview, composing `topBar`, `bookmarks`, and `promptInput` components and wiring `MessageStore`, `ContextStore`, `WorkspaceIndex`, `LineStore`, `BookmarkStore`, and optional `HarnessMessageHandler`.
 
 ## Exports
-- `SidePanelHarnessServices` — `{ conversationStore, harnessRegistry, harnessSessionManager }`
+- `SidePanelHarnessServices` — `{ conversationStore, harnessRegistry, harnessSessionManager, storageUri? }`
 - `ZolariSidePanelProvider` (implements `vscode.WebviewViewProvider`, plus `dispose(): void`)
 
 ## Key Members & Methods
@@ -16,7 +16,7 @@ Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI insid
 - `syncChatSelections(focusChatTab = true): void` — bridges any pending legacy `chatSelectionStore` chunks into `ContextStore`, optionally focuses Chat, and posts `syncAttachedContext` + `syncChatSelections`.
 - `syncBookmarks(focusBookmarksTab = true): void` — opens Bookmarks (`split` or preserving `full`) and posts `syncBookmarks`.
 - `updatePromptInputConfig`, `updateTopBarConfig`, `updateBookmarksConfig`, `setTopBarActiveItem`.
-- `resolveWebviewView(...)` — configures webview options, strict nonce-CSP HTML shell, message listener, and disposal cleanup.
+- `resolveWebviewView(...)` — configures webview options, strict nonce-CSP HTML shell (allowing `img-src ${webview.cspSource} data:` for image context thumbnails), message listener, and disposal cleanup.
 
 ## Message Routing (`handleWebviewMessage`)
 - `ready`: when `harnessMessageHandler` is present, calls `harnessMessageHandler.syncToWebview()` (which re-hydrates persisted messages, any active streaming turn, and `syncHarnessState`), otherwise posts `syncMessages`; also posts `syncAttachedContext`, `syncChatSelections`, `syncBookmarks`, and active top bar tab state.

@@ -3,20 +3,31 @@ import {
 	getFileBaseName,
 } from '../../../../../../stateStore/context/contextTypes';
 import type { ChatMessageStatus, UserMessage } from '../../../../../../stateStore/messageStore';
-import type { HarnessStateSnapshot } from '../../config';
+import type {
+	AgentQuestionViewModel,
+	HarnessStateSnapshot,
+	ToolApprovalViewModel,
+	ToolCallViewModel,
+} from '../../config';
 import type { ComposerState, VsCodeWebviewApi } from '../state/composerState';
 import {
+	renderAgentQuestionCard,
+	renderToolApprovalCard,
+} from './approvalCardRenderer';
+import {
 	appendAssistantTurnTextDelta,
+	appendAssistantTurnThoughtDelta,
 	finalizeAssistantTurnElement,
-	markAssistantTurnThinking,
 	renderAssistantTurnElement,
 	renderHarnessAuthBanner,
+	updateAssistantTurnPlan,
 } from './assistantTurnRenderer';
 import { renderMessageTextWithInlineRefs } from './inlineRefsRenderer';
 import {
 	renderQuickActionRows,
 	renderUserContextRows,
 } from './referenceRowsRenderer';
+import { upsertToolCallCard } from './toolCallCardRenderer';
 
 /** Public interface for rendering, streaming, and syncing chat messages in `#message-list`. */
 export interface MessageListController {
@@ -30,6 +41,10 @@ export interface MessageListController {
 	): void;
 	appendAssistantTextDelta(messageId: string, delta: string): void;
 	appendAssistantThoughtDelta(messageId: string, delta: string): void;
+	updateTurnPlan(messageId: string, steps: ReadonlyArray<{ title: string; status: string }>): void;
+	updateToolCall(messageId: string, toolCall: ToolCallViewModel): void;
+	showToolApproval(messageId: string, request: ToolApprovalViewModel): void;
+	showAgentQuestion(messageId: string, request: AgentQuestionViewModel): void;
 	completeAssistantTurn(
 		messageId: string,
 		status: ChatMessageStatus,
@@ -187,13 +202,63 @@ export function createMessageListController(
 		scrollToBottom();
 	}
 
-	/** Marks the matching streaming bubble as thinking when thought deltas arrive. */
-	function appendAssistantThoughtDelta(messageId: string, _delta: string): void {
+	/** Appends reasoning deltas into the matching assistant bubble's thinking accordion. */
+	function appendAssistantThoughtDelta(messageId: string, delta: string): void {
 		const bubble = findMessageElement(messageId);
 		if (!bubble) {
 			return;
 		}
-		markAssistantTurnThinking(bubble);
+		appendAssistantTurnThoughtDelta(bubble, delta);
+		scrollToBottom();
+	}
+
+	/** Updates the structured plan checklist inside the matching assistant bubble. */
+	function updateTurnPlan(
+		messageId: string,
+		steps: ReadonlyArray<{ title: string; status: string }>
+	): void {
+		const bubble = findMessageElement(messageId);
+		if (!bubble) {
+			return;
+		}
+		updateAssistantTurnPlan(bubble, steps);
+		scrollToBottom();
+	}
+
+	/** Inserts or updates a live tool call / diff card inside the matching assistant bubble. */
+	function updateToolCall(messageId: string, toolCall: ToolCallViewModel): void {
+		const bubble = findMessageElement(messageId);
+		if (!bubble) {
+			return;
+		}
+		upsertToolCallCard(bubble, toolCall, state, vscode);
+		scrollToBottom();
+	}
+
+	/** Appends an inline cooperative tool-approval card inside the matching assistant bubble. */
+	function showToolApproval(messageId: string, request: ToolApprovalViewModel): void {
+		const target = findMessageElement(messageId) ?? messageListEl;
+		const existing = target.querySelector(
+			`[data-approval-request-id="${CSS.escape(request.requestId)}"]`
+		);
+		if (existing) {
+			return;
+		}
+		target.appendChild(renderToolApprovalCard(request, state, vscode));
+		scrollToBottom();
+	}
+
+	/** Appends an inline structured multi-choice question card inside the matching assistant bubble. */
+	function showAgentQuestion(messageId: string, request: AgentQuestionViewModel): void {
+		const target = findMessageElement(messageId) ?? messageListEl;
+		const existing = target.querySelector(
+			`[data-question-request-id="${CSS.escape(request.requestId)}"]`
+		);
+		if (existing) {
+			return;
+		}
+		target.appendChild(renderAgentQuestionCard(request, state, vscode));
+		scrollToBottom();
 	}
 
 	/** Finalizes a streaming assistant bubble once the turn completes, cancels, or errors. */
@@ -236,6 +301,10 @@ export function createMessageListController(
 		handleTurnStarted,
 		appendAssistantTextDelta,
 		appendAssistantThoughtDelta,
+		updateTurnPlan,
+		updateToolCall,
+		showToolApproval,
+		showAgentQuestion,
 		completeAssistantTurn,
 		syncAuthBanner,
 	};

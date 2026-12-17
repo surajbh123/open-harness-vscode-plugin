@@ -3,8 +3,11 @@
  * between the extension host and webview scripts.
  */
 
-/** Discriminator for the three supported context reference kinds. */
-export type ContextReferenceKind = 'folder' | 'file' | 'lines';
+/** Discriminator for the four supported context reference kinds. */
+export type ContextReferenceKind = 'folder' | 'file' | 'lines' | 'image';
+
+/** Supported MIME types for multimodal image attachments. */
+export type ImageContextMimeType = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif';
 
 /** Supported mention trigger prefixes recognized in the prompt composer. */
 export type ContextTrigger = '@' | '@F:' | '@@';
@@ -52,11 +55,23 @@ export interface LinesContextReference extends BaseContextReference {
 	note?: string;
 }
 
+/** Reference to a staged binary image attachment (dropped file or clipboard paste). */
+export interface ImageContextReference extends BaseContextReference {
+	kind: 'image';
+	mimeType: ImageContextMimeType;
+	byteLength: number;
+	sha256: string;
+	width?: number;
+	height?: number;
+	dataUrlPreview?: string;
+}
+
 /** Discriminated union of all context reference items attachable to a prompt. */
 export type ContextReference =
 	| FolderContextReference
 	| FileContextReference
-	| LinesContextReference;
+	| LinesContextReference
+	| ImageContextReference;
 
 /** Search suggestion returned by the extension host for the floating mention picker. */
 export interface ContextSearchCandidate {
@@ -132,10 +147,15 @@ export function normalizePathForKey(filePath: string): string {
 	return /^[a-zA-Z]:\//.test(normalized) ? normalized.toLowerCase() : normalized;
 }
 
-/** Computes a deterministic deduplication key for a folder, file, or line-range reference. */
+/** Computes a deterministic deduplication key for a folder, file, line-range, or image reference. */
 export function getContextDedupeKey(
-	item: Pick<ContextAttachmentCandidate, 'kind' | 'path' | 'startLine' | 'endLine'>
+	item: Pick<ContextAttachmentCandidate, 'kind' | 'path' | 'startLine' | 'endLine'> & {
+		sha256?: string;
+	}
 ): string {
+	if (item.kind === 'image' && item.sha256) {
+		return `image:${item.sha256}`;
+	}
 	const normalizedPath = normalizePathForKey(item.path);
 	if (item.kind === 'lines') {
 		return `lines:${normalizedPath}:${item.startLine ?? 1}-${item.endLine ?? item.startLine ?? 1}`;

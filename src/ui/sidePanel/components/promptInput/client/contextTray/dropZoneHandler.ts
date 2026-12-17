@@ -1,5 +1,32 @@
 import type { VsCodeWebviewApi } from '../state/composerState';
 
+const SUPPORTED_IMAGE_MIME_TYPES = new Set([
+	'image/png',
+	'image/jpeg',
+	'image/webp',
+	'image/gif',
+]);
+
+/** Reads a dropped binary image `File` as base64 and posts `attachImageData` to the extension host. */
+function stageImageFile(file: File, vscode: VsCodeWebviewApi): void {
+	if (!SUPPORTED_IMAGE_MIME_TYPES.has(file.type)) {
+		return;
+	}
+	const reader = new FileReader();
+	reader.onload = () => {
+		if (typeof reader.result !== 'string') {
+			return;
+		}
+		vscode.postMessage({
+			type: 'attachImageData',
+			displayName: file.name || 'dropped-image.png',
+			mimeType: file.type as 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif',
+			base64Data: reader.result,
+		});
+	};
+	reader.readAsDataURL(file);
+}
+
 /** Extracts unique file/folder URI strings from a drag-and-drop `DataTransfer` payload. */
 function extractDroppedUris(dataTransfer: DataTransfer | null): string[] {
 	if (!dataTransfer) {
@@ -87,6 +114,21 @@ export function attachContextDropZone(
 		event.preventDefault();
 		dragDepth = 0;
 		dropZoneEl.classList.remove('is-drag-over');
+
+		const files = event.dataTransfer?.files;
+		if (files && files.length > 0) {
+			let handledImage = false;
+			for (let i = 0; i < files.length; i += 1) {
+				const file = files[i];
+				if (SUPPORTED_IMAGE_MIME_TYPES.has(file.type)) {
+					stageImageFile(file, vscode);
+					handledImage = true;
+				}
+			}
+			if (handledImage) {
+				return;
+			}
+		}
 
 		const uris = extractDroppedUris(event.dataTransfer);
 		if (uris.length > 0) {

@@ -70,6 +70,7 @@ export function getPromptInputMarkup(
 		</main>
 		<section class="hk-composer-wrapper">
 			<div id="mention-picker" class="hk-mention-picker is-hidden" role="listbox" aria-label="Context suggestions"></div>
+			<div id="slash-picker" class="hk-mention-picker hk-slash-picker is-hidden" role="listbox" aria-label="Slash commands"></div>
 			<div id="option-dropdown" class="hk-option-dropdown is-hidden" role="listbox" aria-label="Option choices"></div>
 			<div id="attached-context-tray" class="hk-context-tray is-hidden" aria-label="${escapeHtml(UI_TEXT.CONTEXT_TRAY_TITLE)}"></div>
 			<div id="composer-drop-zone" class="hk-composer-outer">
@@ -79,7 +80,14 @@ export function getPromptInputMarkup(
 						${statusDotHtml}
 						<span id="hint-text" class="hk-hint-text">${hintText}</span>
 					</div>
-					<span id="hint-shortcut" class="hk-shortcut">${shortcutText}</span>
+					<div class="hk-hint-right">
+						<span id="context-meter" class="hk-context-meter is-hidden" aria-label="Context window usage">
+							<span class="hk-context-meter-bar"><span id="context-meter-fill" class="hk-context-meter-fill"></span></span>
+							<span id="context-meter-label" class="hk-context-meter-label"></span>
+						</span>
+						<button type="button" id="compact-trigger-btn" class="hk-compact-btn is-hidden" title="Compact conversation context (/compact)">/compact</button>
+						<span id="hint-shortcut" class="hk-shortcut">${shortcutText}</span>
+					</div>
 				</div>
 				<form id="prompt-form" class="hk-composer-card">
 					<div id="chat-context-chips" class="hk-context-chips" aria-label="Attached context"></div>

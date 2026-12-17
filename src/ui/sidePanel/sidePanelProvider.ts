@@ -61,6 +61,7 @@ export interface SidePanelHarnessServices {
 	conversationStore: ConversationStore;
 	harnessRegistry: HarnessRegistry;
 	harnessSessionManager: HarnessSessionManager;
+	storageUri?: vscode.Uri;
 }
 
 export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
@@ -100,6 +101,9 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 	/** Optional bridge connecting side-panel prompt submissions and options to agent harnesses. */
 	private readonly harnessMessageHandler?: HarnessMessageHandler;
 
+	/** Optional workspace storage URI for staging clipboard/dropped images. */
+	private readonly storageUri?: vscode.Uri;
+
 	/** Initializes the side panel provider with stores and optional UI configs. */
 	public constructor(
 		extensionUri: vscode.Uri,
@@ -122,6 +126,7 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 		this.topBarConfig = topBarConfig;
 		this.bookmarksConfig = bookmarksConfig;
 		if (harnessServices) {
+			this.storageUri = harnessServices.storageUri;
 			this.harnessMessageHandler = new HarnessMessageHandler({
 				conversationStore: harnessServices.conversationStore,
 				messageStore: this.messageStore,
@@ -401,6 +406,7 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 						contextStore: this.contextStore,
 						workspaceIndex: this.workspaceIndex,
 						bookmarkStore: this.bookmarkStore,
+						storageUri: this.storageUri,
 						syncAttachedContext: () => {
 							this.postAttachedContextSync();
 							this.postChatSelectionsSync();
@@ -509,7 +515,7 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 <head>
 	<meta charset="UTF-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-	<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';" />
+	<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource} data:; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';" />
 	<title>${SIDE_PANEL.TITLE}</title>
 	<style>
 		:root {

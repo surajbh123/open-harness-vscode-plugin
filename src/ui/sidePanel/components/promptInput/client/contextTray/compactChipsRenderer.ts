@@ -59,10 +59,18 @@ export function renderCompactContextChips(
 			});
 		});
 
-		const iconSpan = document.createElement('span');
-		iconSpan.className = 'hk-context-chip-icon';
-		iconSpan.innerHTML = state.icons[item.kind] ?? '';
-		openBtn.appendChild(iconSpan);
+		if (item.kind === 'image' && item.dataUrlPreview) {
+			const thumb = document.createElement('img');
+			thumb.className = 'hk-image-thumb';
+			thumb.src = item.dataUrlPreview;
+			thumb.alt = item.displayName;
+			openBtn.appendChild(thumb);
+		} else {
+			const iconSpan = document.createElement('span');
+			iconSpan.className = 'hk-context-chip-icon';
+			iconSpan.innerHTML = state.icons[item.kind] ?? '';
+			openBtn.appendChild(iconSpan);
+		}
 
 		const labelSpan = document.createElement('span');
 		labelSpan.className = 'hk-context-chip-label';

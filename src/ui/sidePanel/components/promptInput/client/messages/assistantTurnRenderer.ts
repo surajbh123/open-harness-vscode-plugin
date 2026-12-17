@@ -2,6 +2,7 @@ import type { ChatMessageStatus, UserMessage } from '../../../../../../stateStor
 import type { HarnessStateSnapshot } from '../../config';
 import type { ComposerState, VsCodeWebviewApi } from '../state/composerState';
 import { renderQuickActionRows } from './referenceRowsRenderer';
+import { upsertToolCallCard } from './toolCallCardRenderer';
 
 /** Resolves a human-friendly display name for a harness ID from synced client state. */
 function resolveHarnessName(state: ComposerState, harnessId?: string): string {
@@ -94,6 +95,33 @@ export function renderAssistantTurnElement(
 	}
 	item.appendChild(body);
 
+	if (message.thoughts && message.thoughts.length > 0) {
+		appendAssistantTurnThoughtDelta(item, message.thoughts);
+	}
+
+	if (message.planSteps && message.planSteps.length > 0) {
+		updateAssistantTurnPlan(item, message.planSteps);
+	}
+
+	if (message.toolCalls && message.toolCalls.length > 0) {
+		for (const call of message.toolCalls) {
+			upsertToolCallCard(
+				item,
+				{
+					toolCallId: call.toolCallId,
+					kind: call.kind,
+					title: call.title,
+					status: call.status,
+					locations: call.locations,
+					hasDiff: Boolean(call.diff),
+					diffFilePath: call.diff?.filePath,
+				},
+				state,
+				vscode
+			);
+		}
+	}
+
 	if (message.errorMessage) {
 		const errorBox = document.createElement('div');
 		errorBox.className = 'hk-assistant-error';
@@ -123,6 +151,93 @@ export function appendAssistantTurnTextDelta(bubbleEl: HTMLElement, delta: strin
 	const statusEl = bubbleEl.querySelector<HTMLElement>('.hk-assistant-status');
 	if (statusEl) {
 		renderStatusIndicator(statusEl, 'streaming', false);
+	}
+}
+
+/** Appends reasoning text into a collapsible thinking accordion and marks the turn as thinking. */
+export function appendAssistantTurnThoughtDelta(bubbleEl: HTMLElement, delta: string): void {
+	let details = bubbleEl.querySelector<HTMLDetailsElement>('.hk-thought-accordion');
+	if (!details) {
+		details = document.createElement('details');
+		details.className = 'hk-thought-accordion';
+
+		const summary = document.createElement('summary');
+		summary.className = 'hk-thought-summary';
+		summary.textContent = 'Reasoning';
+		details.appendChild(summary);
+
+		const thoughtBody = document.createElement('div');
+		thoughtBody.className = 'hk-thought-body';
+		details.appendChild(thoughtBody);
+
+		const body = bubbleEl.querySelector('.hk-assistant-body');
+		if (body) {
+			bubbleEl.insertBefore(details, body);
+		} else {
+			bubbleEl.appendChild(details);
+		}
+	}
+
+	const thoughtBody = details.querySelector<HTMLElement>('.hk-thought-body');
+	if (thoughtBody) {
+		thoughtBody.textContent = (thoughtBody.textContent ?? '') + delta;
+	}
+
+	const statusEl = bubbleEl.querySelector<HTMLElement>('.hk-assistant-status');
+	if (statusEl && statusEl.classList.contains('hk-assistant-status--streaming')) {
+		renderStatusIndicator(statusEl, 'streaming', true);
+	}
+}
+
+/** Renders or replaces the structured plan step checklist inside an assistant turn bubble. */
+export function updateAssistantTurnPlan(
+	bubbleEl: HTMLElement,
+	steps: ReadonlyArray<{ title: string; status: string }>
+): void {
+	const existing = bubbleEl.querySelector('.hk-plan-checklist');
+	if (steps.length === 0) {
+		existing?.remove();
+		return;
+	}
+
+	const checklist = document.createElement('div');
+	checklist.className = 'hk-plan-checklist';
+
+	const title = document.createElement('div');
+	title.className = 'hk-plan-title';
+	title.textContent = 'Plan';
+	checklist.appendChild(title);
+
+	for (const step of steps) {
+		const row = document.createElement('div');
+		const normalizedStatus = step.status.toLowerCase();
+		row.className = `hk-plan-step hk-plan-step--${normalizedStatus}`;
+
+		const marker = document.createElement('span');
+		marker.className = 'hk-plan-step-marker';
+		marker.textContent =
+			normalizedStatus === 'completed' || normalizedStatus === 'done'
+				? '✓'
+				: normalizedStatus === 'in_progress'
+					? '▸'
+					: '○';
+		row.appendChild(marker);
+
+		const label = document.createElement('span');
+		label.textContent = step.title;
+		row.appendChild(label);
+		checklist.appendChild(row);
+	}
+
+	if (existing) {
+		existing.replaceWith(checklist);
+	} else {
+		const body = bubbleEl.querySelector('.hk-assistant-body');
+		if (body) {
+			bubbleEl.insertBefore(checklist, body);
+		} else {
+			bubbleEl.appendChild(checklist);
+		}
 	}
 }
 

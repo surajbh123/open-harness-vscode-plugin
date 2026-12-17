@@ -1,7 +1,15 @@
+import * as crypto from 'crypto';
+import * as fs from 'fs/promises';
+import * as os from 'os';
+import * as path from 'path';
 import * as vscode from 'vscode';
 import { extractSelectedLineChunks } from '../../../chunkSelector/storeSelectedLines';
 import type { BookmarkStore } from '../../../stateStore/bookmarkStore';
-import type { ContextReference, ContextStore } from '../../../stateStore/context';
+import type {
+	ContextReference,
+	ContextStore,
+	ImageContextMimeType,
+} from '../../../stateStore/context';
 import type {
 	ExtensionToWebviewMessage,
 	WebviewToExtensionMessage,
@@ -16,8 +24,70 @@ export interface ContextMessageHandlerDeps {
 	contextStore: ContextStore;
 	workspaceIndex: WorkspaceIndex;
 	bookmarkStore: BookmarkStore;
+	storageUri?: vscode.Uri;
 	syncAttachedContext: () => void;
 	postToWebview: (message: ExtensionToWebviewMessage) => void;
+}
+
+/** Maps an image MIME type to its file extension for staged clipboard files. */
+function mimeToExt(mimeType: ImageContextMimeType): string {
+	switch (mimeType) {
+		case 'image/jpeg':
+			return 'jpg';
+		case 'image/webp':
+			return 'webp';
+		case 'image/gif':
+			return 'gif';
+		case 'image/png':
+		default:
+			return 'png';
+	}
+}
+
+/** Stages a dropped or clipboard-pasted binary image to disk and adds it to `ContextStore`. */
+async function handleAttachImageData(
+	message: Extract<WebviewToExtensionMessage, { type: 'attachImageData' }>,
+	deps: ContextMessageHandlerDeps
+): Promise<void> {
+	const rawBase64 = message.base64Data.replace(/^data:image\/[a-zA-Z+.-]+;base64,/, '');
+	const buffer = Buffer.from(rawBase64, 'base64');
+	if (buffer.length === 0) {
+		return;
+	}
+
+	const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
+	const ext = mimeToExt(message.mimeType);
+	const stageDir = deps.storageUri
+		? path.join(deps.storageUri.fsPath, 'clipboard-images')
+		: path.join(os.tmpdir(), 'zolari-clipboard-images');
+	const stagedPath = path.join(stageDir, `${sha256.slice(0, 16)}.${ext}`);
+
+	await fs.mkdir(stageDir, { recursive: true });
+	await fs.writeFile(stagedPath, buffer);
+
+	const dataUrlPreview =
+		buffer.length <= 256 * 1024
+			? `data:${message.mimeType};base64,${rawBase64}`
+			: undefined;
+
+	const attached = deps.contextStore.addItem({
+		kind: 'image',
+		path: stagedPath,
+		relativePath: message.displayName || `image.${ext}`,
+		displayName: message.displayName || `image.${ext}`,
+		mimeType: message.mimeType,
+		byteLength: buffer.length,
+		sha256,
+		width: message.width,
+		height: message.height,
+		dataUrlPreview,
+	});
+	deps.syncAttachedContext();
+	deps.postToWebview({
+		type: 'contextItemAttached',
+		item: attached,
+		insertInline: false,
+	});
 }
 
 /** Shows a native VS Code QuickPick allowing the user to attach a file, folder, or active selection. */
@@ -173,6 +243,10 @@ export function handleContextWebviewMessage(
 				deps.contextStore.addItems(valid);
 				deps.syncAttachedContext();
 			});
+			return true;
+		}
+		case 'attachImageData': {
+			void handleAttachImageData(message, deps);
 			return true;
 		}
 		case 'openAddContextPicker': {

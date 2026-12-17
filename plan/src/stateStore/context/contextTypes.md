@@ -1,23 +1,8 @@
 # `src/stateStore/context/contextTypes.ts`
 
 ## Purpose
-Browser-safe unified context reference types and formatting/deduplication helpers shared between the extension host and webview scripts (zero `vscode` or Node-only imports).
+Browser-safe unified context reference types and formatting helpers shared between the extension host and webview scripts.
 
-## Exported Types
-- `ContextReferenceKind = 'folder' | 'file' | 'lines'`
-- `ContextTrigger = '@' | '@F:' | '@@'`
-- `ChatMessageRole = 'user' | 'assistant'`
-- `BaseContextReference`: `{ id, kind, path, relativePath, displayName }`
-- `FolderContextReference`: extends `BaseContextReference` with `kind: 'folder'` and `fileCount: number`
-- `FileContextReference`: extends `BaseContextReference` with `kind: 'file'`, `lineCount: number` (`-1` for binary/unreadable), and optional `languageId`
-- `LinesContextReference`: extends `BaseContextReference` with `kind: 'lines'`, `startLine`, `endLine`, `lineCount`, `lines`, `snippetPreview`, optional `languageId`, and optional `note`
-- `ContextReference = FolderContextReference | FileContextReference | LinesContextReference`
-- `ContextSearchCandidate`, `ContextAttachmentCandidate`, `ContextNavigationTarget`, `InlineMentionSpan`
-
-## Exported Helpers
-- `getFileBaseName(filePath)` — extracts the final path segment.
-- `formatLineRange(startLine, endLine)` — formats `L46` or `L46-50`.
-- `normalizePathForKey(filePath)` — normalizes slashes and Windows drive casing for canonical deduplication.
-- `getContextDedupeKey(item)` — returns `folder:<path>`, `file:<path>`, or `lines:<path>:<start>-<end>`.
-- `extractSnippetPreview(lines, note?, maxLength = 28)` — prefers `note` when non-empty, otherwise the first trimmed non-empty line, truncated with `…`.
-- `formatMentionToken(item)` — formats `@<relativePath>` for folders, `@<displayName>:L<start>-<end>` for lines, or `@<displayName>` for files.
+## Exports
+- Types: `ContextReferenceKind` (`'folder' | 'file' | 'lines' | 'image'`), `ImageContextMimeType` (`'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif'`), `ContextTrigger` (`'@' | '@F:' | '@@'`), `ChatMessageRole`, `BaseContextReference`, `FolderContextReference`, `FileContextReference`, `LinesContextReference`, `ImageContextReference` (with `mimeType`, `byteLength`, `sha256`, `width?`, `height?`, `dataUrlPreview?`), `ContextReference`, `ContextSearchCandidate`, `ContextAttachmentCandidate`, `ContextNavigationTarget`, `InlineMentionSpan`.
+- Helpers: `getFileBaseName`, `formatLineRange`, `normalizePathForKey`, `getContextDedupeKey` (deduplicates images by `image:${sha256}`), `extractSnippetPreview`, `formatMentionToken`.

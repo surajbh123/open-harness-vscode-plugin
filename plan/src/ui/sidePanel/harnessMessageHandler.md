@@ -1,28 +1,27 @@
 # `src/ui/sidePanel/harnessMessageHandler.ts`
 
 ## Purpose
-Bridges the Zolari side-panel webview with `HarnessSessionManager`, `HarnessRegistry`, and `ConversationStore`, enabling dynamic harness/mode/model/effort selection, live streaming assistant turns, mid-turn cancellation, 1-click CLI login, and full state re-hydration when the side panel re-opens.
+Bridges the Zolari side-panel webview with `HarnessSessionManager`, `HarnessRegistry`, and `ConversationStore`, enabling dynamic harness/mode/model/effort selection, live streaming assistant turns, plan checklists, tool/diff cards with native `vscode.diff` preview, inline cooperative approvals & `ask_user` questions, mid-turn cancellation, 1-click CLI login, and full state re-hydration when the side panel re-opens.
 
 ## Exports
 - `HarnessMessageHandlerDeps` — dependency bag (`conversationStore`, `messageStore`, `harnessRegistry`, `harnessSessionManager`, `postToWebview`).
 - `HarnessMessageHandler` (implements `vscode.Disposable`).
 
 ## Key Methods & Behavior
-- `constructor(deps)` — subscribes to `harnessSessionManager.onEvent(...)` to forward coalesced streaming events and session state changes to the webview.
-- `dispose()` — disposes the session manager event subscription.
-- `notifyDiscoveryReady()` — hydrates persisted conversation messages (if not yet loaded) and posts `syncHarnessState` once startup CLI discovery completes.
-- `syncToWebview()` — called on webview `ready`; loads persisted messages into `MessageStore` (preserving any in-flight streaming message), posts `syncMessages`, and posts `syncHarnessState` (including `activeTurn`, `connectionState`, `authMethods`, `models`, `modes`, `effortLevels`, and `availableHarnesses`).
-- `handleWebviewMessage(message)` — routes:
-  - `selectHarness`: connects/switches the active conversation to the chosen harness via `harnessSessionManager.ensureSession(...)` and updates `connectionState` (`connecting` → `ready`, `auth_required`, or `error`).
-  - `setHarnessOption`: ensures a session is active, updates `model`, `mode`, or `effort` via `harnessSessionManager.setSessionOption(...)`, and refreshes `syncHarnessState`.
-  - `cancelActiveTurn`: calls `harnessSessionManager.cancelActiveTurn(conversationId)`.
-  - `triggerHarnessLogin`: opens an integrated VS Code terminal via `harnessRegistry.openLoginTerminal(harnessId)`.
-- `handlePromptSubmission(storedMessage)` — persists the user prompt in `ConversationStore`, connects/reuses the target harness, invokes `harnessSessionManager.sendPrompt(...)` (which creates the streaming assistant placeholder in `MessageStore`), posts `turnStarted`, and handles auth/connection errors gracefully by recording an error assistant bubble and pushing `syncHarnessState`.
+- `constructor(deps)` — subscribes to `harnessSessionManager.onEvent(...)` and registers a virtual read-only `vscode.TextDocumentContentProvider` under scheme `zolari-diff` for native side-by-side diffs.
+- `dispose()` — disposes event subscriptions, virtual diff provider, and cached diff/approval/question maps.
+- `notifyDiscoveryReady()` — hydrates persisted conversation messages and posts `syncHarnessState` once startup CLI discovery completes.
+- `syncToWebview()` — called on webview `ready`; re-hydrates persisted messages (including in-flight streaming turns), `syncHarnessState`, and any unresolved `toolApprovalRequested` / `agentQuestionRequested` cards.
+- `handleWebviewMessage(message)` — routes `selectHarness`, `setHarnessOption`, `cancelActiveTurn`, `triggerHarnessLogin`, `resolveToolApproval`, `resolveAgentQuestion`, and `openDiffPreview` (opening `vscode.diff` with `zolari-diff:` virtual before/after documents or a `diff` document for unified patches).
+- `handlePromptSubmission(storedMessage)` — persists the user prompt, ensures a connected harness session, dispatches `harnessSessionManager.sendPrompt(...)`, posts `turnStarted`, and records error assistant bubbles on connection/auth failure.
 - Event forwarding (`handleHarnessEvent`):
-  - `session.ready` → `syncHarnessState` (`ready`)
+  - `session.ready` → `syncHarnessState`
   - `assistant.text.delta` → `assistantTextDelta`
   - `assistant.thought.delta` → `assistantThoughtDelta`
-  - `usage.updated` → `turnUsageUpdated` (updates cached `contextWindow`)
-  - `turn.completed` → `turnCompleted` + `syncHarnessState` (clears `activeTurn`)
-  - `harness.auth_required` → `syncHarnessState` (`auth_required` + `authMethods`)
-  - `harness.error` → `syncHarnessState` (`error` or `auth_required` on fatal errors)
+  - `plan.updated` → `turnPlanUpdated`
+  - `tool.started` / `tool.updated` / `tool.completed` / `diff.proposed` / `diff.applied` → caches diff + emits `toolCallUpdated`
+  - `interaction.approval_requested` → caches pending approval + emits `toolApprovalRequested`
+  - `interaction.question_requested` → caches pending question + emits `agentQuestionRequested`
+  - `usage.updated` → `turnUsageUpdated`
+  - `turn.completed` → `turnCompleted` + `syncHarnessState`
+  - `harness.auth_required` / `harness.error` → `syncHarnessState`

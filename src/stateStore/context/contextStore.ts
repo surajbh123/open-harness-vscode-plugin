@@ -6,6 +6,7 @@ import {
 	ContextReference,
 	FileContextReference,
 	FolderContextReference,
+	ImageContextReference,
 	LinesContextReference,
 	extractSnippetPreview,
 	getContextDedupeKey,
@@ -16,7 +17,8 @@ import {
 export type NewContextReference =
 	| Omit<FolderContextReference, 'id'>
 	| Omit<FileContextReference, 'id'>
-	| Omit<LinesContextReference, 'id'>;
+	| Omit<LinesContextReference, 'id'>
+	| Omit<ImageContextReference, 'id'>;
 
 /** Creates a defensive clone of a {@link ContextReference} so callers cannot mutate store state. */
 function cloneContextReference(item: ContextReference): ContextReference {

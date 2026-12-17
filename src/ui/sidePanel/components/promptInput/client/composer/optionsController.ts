@@ -15,6 +15,10 @@ export interface OptionsControllerElements {
 	hintStatusDotEl: HTMLElement | null;
 	hintTextEl: HTMLElement | null;
 	hintShortcutEl: HTMLElement | null;
+	contextMeterEl: HTMLElement | null;
+	contextMeterFillEl: HTMLElement | null;
+	contextMeterLabelEl: HTMLElement | null;
+	compactTriggerBtn: HTMLButtonElement | null;
 	topOptionsEl: HTMLElement | null;
 	footerLeftEl: HTMLElement | null;
 	footerRightEl: HTMLElement | null;
@@ -590,7 +594,32 @@ export function createOptionsController(
 			elements.hintBar.classList.remove('is-hidden');
 			elements.hintTextEl.textContent = formatConnectionStatus(snapshot);
 		}
-		if (elements.hintShortcutEl) {
+		if (elements.contextMeterEl && elements.contextMeterFillEl && elements.contextMeterLabelEl) {
+			if (snapshot.contextWindow && snapshot.contextWindow.size > 0) {
+				const ratio = Math.min(1, Math.max(0, snapshot.contextWindow.used / snapshot.contextWindow.size));
+				const pct = Math.round(ratio * 100);
+				const usedK = Math.round(snapshot.contextWindow.used / 1000);
+				const sizeK = Math.round(snapshot.contextWindow.size / 1000);
+				elements.contextMeterEl.classList.remove('is-hidden', 'is-warning', 'is-danger');
+				if (ratio >= 0.9) {
+					elements.contextMeterEl.classList.add('is-danger');
+				} else if (ratio >= 0.75) {
+					elements.contextMeterEl.classList.add('is-warning');
+				}
+				elements.contextMeterFillEl.style.width = `${pct}%`;
+				elements.contextMeterLabelEl.textContent = `${usedK}k / ${sizeK}k`;
+				elements.contextMeterEl.title = `Context window: ${pct}% (${snapshot.contextWindow.used.toLocaleString()} / ${snapshot.contextWindow.size.toLocaleString()} tokens)`;
+				elements.compactTriggerBtn?.classList.toggle('is-hidden', ratio < 0.75);
+				elements.hintShortcutEl?.classList.add('is-hidden');
+			} else {
+				elements.contextMeterEl.classList.add('is-hidden');
+				elements.compactTriggerBtn?.classList.add('is-hidden');
+				elements.hintShortcutEl?.classList.remove('is-hidden');
+				if (elements.hintShortcutEl && state.config.headerHint?.shortcut) {
+					elements.hintShortcutEl.textContent = state.config.headerHint.shortcut;
+				}
+			}
+		} else if (elements.hintShortcutEl) {
 			if (snapshot.contextWindow && snapshot.contextWindow.size > 0) {
 				const usedK = Math.round(snapshot.contextWindow.used / 1000);
 				const sizeK = Math.round(snapshot.contextWindow.size / 1000);
@@ -669,6 +698,16 @@ export function createOptionsController(
 
 	seedOptionValues(state.config);
 	elements.promptForm.addEventListener('click', handleOptionClick);
+	elements.compactTriggerBtn?.addEventListener('click', () => {
+		if (state.harness.activeTurn) {
+			return;
+		}
+		vscode.postMessage({
+			type: 'sendMessage',
+			text: '/compact',
+			selectedOptions: { ...state.optionValues },
+		});
+	});
 	document.addEventListener('click', (event: MouseEvent) => {
 		if (!state.openOptionDropdownId) {
 			return;

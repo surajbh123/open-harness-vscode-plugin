@@ -9,6 +9,8 @@ export {
 	ContextTrigger,
 	FileContextReference,
 	FolderContextReference,
+	ImageContextMimeType,
+	ImageContextReference,
 	InlineMentionSpan,
 	LinesContextReference,
 	extractSnippetPreview,

@@ -8,9 +8,9 @@ Defines declarative configuration types, default composer options, and typed web
   - `PromptOptionVariant`: `'dashed' | 'pill' | 'dropdown' | 'icon'`
   - `ContextDisplayMode`: `'both' | 'tray' | 'chips'`
   - `HarnessConnectionState`: `'disconnected' | 'connecting' | 'ready' | 'auth_required' | 'error'`
-  - `HarnessSummaryView`, `HarnessOptionChoiceView`, `HarnessAuthMethodView`, `HarnessCapabilitiesView`, `TurnUsageSnapshot`, `HarnessStateSnapshot`
+  - `HarnessSummaryView`, `HarnessOptionChoiceView`, `HarnessAuthMethodView`, `HarnessCapabilitiesView`, `ToolCallViewModel`, `ToolApprovalViewModel`, `AgentQuestionViewModel`, `TurnUsageSnapshot`, `HarnessStateSnapshot`
   - `PromptOptionItem`, `PromptHeaderHint`, `PromptInputConfig`
-  - `WebviewToExtensionMessage`: existing context/message/option variants plus `selectHarness`, `setHarnessOption`, `cancelActiveTurn`, and `triggerHarnessLogin`.
-  - `ExtensionToWebviewMessage`: existing sync/context variants plus `syncHarnessState`, `turnStarted`, `assistantTextDelta`, `assistantThoughtDelta`, `turnUsageUpdated`, and `turnCompleted`.
+  - `WebviewToExtensionMessage`: existing context/message/option variants plus `selectHarness`, `setHarnessOption`, `cancelActiveTurn`, `triggerHarnessLogin`, `resolveToolApproval`, `resolveAgentQuestion`, `openDiffPreview`, and `attachImageData`.
+  - `ExtensionToWebviewMessage`: existing sync/context variants plus `syncHarnessState`, `turnStarted`, `assistantTextDelta`, `assistantThoughtDelta`, `turnUsageUpdated`, `turnCompleted`, `turnPlanUpdated`, `toolCallUpdated`, `toolApprovalRequested`, and `agentQuestionRequested`.
 - Constants:
   - `DEFAULT_PROMPT_INPUT_CONFIG`: configures `topOptions` (`+ Add` dashed, `Agent` dropdown, `Local` pill, `Default` mode dropdown), `footerLeftOptions` (`efficiency` Model/Effort dropdown, `settings` icon), and `footerRightActions` (`mic` icon).
