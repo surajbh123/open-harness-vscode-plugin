@@ -26,9 +26,9 @@ Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI insid
 - `updateTopBarConfig(config: TopBarConfig): void` — updates `topBarConfig` and posts `{ type: 'updateTopBarConfig', config }` to the active webview so top bar items can be added, removed, reordered, or toggled at runtime.
 - `setTopBarActiveItem(actionId: string): void` — updates the active tab selection in `topBarConfig` and posts `{ type: 'setTopBarActiveItem', actionId }` to the active webview.
 - `resolveWebviewView(webviewView: vscode.WebviewView, _context: vscode.WebviewViewResolveContext, _token: vscode.CancellationToken): void` — configures webview options, sets initial HTML content, wires `onDidReceiveMessage` and disposal cleanup, and logs resolution.
-- `private handleWebviewMessage(message: SidePanelWebviewToExtensionMessage): void` — handles incoming messages from the webview script (`ready`, `sendMessage`, `removeChatSelection`, `removeBookmark`, `clearBookmarks`, `addBookmarkToChat`, `openSelection`, `optionAction`, `topBarAction`).
-- `private openSelectionInEditor(fileName: string, startLine: number, endLine: number): Promise<void>` — opens the file in VS Code, selects the 1-based line range, and centers it in the editor.
-- `private syncTopBarItemState(actionId: string, active?: boolean): void` — updates active tab or toggle state in `topBarConfig` after a user clicks a top bar item.
+- `private handleWebviewMessage(message: SidePanelWebviewToExtensionMessage): void` — ignores falsy messages or non-string `type`, then routes incoming messages from the webview script (`ready`, `sendMessage`, `removeChatSelection`, `removeBookmark`, `clearBookmarks`, `addBookmarkToChat`, `openSelection`, `optionAction`, `topBarAction`).
+- `private openSelectionInEditor(fileName: string, startLine: number, endLine: number): Promise<void>` — opens the file in VS Code (`{ preview: false }`), clamps the 1-based line range to document bounds, selects through the end of `endLine`, centers it in the editor, and logs + shows an error toast on failure.
+- `private syncTopBarItemState(actionId: string, active?: boolean): void` — updates active tab or boolean toggle state in `topBarConfig` after a user clicks a top bar item (no-op for unknown IDs, `action`/`divider` variants, or non-boolean `active` on toggles).
 - `private postMessagesSync(): void` — posts the current list of stored messages from `messageStore.getMessages()` to the active webview.
 - `private postChatSelectionsSync(): void` — posts pending chat selection chunks from `chatSelectionStore.getChunks()` to the active webview.
 - `private postBookmarksSync(): void` — posts bookmarked line chunks from `bookmarkStore.getChunks()` to the active webview.
@@ -46,16 +46,16 @@ Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI insid
    - Logs resolution via `logger.info('ui:sidePanel', 'Zolari side panel view resolved')`.
 2. Initial HTML renders a full-height flex column VS Code-themed Zolari shell using native `--vscode-*` CSS variables and loads external bundled component stylesheets and scripts via `getTopBarStyles(webview, this.extensionUri)`, `getTopBarMarkup(this.topBarConfig)`, and `getTopBarScript(webview, this.extensionUri, nonce, this.topBarConfig)` from `src/ui/sidePanel/components/topBar/index.ts`, alongside `getPromptInputStyles(webview, this.extensionUri)`, `getPromptInputMarkup(this.promptInputConfig)`, and `getPromptInputScript(webview, this.extensionUri, nonce, this.promptInputConfig)` from `src/ui/sidePanel/components/promptInput/index.ts`.
 3. Enforces a strict `<meta http-equiv="Content-Security-Policy">` header (`default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';`).
-4. Message routing in `handleWebviewMessage`:
-   - `ready`: calls `postMessagesSync()`, `postChatSelectionsSync()`, `postBookmarksSync()`, and posts `setTopBarActiveItem` for the currently active tab so the webview immediately reflects any pending selections or tab switches triggered before resolution.
+4. Message routing in `handleWebviewMessage` (ignores falsy payloads or payloads whose `type` is not a string):
+   - `ready`: calls `postMessagesSync()`, `postChatSelectionsSync()`, `postBookmarksSync()`, and posts `setTopBarActiveItem` when an active `tab` item exists in `topBarConfig` so the webview immediately reflects any pending selections or tab switches triggered before resolution.
    - `sendMessage`: trims `text`, ignores empty strings, captures `this.chatSelectionStore.getChunks()` as `attachedSelections`, stores the message in `MessageStore`, clears `chatSelectionStore` and posts `syncChatSelections` when selections were attached, logs via `logger.info('ui:sidePanel', ...)`, and posts `{ type: 'messageAdded', message }` back to the webview.
-   - `removeChatSelection`: removes the matching chunk from `chatSelectionStore` and posts `syncChatSelections`.
-   - `removeBookmark`: removes the matching chunk from `bookmarkStore` and posts `syncBookmarks`.
+   - `removeChatSelection`: removes the matching chunk from `chatSelectionStore` and posts `syncChatSelections` only when a chunk was actually removed.
+   - `removeBookmark`: removes the matching chunk from `bookmarkStore` and posts `syncBookmarks` only when a chunk was actually removed.
    - `clearBookmarks`: clears `bookmarkStore` and posts `syncBookmarks`.
-   - `addBookmarkToChat`: clones the matching bookmark chunk with a new UUID into `chatSelectionStore` and calls `syncChatSelections(true)`.
-   - `openSelection`: calls `openSelectionInEditor(fileName, startLine, endLine)` to open and highlight the lines in VS Code.
+   - `addBookmarkToChat`: if a matching bookmark exists, clones it (including copying `lines`) with a new UUID into `chatSelectionStore` and calls `syncChatSelections(true)` (no-op if not found).
+   - `openSelection`: calls `openSelectionInEditor(fileName, startLine, endLine)` to open the file (`{ preview: false }`), clamp the 1-based line range to document bounds, select from column `0` of `startLine` through the end of `endLine`, and center the range in VS Code; catches errors, logs via `logger.error('ui:sidePanel', 'Failed to open selection in editor', ...)`, and shows `vscode.window.showErrorMessage(\`Unable to open ${fileName}.\`)`.
    - `optionAction`: logs via `logger.debug('ui:sidePanel', ...)` as an extension point for toolbar option actions (`+ Add`, `Agent`, `Local`, `Default`, `Efficiency`, settings, `mic`).
-   - `topBarAction`: syncs active tab/toggle state into `this.topBarConfig` and logs via `logger.debug('ui:sidePanel', ...)` as an extension point for top bar actions (`new-chat`, `chat`, `history`, `bookmarks`, `cloud`, `more`, or any custom injected item).
+   - `topBarAction`: syncs active tab/toggle state into `this.topBarConfig` via `syncTopBarItemState` (ignoring unknown IDs, `action`/`divider` variants, and non-boolean `active` values on toggles) and logs via `logger.debug('ui:sidePanel', ...)` as an extension point for top bar actions (`new-chat`, `chat`, `history`, `bookmarks`, `cloud`, `more`, or any custom injected item).
 
 ## Notes & Edge Cases
 - `resolveWebviewView` is called lazily by VS Code the first time the view becomes visible (e.g., when the user clicks the editor title bar logo button or the bottom status bar `Zolari` link).

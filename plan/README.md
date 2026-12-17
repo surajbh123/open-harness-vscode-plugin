@@ -4,7 +4,7 @@ This document outlines the planned and implemented features for the VS Code plug
 
 ## Overview
 - **Project**: VS Code Plugin (`ai-plugin`)
-- **Status**: In development (Chunk Selector + Plugin Launcher + Side Panel & Prompt Input Composer + Message Store + Dev Logger implemented)
+- **Status**: In development (Chunk Selector + Plugin Launcher + Side Panel (Chat & Bookmarks) & Prompt Input Composer + Message Store + Dev Logger implemented)
 
 ## Core Features
 - **Chunk Selector — Zolari Selection Submenu (Editor Context Menu)**: Right-click selected lines in any editor and open the **Zolari** submenu to choose **Add Selection to Chat** (attaches the selection as a code chip in the Zolari Chat composer) or **Add Selection to Bookmarks** (saves the selection into the Zolari Bookmarks view).
@@ -18,7 +18,7 @@ This document outlines the planned and implemented features for the VS Code plug
   - [src/extension.ts](./src/extension.md)
   - [src/ui/launcher/index.ts](./src/ui/launcher/index.md)
   - [src/ui/launcher/statusBar.ts](./src/ui/launcher/statusBar.md)
-- **Side Panel (Secondary Side Bar), Top Bar & Prompt Input Composer**: Dedicated Zolari webview tab docked inside VS Code's right-hand Secondary Side Bar with a config-driven customizable top bar (`Zolari` title + injected `+`, divider, `Chat`, `History`, `Bookmarks`, `Cloud`, and `More` actions) and a config-driven bottom prompt composer (`+ Add`, `Agent`, `Local`, `Default`, multi-line text area, `Efficiency`, settings, `mic`, and circular `↑` Send button). Submitted text is printed in the panel's output area and collected in a session-scoped `MessageStore`.
+- **Side Panel (Secondary Side Bar), Top Bar, Chat & Bookmarks Views, and Prompt Input Composer**: Dedicated Zolari webview tab docked inside VS Code's right-hand Secondary Side Bar with a config-driven customizable top bar (`Zolari` title + injected `+`, divider, `Chat`, `History`, `Bookmarks`, `Cloud`, and `More` actions), a **Chat** view with pending attached selection chips and a config-driven bottom prompt composer (`+ Add`, `Agent`, `Local`, `Default`, multi-line text area, `Efficiency`, settings, `mic`, and circular arrow-up SVG Send button), and a **Bookmarks** view displaying saved line chunks with code previews, jump-to-editor, `+ Chat`, remove, and clear-all actions. Submitted text (along with any attached selections) is printed in the panel's output area and collected in a session-scoped `MessageStore`.
   - [package.json contributions](./package.md)
   - [src/extension.ts](./src/extension.md)
   - [src/ui/sidePanel/index.ts](./src/ui/sidePanel/index.md)
@@ -38,6 +38,7 @@ This document outlines the planned and implemented features for the VS Code plug
   - [src/ui/sidePanel/components/promptInput/script.ts](./src/ui/sidePanel/components/promptInput/script.md)
   - [src/ui/sidePanel/components/promptInput/client.ts](./src/ui/sidePanel/components/promptInput/client.md)
   - [src/stateStore/messageStore.ts](./src/stateStore/messageStore.md)
+  - [tsconfig.webview.json](./tsconfig.webview.md)
 - **Central Application Constants**: Single source of truth for extension branding (`APP_NAME`), command IDs, selection targets & labels (`chat`, `bookmarks`), status bar config, side panel IDs, top bar IDs/labels, UI copy, and logger scopes shared across both extension host and webview scripts.
   - [src/constants.ts](./src/constants.md)
 - **Development Logger (Stripped in Production)**: Structured dev-only logger for tracing execution and errors, automatically removed in final production builds via `esbuild`.

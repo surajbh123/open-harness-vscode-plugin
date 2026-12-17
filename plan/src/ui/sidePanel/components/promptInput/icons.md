@@ -1,7 +1,7 @@
 # `src/ui/sidePanel/components/promptInput/icons.ts`
 
 ## Purpose
-Single source of truth for all inline SVG icons used by the `promptInput` component (both server-rendered markup in `markup.ts` and dynamic runtime re-rendering in `script.ts`).
+Single source of truth for all inline SVG icons used by the `promptInput` component (both server-rendered markup in `markup.ts` and dynamic runtime re-rendering in `client.ts`, bootstrapped via `script.ts`).
 
 ## Exports
 - `PROMPT_INPUT_ICONS: Readonly<Record<string, string>>` — map of icon keys (`plus`, `code`, `monitor`, `shield`, `bolt`, `sliders`, `mic`, `chevron`, `arrow-up`) to inline `<svg>` strings.

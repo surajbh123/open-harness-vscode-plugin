@@ -1,7 +1,7 @@
 # `src/ui/sidePanel/index.ts`
 
 ## Purpose
-Feature entry point for the Zolari **Secondary Side Bar** panel. Registers the Zolari `WebviewViewProvider` with a session-scoped `MessageStore` and exposes helpers to programmatically open, close, and toggle the side panel when triggered by the plugin launcher (`src/ui/launcher/index.ts`).
+Feature entry point for the Zolari **Secondary Side Bar** panel. Registers the Zolari `WebviewViewProvider` with a session-scoped `MessageStore` and optional selection `LineStore` instances, and exposes helpers to programmatically open, close, and toggle the side panel from the plugin launcher (`src/ui/launcher/index.ts`), chunk selector callbacks (`src/extension.ts`), or other commands.
 
 ## Exports
 - `SIDE_PANEL_CONTAINER_ID` — sourced from `SIDE_PANEL.CONTAINER_ID` (`'zolari-side-panel'`, `src/constants.ts`, matching `contributes.viewsContainers.secondarySidebar` in `package.json`).
@@ -20,11 +20,11 @@ Feature entry point for the Zolari **Secondary Side Bar** panel. Registers the Z
 - Re-exports `DEFAULT_TOP_BAR_CONFIG`, `TopBarConfig`, `TopBarItem`, and `TopBarItemVariant` from `src/ui/sidePanel/components/topBar/index.ts`.
 
 ## Responsibilities
-1. Instantiate a session-scoped `new MessageStore()` (`src/stateStore/messageStore.ts`) and pass it to `new ZolariSidePanelProvider(context.extensionUri, messageStore)`.
+1. Instantiate a session-scoped `new MessageStore()` (`src/stateStore/messageStore.ts`) and pass it to `new ZolariSidePanelProvider(context.extensionUri, messageStore, undefined, undefined, options.chatSelectionStore, options.bookmarkStore)`.
 2. Register the provider with `vscode.window.registerWebviewViewProvider(SIDE_PANEL_VIEW_ID, provider, { webviewOptions: { retainContextWhenHidden: true } })` so UI state is preserved when the user switches to another tab in the Secondary Side Bar (e.g., `Chat`).
 3. Track the registered `provider` in a module-scoped `activeSidePanelProvider` reference (cleared on disposal) and push both the provider registration and cleanup disposable onto `context.subscriptions`.
 4. Log registration via `logger.debug(LOG_SCOPES.SIDE_PANEL, ...)` (`src/utils/logger/logger.ts`).
-5. Provide `openSidePanel()`, `closeSidePanel()`, and `toggleSidePanel()` for the launcher (`Zolari.openWindow`) and any future commands to open, close, or toggle the Zolari side panel in the Secondary Side Bar.
+5. Provide `openSidePanel()`, `closeSidePanel()`, and `toggleSidePanel()` for the launcher (`Zolari.openWindow`, via `toggleSidePanel()`), chunk selector callbacks (`src/extension.ts`, via `openSidePanel()`), and other commands to open, close, or toggle the Zolari side panel in the Secondary Side Bar.
 
 ## Notes & Edge Cases
 - Uses VS Code's native `viewsContainers.secondarySidebar` contribution point (supported in VS Code `^1.106.0`; project targets `^1.146.0`), so the Zolari tab docks directly in the right-hand Secondary Side Bar alongside built-in tabs such as `Chat`.

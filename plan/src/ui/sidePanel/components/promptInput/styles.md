@@ -9,9 +9,9 @@ Provides scoped, VS Code-themed CSS for the `promptInput` message output list an
 ## Styles (`styles.css`)
 - Panel view container (`.hk-panel-view`, `.hk-panel-view.is-hidden`) for toggling between Chat and Bookmarks views.
 - Scrollable message output container (`.hk-messages`), empty state (`.hk-empty-state`), printed message bubbles (`.hk-message-item`), and attached message selection chips (`.hk-message-chips`, `.hk-message-chip`).
-- Outer rounded composer shell (`.hk-composer-outer`), top hint bar (`.hk-hint-bar`, `.hk-status-dot`, `.hk-shortcut`), inner composer card (`.hk-composer-card`), and pending selection chips (`.hk-selection-chips`, `.hk-selection-chip`, `.hk-selection-chip-open`, `.hk-selection-chip-remove`).
-- Customizable option controls (`.hk-pill`, `.hk-pill-dashed`, `.hk-dropdown-btn`, `.hk-icon-btn`), borderless auto-growing `.hk-textarea`, and circular `.hk-send-btn`.
-- Bookmarks view header, count badge, clear action, scrollable list, and bookmark code cards (`.hk-bookmarks-header`, `.hk-bookmarks-list`, `.hk-bookmark-card`, `.hk-bookmark-open-btn`, `.hk-bookmark-lines-badge`, `.hk-bookmark-action-btn`, `.hk-bookmark-code`).
+- Outer composer wrapper and rounded shell (`.hk-composer-wrapper`, `.hk-composer-outer`), top hint bar (`.hk-hint-bar`, `.hk-hint-left`, `.hk-hint-text`, `.hk-status-dot`, `.hk-shortcut`), inner composer card (`.hk-composer-card`), and pending selection chips (`.hk-selection-chips`, `.hk-selection-chip`, `.hk-selection-chip-open`, `.hk-selection-chip-label`, `.hk-selection-chip-remove`).
+- Customizable option slots and controls (`.hk-top-options`, `.hk-footer-row`, `.hk-footer-left`, `.hk-footer-right`, `.hk-pill`, `.hk-pill-dashed`, `.hk-dropdown-btn`, `.hk-icon-btn`, `.hk-icon`, `.hk-chevron`), borderless auto-growing `.hk-textarea`, and circular `.hk-send-btn`.
+- Bookmarks view header, title/count group, clear action, scrollable list, and bookmark code cards (`.hk-bookmarks-header`, `.hk-bookmarks-title-group`, `.hk-bookmarks-title`, `.hk-bookmarks-count`, `.hk-bookmarks-clear`, `.hk-bookmarks-list`, `.hk-bookmark-card`, `.hk-bookmark-card-header`, `.hk-bookmark-open-btn`, `.hk-bookmark-file`, `.hk-bookmark-lines-badge`, `.hk-bookmark-actions`, `.hk-bookmark-action-btn`, `.hk-bookmark-code`).
 
 ## Notes
-- Built exclusively on native `--vscode-*` CSS custom properties so it adapts cleanly to light, dark, and high-contrast VS Code themes.
+- Built primarily on native `--vscode-*` CSS custom properties with fallback colors (such as subtle `rgba(...)` overlays and `#3fb998`) so it adapts to light, dark, and high-contrast VS Code themes.
