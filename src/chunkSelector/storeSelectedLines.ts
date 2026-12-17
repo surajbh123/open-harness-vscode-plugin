@@ -51,6 +51,7 @@ export function extractSelectedLineChunks(editor: vscode.TextEditor): SelectedLi
 			startLine: startLineIndex + 1,
 			endLine: endLineIndex + 1,
 			lines,
+			languageId: document.languageId,
 		});
 	}
 

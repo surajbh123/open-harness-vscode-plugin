@@ -5,6 +5,7 @@ import { BookmarkStore } from '../../stateStore/bookmarkStore';
 import { LineStore } from '../../stateStore/lineStore';
 import { MessageStore } from '../../stateStore/messageStore';
 import { logger } from '../../utils/logger/logger';
+import { handleBookmarksWebviewMessage } from './bookmarksMessageHandler';
 import {
 	BookmarksConfig,
 	BookmarksExtensionToWebviewMessage,
@@ -269,33 +270,6 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 				}
 				break;
 			}
-			case 'removeBookmark': {
-				if (this.bookmarkStore.removeBookmark(message.bookmarkId)) {
-					this.postBookmarksSync();
-				}
-				break;
-			}
-			case 'clearBookmarks': {
-				this.bookmarkStore.clearBookmarks();
-				this.postBookmarksSync();
-				break;
-			}
-			case 'addBookmarkToChat': {
-				const bookmark = this.bookmarkStore.getBookmark(message.bookmarkId);
-				if (bookmark) {
-					this.chatSelectionStore.addChunks([
-						{
-							id: crypto.randomUUID(),
-							fileName: bookmark.fileName,
-							startLine: bookmark.startLine,
-							endLine: bookmark.endLine,
-							lines: [...bookmark.lines],
-						},
-					]);
-					this.syncChatSelections(this.bookmarksViewMode === 'full');
-				}
-				break;
-			}
 			case 'openSelection': {
 				void this.openSelectionInEditor(message.fileName, message.startLine, message.endLine);
 				break;
@@ -316,6 +290,31 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 				});
 				break;
 			}
+			default: {
+				handleBookmarksWebviewMessage(message, {
+					bookmarkStore: this.bookmarkStore,
+					chatSelectionStore: this.chatSelectionStore,
+					syncBookmarks: () => this.postBookmarksSync(),
+					syncChatSelections: (focusChatTab) => this.syncChatSelections(focusChatTab),
+					shouldFocusChatOnAdd: () => this.bookmarksViewMode === 'full',
+					openFileInEditor: (fileName) => this.openFileInEditor(fileName),
+				});
+				break;
+			}
+		}
+	}
+
+	/** Opens the target file in VS Code without altering its selection range. */
+	private async openFileInEditor(fileName: string): Promise<void> {
+		try {
+			const document = await vscode.workspace.openTextDocument(vscode.Uri.file(fileName));
+			await vscode.window.showTextDocument(document, { preview: false });
+		} catch (error) {
+			logger.error(LOG_SCOPES.SIDE_PANEL, 'Failed to open file in editor', {
+				fileName,
+				error,
+			});
+			vscode.window.showErrorMessage(`Unable to open ${fileName}.`);
 		}
 	}
 
@@ -391,11 +390,15 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 		});
 	}
 
-	/** Sends all stored bookmarks to the active webview. */
+	/** Sends the full bookmark store snapshot (active, trash, categories, active category) to the webview. */
 	private postBookmarksSync(): void {
+		const snapshot = this.bookmarkStore.getSnapshot();
 		this.postToWebview({
 			type: 'syncBookmarks',
-			bookmarks: this.bookmarkStore.getBookmarks(),
+			bookmarks: snapshot.bookmarks,
+			trashedBookmarks: snapshot.trashedBookmarks,
+			categories: snapshot.categories,
+			activeCategoryId: snapshot.activeCategoryId,
 		});
 	}
 

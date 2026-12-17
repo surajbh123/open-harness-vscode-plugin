@@ -1,0 +1,137 @@
+.hk-bookmarks-view {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+
+.hk-bookmarks-view.is-hidden {
+	display: none;
+}
+
+.hk-bookmarks-view.is-split {
+	flex: 1 1 50%;
+	max-height: 50%;
+	border-bottom: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.14));
+}
+
+/* Split Mode stays strictly view-by-category: hide all Full Mode workspace controls. */
+.hk-bookmarks-view.is-split .hk-bookmarks-full-only {
+	display: none !important;
+}
+
+.hk-bm-icon {
+	width: 14px;
+	height: 14px;
+	display: block;
+	flex-shrink: 0;
+}
+
+.hk-bookmarks-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 10px 14px 8px;
+	border-bottom: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.08));
+	flex-shrink: 0;
+	user-select: none;
+}
+
+.hk-bookmarks-title-group {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+}
+
+.hk-bookmarks-title-icon {
+	display: inline-flex;
+	color: var(--vscode-descriptionForeground);
+}
+
+.hk-bookmarks-title {
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--vscode-foreground);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.hk-bookmarks-count {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 20px;
+	height: 18px;
+	padding: 0 6px;
+	border-radius: 9px;
+	background-color: var(--vscode-badge-background, rgba(128, 128, 128, 0.25));
+	color: var(--vscode-badge-foreground, var(--vscode-foreground));
+	font-size: 11px;
+}
+
+.hk-bookmarks-header-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	flex-shrink: 0;
+}
+
+.hk-bookmarks-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 5px;
+	padding: 4px 9px;
+	border: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.16));
+	border-radius: 6px;
+	background: var(--vscode-button-secondaryBackground, rgba(255, 255, 255, 0.05));
+	color: var(--vscode-foreground);
+	font-family: inherit;
+	font-size: 11px;
+	font-weight: 500;
+	cursor: pointer;
+	white-space: nowrap;
+}
+
+.hk-bookmarks-btn:hover {
+	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.1));
+}
+
+.hk-bookmarks-btn-primary {
+	border-color: var(--vscode-focusBorder, #3794ff);
+	background-color: var(--vscode-button-background, #0e639c);
+	color: var(--vscode-button-foreground, #ffffff);
+}
+
+.hk-bookmarks-btn-primary:hover {
+	background-color: var(--vscode-button-hoverBackground, #1177bb);
+}
+
+.hk-bookmarks-btn:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+
+.hk-bookmarks-clear {
+	padding: 3px 7px;
+	border: none;
+	border-radius: 5px;
+	background: transparent;
+	color: var(--vscode-textLink-foreground, #4daafc);
+	font-family: inherit;
+	font-size: 11px;
+	cursor: pointer;
+}
+
+.hk-bookmarks-clear:hover {
+	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.08));
+}
+
+.hk-bookmarks-clear.is-hidden,
+.is-hidden {
+	display: none !important;
+}

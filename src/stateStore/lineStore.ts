@@ -4,6 +4,8 @@ export interface SelectedLineChunk {
 	startLine: number;
 	endLine: number;
 	lines: string[];
+	languageId?: string;
+	note?: string;
 }
 
 export class LineStore {

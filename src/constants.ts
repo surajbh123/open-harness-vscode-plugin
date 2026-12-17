@@ -80,6 +80,18 @@ export const TOP_BAR_LABELS = {
 	MORE: 'More actions',
 } as const;
 
+/** Built-in default bookmark category metadata used when no custom category is active. */
+export const DEFAULT_BOOKMARK_CATEGORY = {
+	ID: 'general',
+	NAME: 'General',
+} as const;
+
+/** Special category filter sentinels shared between bookmarks toolbar and state selectors. */
+export const BOOKMARKS_FILTER_IDS = {
+	ALL: '__all__',
+	TRASH: '__trash__',
+} as const;
+
 /** Centralized UI text copy for the prompt composer, bookmarks view, and notifications. */
 export const UI_TEXT = {
 	HELLO_WORLD_MESSAGE: `Hello World from ${APP_NAME}!`,
@@ -88,12 +100,37 @@ export const UI_TEXT = {
 	HEADER_HINT_SHORTCUT: '⌘K',
 	EMPTY_MESSAGES: 'No messages yet. Type below and press Enter to send.',
 	BOOKMARKS_TITLE: TOP_BAR_LABELS.BOOKMARKS,
+	BOOKMARKS_FULL_TITLE: `${APP_NAME} ${TOP_BAR_LABELS.BOOKMARKS}`,
+	BOOKMARKS_NEW_CATEGORY_LABEL: '+ New Category',
+	BOOKMARKS_NEW_CATEGORY_PLACEHOLDER: 'Category name (e.g. Bug Fix, PR Review)...',
 	BOOKMARKS_CLEAR_ALL: 'Clear all',
-	BOOKMARKS_CLEAR_ALL_TOOLTIP: 'Clear all bookmarks',
+	BOOKMARKS_CLEAR_ALL_TOOLTIP: 'Move visible bookmarks to Trash',
+	BOOKMARKS_RESTORE_ALL: 'Restore all',
+	BOOKMARKS_RESTORE_ALL_TOOLTIP: 'Restore all bookmarks from Trash',
+	BOOKMARKS_SEARCH_PLACEHOLDER: 'Search bookmarks, code, or tags...',
+	BOOKMARKS_ALL_CATEGORIES_LABEL: 'All Categories',
+	BOOKMARKS_TRASH_LABEL: 'Trash',
+	BOOKMARKS_ACTIVE_CATEGORY_LABEL: 'Active Category:',
+	BOOKMARKS_ACTIVE_CATEGORY_HINT: 'New bookmarks save here',
+	BOOKMARKS_SET_ACTIVE_LABEL: 'Set Active',
+	BOOKMARKS_ACTIVE_BADGE_LABEL: 'Active',
+	BOOKMARKS_GROUP_BY_FILE: 'File',
+	BOOKMARKS_GROUP_BY_NONE: '(None)',
+	BOOKMARKS_JUMP_TO_FILE_LABEL: 'Jump to file',
+	BOOKMARKS_JUMP_TO_LINE_LABEL: 'Jump to line',
 	BOOKMARKS_EMPTY: `No bookmarks yet. Select lines in an editor, right-click, and choose ${APP_NAME} → Add Selection to ${TOP_BAR_LABELS.BOOKMARKS}.`,
+	BOOKMARKS_EMPTY_FILTERED: 'No bookmarks match the current filter or search query.',
+	BOOKMARKS_EMPTY_TRASH: 'Trash is empty. Removed bookmarks appear here so you can recover them later.',
 	BOOKMARK_ADD_TO_CHAT_LABEL: `+ ${TOP_BAR_LABELS.CHAT}`,
 	BOOKMARK_ADD_TO_CHAT_TOOLTIP: `Add this bookmark to ${TOP_BAR_LABELS.CHAT}`,
-	BOOKMARK_REMOVE_TOOLTIP: 'Remove bookmark',
+	BOOKMARK_REMOVE_TOOLTIP: 'Move bookmark to Trash',
+	BOOKMARK_RESTORE_LABEL: 'Restore',
+	BOOKMARK_RESTORE_TOOLTIP: 'Restore bookmark from Trash',
+	BOOKMARK_PREVIEW_TITLE: 'Code Preview',
+	BOOKMARK_PREVIEW_EMPTY: 'Select a bookmark above to inspect its code, edit notes, or send to Chat.',
+	BOOKMARK_NOTE_PLACEHOLDER: 'Add a note (e.g., Check version before upgrade)...',
+	BOOKMARK_OPEN_IN_EDITOR_LABEL: 'Open in Editor',
+	BOOKMARK_SEND_SELECTED_LABEL: 'Send Selected to Chat',
 	SELECTION_REMOVE_TOOLTIP: 'Remove selection',
 	SEND_MESSAGE_TOOLTIP: 'Send message',
 } as const;

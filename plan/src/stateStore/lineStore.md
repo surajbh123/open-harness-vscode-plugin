@@ -6,11 +6,13 @@ Central in-memory store in `stateStore` that holds the array of selected line ch
 ## Data Structure
 ```ts
 export interface SelectedLineChunk {
-  id: string;         // Unique chunk ID (crypto.randomUUID())
-  fileName: string;   // File name/path from editor.document.fileName
-  startLine: number;  // 1-based starting line number
-  endLine: number;    // 1-based ending line number
-  lines: string[];    // Selected line contents
+  id: string;          // Unique chunk ID (crypto.randomUUID())
+  fileName: string;    // File name/path from editor.document.fileName
+  startLine: number;   // 1-based starting line number
+  endLine: number;     // 1-based ending line number
+  lines: string[];     // Selected line contents
+  languageId?: string; // Optional VS Code document language ID
+  note?: string;       // Optional user note carried over when sent from Bookmarks
 }
 ```
 

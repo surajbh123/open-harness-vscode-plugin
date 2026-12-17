@@ -20,7 +20,7 @@ Selection extraction and command handlers for `Zolari.addSelectionToChat` and `Z
    - Determine `startLineIndex = selection.start.line` and `endLineIndex = selection.end.line`.
    - If the selection spans multiple lines and `selection.end.character === 0`, decrement `endLineIndex` by 1 to avoid capturing an unintended trailing line.
    - Read each line from `startLineIndex` through `endLineIndex` using `editor.document.lineAt(lineNumber).text`.
-   - Build a `SelectedLineChunk` object with `id: crypto.randomUUID()`, `fileName`, 1-based `startLine`/`endLine`, and `lines`.
+   - Build a `SelectedLineChunk` object with `id: crypto.randomUUID()`, `fileName`, 1-based `startLine`/`endLine`, `lines`, and `languageId: document.languageId`.
 3. If no non-empty selections exist, show `No lines selected to add to chat.` or `No lines selected to add to bookmarks.` and return.
 4. Append the chunk(s) to the target `LineStore` (`src/stateStore/lineStore.ts`) or `BookmarkStore` (`src/stateStore/bookmarkStore.ts`) via internal helper `appendChunksToStore` and await `onChunksAdded(newChunks)` if provided (e.g., to reveal the Zolari side panel and sync Chat chips or Bookmarks).
 5. Log the operation via `logger.info(LOG_SCOPES.CHUNK_SELECTOR, ...)` and wrap execution in `try/catch` to trace unexpected errors via `logger.error(LOG_SCOPES.CHUNK_SELECTOR, ...)`.

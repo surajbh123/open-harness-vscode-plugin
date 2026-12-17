@@ -15,6 +15,7 @@
         "noEmit": true
     },
     "include": [
-        "src/ui/sidePanel/components/**/client.ts"
+        "src/ui/sidePanel/components/**/client.ts",
+        "src/ui/sidePanel/components/**/client/**/*.ts"
     ]
 }

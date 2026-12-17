@@ -1,17 +1,20 @@
 # `src/ui/sidePanel/components/bookmarks/config.ts`
 
 ## Purpose
-Defines the declarative configuration interface, webview ↔ extension message protocol, and default UI copy for the `bookmarks` side panel component.
+Defines view/grouping mode types, UI copy/tooltip configuration, defaults, and typed extension ↔ webview message contracts for the Bookmarks workspace.
 
 ## Exports
-- `BookmarksViewMode = 'hidden' | 'split' | 'full'` — display mode of the side panel Bookmarks view (`hidden`, half-height `split` above the prompt window, or `full` window).
-- `BookmarksConfig` — `{ title, clearAllLabel, clearAllTooltip, emptyStateText, addToChatLabel, addToChatTooltip, removeTooltip }`
-- `BookmarksWebviewToExtensionMessage`:
-  - `{ type: 'removeBookmark'; bookmarkId: string }`
-  - `{ type: 'clearBookmarks' }`
-  - `{ type: 'addBookmarkToChat'; bookmarkId: string }`
-  - `{ type: 'openSelection'; fileName: string; startLine: number; endLine: number }`
-- `BookmarksExtensionToWebviewMessage`:
-  - `{ type: 'syncBookmarks'; bookmarks: readonly BookmarkItem[] }`
-  - `{ type: 'updateBookmarksConfig'; config: BookmarksConfig }`
-- `DEFAULT_BOOKMARKS_CONFIG: BookmarksConfig` — sourced from `UI_TEXT` in `src/constants.ts` (`BOOKMARKS_TITLE`, `BOOKMARKS_CLEAR_ALL`, `BOOKMARKS_CLEAR_ALL_TOOLTIP`, `BOOKMARKS_EMPTY`, `BOOKMARK_ADD_TO_CHAT_LABEL`, `BOOKMARK_ADD_TO_CHAT_TOOLTIP`, `BOOKMARK_REMOVE_TOOLTIP`).
+- `BookmarksViewMode = 'hidden' | 'split' | 'full'` — display mode of the Bookmarks pane.
+- `BookmarksGroupBy = 'file' | 'none'` — grouping mode in the independent Full Bookmarks window.
+- `BookmarksConfig` — configurable labels, placeholders, empty states, and tooltips for header, categories, search, filters, Trash recovery, cards, and bottom Code Preview pane.
+- `BookmarksWebviewToExtensionMessage` — discriminated union:
+  - `createCategory`, `setActiveCategory`, `deleteCategory`
+  - `removeBookmark`, `clearBookmarks` (optional `categoryId`)
+  - `restoreBookmark`, `restoreAllFromTrash`
+  - `updateBookmarkNote`, `addBookmarkTag`, `removeBookmarkTag`, `moveBookmarkToCategory`
+  - `addBookmarkToChat`, `addBookmarksToChat`
+  - `openSelection`, `openFile`
+- `BookmarksExtensionToWebviewMessage` — discriminated union:
+  - `{ type: 'syncBookmarks'; bookmarks; trashedBookmarks; categories; activeCategoryId }`
+  - `{ type: 'updateBookmarksConfig'; config }`
+- `DEFAULT_BOOKMARKS_CONFIG` — defaults populated from `UI_TEXT` (`src/constants.ts`).

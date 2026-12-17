@@ -18,5 +18,7 @@ Central source of truth for shared string constants, identifiers, labels, UI tex
 - `SIDE_PANEL` — Secondary Side Bar settings (`CONTAINER_ID`, `VIEW_ID`, `FOCUS_COMMAND`, `CLOSE_COMMAND`, `TITLE`).
 - `TOP_BAR_ITEM_IDS` — top bar action/tab/divider IDs (`NEW_CHAT`, `DIVIDER_PRIMARY`, `CHAT`, `HISTORY`, `BOOKMARKS`, `CLOUD`, `MORE`).
 - `TOP_BAR_LABELS` — display labels/tooltips for top bar items (`NEW_CHAT`, `CHAT`, `HISTORY`, `BOOKMARKS`, `CLOUD`, `MORE`).
-- `UI_TEXT` — centralized UI strings for notifications, prompt composer placeholder/hints, empty states, and bookmark/selection action labels and tooltips.
+- `DEFAULT_BOOKMARK_CATEGORY` — built-in default category metadata (`ID: 'general'`, `NAME: 'General'`).
+- `BOOKMARKS_FILTER_IDS` — sentinel filter IDs (`ALL: '__all__'`, `TRASH: '__trash__'`) shared between bookmarks toolbar and client state selectors.
+- `UI_TEXT` — centralized UI strings for notifications, prompt composer placeholder/hints, empty states, full/split Bookmarks workspace labels/tooltips (categories, search, grouping, Trash recovery, Code Preview, notes), and bookmark/selection actions.
 - `LOG_SCOPES` — structured logger scope identifiers (`EXTENSION`, `LOGGER`, `CHUNK_SELECTOR`, `BOOKMARK_STORE`, `LAUNCHER`, `SIDE_PANEL`).

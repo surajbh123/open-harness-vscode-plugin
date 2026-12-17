@@ -30,3 +30,6 @@ coverage/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Temporary planning scratchpad
+plan/ideas/temp/
