@@ -7,6 +7,7 @@ This repository is for building a VS Code plugin (extension).
 - The `plan/` directory holds planning documents, design notes, and specifications for the project.
 - As the project grows, `plan/` will mimic the actual project structure and follow the same folder hierarchy.
 - `plan/ideas/` is a dedicated space for brainstorming and storing future ideas to implement later (does not mirror `src/`).
+- `plan/ideas/temp/` holds temporary working files used only for drafting/building plans and will be deleted later — do not treat its contents as permanent documentation or reference it from long-lived `plan/` files.
 - **Never include test-related files or folders** (e.g., `test/`, `*.test.md`) in `plan/`.
 
 ## Agent Guidelines
