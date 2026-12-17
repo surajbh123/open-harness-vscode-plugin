@@ -9,12 +9,14 @@ import {
 	HarnessSessionManager,
 	ZolariIdeMcpServer,
 } from './harness';
+import { BookmarkStore } from './stateStore/bookmarkStore';
 import { ConversationStore } from './stateStore/conversationStore';
 import { registerLauncher } from './ui/launcher';
 import { openSidePanel, registerSidePanel } from './ui/sidePanel';
 import { initLogger, logger } from './utils/logger/logger';
 
 let activeHarnessSessionManager: HarnessSessionManager | undefined;
+let activeBookmarkStore: BookmarkStore | undefined;
 
 /**
  * Bootstraps the Zolari extension when VS Code activates it for the first time.
@@ -33,7 +35,9 @@ export function activate(context: vscode.ExtensionContext) {
 	logger.info(LOG_SCOPES.EXTENSION, 'Zolari extension activated');
 
 	const harnessDiagnostics = new HarnessDiagnosticsChannel();
+	const bookmarkStore = new BookmarkStore(context);
 	const conversationStore = new ConversationStore(context);
+	activeBookmarkStore = bookmarkStore;
 	const harnessRegistry = new HarnessRegistry(context, harnessDiagnostics);
 	const harnessSessionManager = new HarnessSessionManager(
 		harnessRegistry,
@@ -50,6 +54,7 @@ export function activate(context: vscode.ExtensionContext) {
 	);
 
 	const sidePanelProvider = registerSidePanel(context, {
+		bookmarkStore,
 		conversationStore,
 		harnessRegistry,
 		harnessSessionManager,
@@ -68,6 +73,16 @@ export function activate(context: vscode.ExtensionContext) {
 	void ideMcpServer.start().catch((error: unknown) => {
 		harnessDiagnostics.warn('mcp', 'Failed to start Zolari IDE HTTP MCP server', error);
 	});
+
+	// Load persisted bookmarks from disk and sync the side panel without blocking activation.
+	void bookmarkStore
+		.initialize()
+		.then(() => {
+			sidePanelProvider.syncBookmarks(false);
+		})
+		.catch((error: unknown) => {
+			logger.error(LOG_SCOPES.EXTENSION, 'Failed to initialize persisted BookmarkStore', error);
+		});
 
 	// Initialize persisted conversations and auto-discover local CLIs without blocking activation.
 	void conversationStore
@@ -138,11 +153,18 @@ export function activate(context: vscode.ExtensionContext) {
 	registerLauncher(context);
 }
 
-/** Terminates active harness child processes cleanly when VS Code deactivates Zolari. */
+/** Flushes pending bookmark writes and terminates active harness child processes cleanly when VS Code deactivates Zolari. */
 export async function deactivate(): Promise<void> {
+	const tasks: Promise<void>[] = [];
+	if (activeBookmarkStore) {
+		const store = activeBookmarkStore;
+		activeBookmarkStore = undefined;
+		tasks.push(store.flush());
+	}
 	if (activeHarnessSessionManager) {
 		const manager = activeHarnessSessionManager;
 		activeHarnessSessionManager = undefined;
-		await manager.dispose();
+		tasks.push(manager.dispose());
 	}
+	await Promise.all(tasks);
 }

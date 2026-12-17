@@ -5,6 +5,8 @@ Pure, browser-safe TypeScript interfaces for bookmarks, categories, Trash items,
 
 ## Exports
 - `BookmarkCategory` — `{ id: string; name: string; createdAt: number; isDefault?: boolean }`.
-- `BookmarkItem` — extends `SelectedLineChunk` (`src/stateStore/lineStore.ts`) with `{ categoryId: string; tags: string[]; note: string; createdAt: number }`.
+- `BookmarkItem` — extends `SelectedLineChunk` (`src/stateStore/lineStore.ts`) with `{ absolutePath: string; relativePath: string; categoryId: string; tags: string[]; note: string; createdAt: number }`.
+  - `absolutePath` — full filesystem path to the bookmarked file.
+  - `relativePath` — workspace-relative POSIX path (prefixed with workspace folder name in multi-root workspaces; falls back to normalized path outside a workspace).
 - `TrashedBookmarkItem` — extends `BookmarkItem` with `{ deletedAt: number }` for soft-deleted bookmarks in Trash.
 - `BookmarkStoreSnapshot` — `{ bookmarks: readonly BookmarkItem[]; trashedBookmarks: readonly TrashedBookmarkItem[]; categories: readonly BookmarkCategory[]; activeCategoryId: string }`.

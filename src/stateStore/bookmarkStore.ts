@@ -1,5 +1,8 @@
 import * as crypto from 'crypto';
-import { DEFAULT_BOOKMARK_CATEGORY, LOG_SCOPES } from '../constants';
+import * as fs from 'fs/promises';
+import * as path from 'path';
+import * as vscode from 'vscode';
+import { BOOKMARK_STORAGE, DEFAULT_BOOKMARK_CATEGORY, LOG_SCOPES } from '../constants';
 import { logger } from '../utils/logger/logger';
 import type {
 	BookmarkCategory,
@@ -15,6 +18,147 @@ export type {
 	BookmarkStoreSnapshot,
 	TrashedBookmarkItem,
 };
+
+/** Resolved filesystem and workspace-relative paths for a stored bookmark. */
+interface ResolvedBookmarkPaths {
+	absolutePath: string;
+	relativePath: string;
+}
+
+/**
+ * Resolves both the absolute filesystem path and workspace-relative POSIX path for a
+ * bookmarked file, prefixing the workspace folder name in multi-root workspaces and
+ * falling back to a normalized path when outside a workspace.
+ */
+function resolveBookmarkPaths(rawPath: string): ResolvedBookmarkPaths {
+	const trimmed = rawPath.trim();
+	if (!trimmed) {
+		return { absolutePath: '', relativePath: '' };
+	}
+
+	const folders = vscode.workspace.workspaceFolders;
+	const primaryRoot = folders?.[0]?.uri.fsPath;
+	const absolutePath = path.isAbsolute(trimmed)
+		? path.resolve(trimmed)
+		: primaryRoot
+			? path.resolve(primaryRoot, trimmed)
+			: trimmed;
+
+	if (!folders || folders.length === 0) {
+		return {
+			absolutePath,
+			relativePath: absolutePath.replace(/\\/g, '/'),
+		};
+	}
+
+	const uri = vscode.Uri.file(absolutePath);
+	const includeWorkspaceFolder = folders.length > 1;
+	const relativePath = vscode.workspace
+		.asRelativePath(uri, includeWorkspaceFolder)
+		.replace(/\\/g, '/');
+
+	return {
+		absolutePath,
+		relativePath,
+	};
+}
+
+/** Serialized on-disk payload for persisted bookmark store snapshots. */
+interface PersistedBookmarkStoreState {
+	version: number;
+	bookmarks: BookmarkItem[];
+	trashedBookmarks: TrashedBookmarkItem[];
+	categories: BookmarkCategory[];
+	activeCategoryId: string;
+}
+
+/** Type guard verifying an unknown JSON value is a non-null plain object. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Validates and hydrates a persisted category record, returning `undefined` if malformed. */
+function hydrateCategory(raw: unknown): BookmarkCategory | undefined {
+	if (!isRecord(raw)) {
+		return undefined;
+	}
+	if (typeof raw.id !== 'string' || !raw.id.trim() || typeof raw.name !== 'string' || !raw.name.trim()) {
+		return undefined;
+	}
+	return {
+		id: raw.id,
+		name: raw.name.trim(),
+		createdAt: typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now(),
+		...(raw.isDefault === true ? { isDefault: true } : {}),
+	};
+}
+
+/** Validates and hydrates a persisted bookmark entry, backfilling missing path fields when needed. */
+function hydrateBookmarkItem(
+	raw: unknown,
+	fallbackCategoryId: string,
+	validCategoryIds: ReadonlySet<string>
+): BookmarkItem | undefined {
+	if (!isRecord(raw)) {
+		return undefined;
+	}
+	if (
+		typeof raw.id !== 'string' ||
+		!raw.id ||
+		typeof raw.fileName !== 'string' ||
+		typeof raw.startLine !== 'number' ||
+		typeof raw.endLine !== 'number' ||
+		!Array.isArray(raw.lines)
+	) {
+		return undefined;
+	}
+
+	const rawAbsolute = typeof raw.absolutePath === 'string' && raw.absolutePath.trim() ? raw.absolutePath : '';
+	const rawRelative = typeof raw.relativePath === 'string' && raw.relativePath.trim() ? raw.relativePath : '';
+	const resolved = resolveBookmarkPaths(rawAbsolute || raw.fileName);
+	const categoryId =
+		typeof raw.categoryId === 'string' && validCategoryIds.has(raw.categoryId)
+			? raw.categoryId
+			: fallbackCategoryId;
+	const tags = Array.isArray(raw.tags)
+		? raw.tags
+			.filter((tag): tag is string => typeof tag === 'string')
+			.map(normalizeTag)
+			.filter((tag): tag is string => Boolean(tag))
+		: [];
+	const lines = raw.lines.filter((line): line is string => typeof line === 'string');
+
+	return {
+		id: raw.id,
+		fileName: raw.fileName,
+		absolutePath: rawAbsolute || resolved.absolutePath,
+		relativePath: rawRelative || resolved.relativePath,
+		startLine: raw.startLine,
+		endLine: raw.endLine,
+		lines,
+		...(typeof raw.languageId === 'string' && raw.languageId ? { languageId: raw.languageId } : {}),
+		categoryId,
+		tags,
+		note: typeof raw.note === 'string' ? raw.note : '',
+		createdAt: typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now(),
+	};
+}
+
+/** Validates and hydrates a persisted soft-deleted bookmark entry. */
+function hydrateTrashedBookmarkItem(
+	raw: unknown,
+	fallbackCategoryId: string,
+	validCategoryIds: ReadonlySet<string>
+): TrashedBookmarkItem | undefined {
+	const base = hydrateBookmarkItem(raw, fallbackCategoryId, validCategoryIds);
+	if (!base || !isRecord(raw)) {
+		return undefined;
+	}
+	return {
+		...base,
+		deletedAt: typeof raw.deletedAt === 'number' && Number.isFinite(raw.deletedAt) ? raw.deletedAt : Date.now(),
+	};
+}
 
 /** Normalizes a user-entered tag by trimming whitespace and ensuring a single leading `#`. */
 function normalizeTag(rawTag: string): string {
@@ -40,24 +184,37 @@ function cloneTrashedBookmark(bookmark: TrashedBookmarkItem): TrashedBookmarkIte
 }
 
 /**
- * Session-scoped store managing Zolari bookmarks, custom categories, active category routing,
- * tags, editable notes, and soft-deleted Trash entries with recovery support.
+ * Workspace-persisted store managing Zolari bookmarks, custom categories, active category
+ * routing, tags, editable notes, and soft-deleted Trash entries with recovery support.
+ * Persists snapshots to `ExtensionContext.storageUri/bookmarks.json` whenever workspace
+ * storage is available, falling back to `ExtensionContext.workspaceState` when no
+ * workspace folder is open (or staying in-memory when constructed without a context).
  */
 export class BookmarkStore {
+	/** Optional extension context enabling disk and workspaceState persistence across IDE reloads. */
+	private readonly context?: vscode.ExtensionContext;
+
 	/** Ordered list of bookmark categories, always starting with the built-in default category. */
 	private readonly categories: BookmarkCategory[];
 
 	/** ID of the category that automatically receives newly bookmarked editor selections. */
 	private activeCategoryId: string;
 
-	/** Holds active bookmarked line chunks captured during the current session in insertion order. */
+	/** Holds active bookmarked line chunks in insertion order. */
 	private readonly storedBookmarks: BookmarkItem[] = [];
 
 	/** Holds soft-deleted bookmarks that the user can inspect and restore later. */
 	private readonly trashedBookmarks: TrashedBookmarkItem[] = [];
 
+	/** Tracks whether persisted state has already been loaded for this session. */
+	private initialized = false;
+
+	/** Serializes asynchronous disk writes so rapid mutations never race or corrupt storage. */
+	private persistQueue: Promise<void> = Promise.resolve();
+
 	/** Initializes the store with the built-in default category set as active. */
-	public constructor() {
+	public constructor(context?: vscode.ExtensionContext) {
+		this.context = context;
 		const defaultCategory: BookmarkCategory = {
 			id: DEFAULT_BOOKMARK_CATEGORY.ID,
 			name: DEFAULT_BOOKMARK_CATEGORY.NAME,
@@ -66,6 +223,114 @@ export class BookmarkStore {
 		};
 		this.categories = [defaultCategory];
 		this.activeCategoryId = defaultCategory.id;
+	}
+
+	/**
+	 * Loads persisted categories, active category selection, bookmarks, and Trash entries
+	 * from `ExtensionContext.storageUri/bookmarks.json` (falling back to `workspaceState`).
+	 * Safe to call multiple times; preserves any items added before initialization completed.
+	 */
+	public async initialize(): Promise<void> {
+		if (this.initialized) {
+			return;
+		}
+		this.initialized = true;
+
+		if (!this.context) {
+			return;
+		}
+
+		const persisted = await this.loadPersistedState();
+		if (!persisted) {
+			logger.debug(LOG_SCOPES.BOOKMARK_STORE, 'No persisted bookmarks found; starting fresh');
+			return;
+		}
+
+		const defaultCategory = this.categories[0];
+		const seenCategoryIds = new Set<string>([defaultCategory.id]);
+		const hydratedCategories: BookmarkCategory[] = [defaultCategory];
+
+		if (Array.isArray(persisted.categories)) {
+			for (const rawCategory of persisted.categories) {
+				const category = hydrateCategory(rawCategory);
+				if (!category) {
+					continue;
+				}
+				if (category.id === defaultCategory.id) {
+					defaultCategory.createdAt = category.createdAt;
+					continue;
+				}
+				if (!seenCategoryIds.has(category.id)) {
+					seenCategoryIds.add(category.id);
+					hydratedCategories.push(category);
+				}
+			}
+		}
+
+		// Preserve any custom categories created in-memory before initialize() resolved.
+		for (const inMemoryCategory of this.categories.slice(1)) {
+			if (!seenCategoryIds.has(inMemoryCategory.id)) {
+				seenCategoryIds.add(inMemoryCategory.id);
+				hydratedCategories.push(inMemoryCategory);
+			}
+		}
+
+		this.categories.length = 0;
+		this.categories.push(...hydratedCategories);
+
+		const validCategoryIds = new Set(this.categories.map((category) => category.id));
+		if (
+			typeof persisted.activeCategoryId === 'string' &&
+			validCategoryIds.has(persisted.activeCategoryId)
+		) {
+			this.activeCategoryId = persisted.activeCategoryId;
+		}
+
+		const existingBookmarkIds = new Set(this.storedBookmarks.map((bookmark) => bookmark.id));
+		const hydratedBookmarks: BookmarkItem[] = [];
+		if (Array.isArray(persisted.bookmarks)) {
+			for (const rawBookmark of persisted.bookmarks) {
+				const hydrated = hydrateBookmarkItem(rawBookmark, defaultCategory.id, validCategoryIds);
+				if (hydrated && !existingBookmarkIds.has(hydrated.id)) {
+					existingBookmarkIds.add(hydrated.id);
+					hydratedBookmarks.push(hydrated);
+				}
+			}
+		}
+		if (hydratedBookmarks.length > 0) {
+			this.storedBookmarks.unshift(...hydratedBookmarks);
+		}
+
+		const existingTrashedIds = new Set(this.trashedBookmarks.map((bookmark) => bookmark.id));
+		const hydratedTrashed: TrashedBookmarkItem[] = [];
+		if (Array.isArray(persisted.trashedBookmarks)) {
+			for (const rawTrashed of persisted.trashedBookmarks) {
+				const hydrated = hydrateTrashedBookmarkItem(
+					rawTrashed,
+					defaultCategory.id,
+					validCategoryIds
+				);
+				if (hydrated && !existingTrashedIds.has(hydrated.id)) {
+					existingTrashedIds.add(hydrated.id);
+					hydratedTrashed.push(hydrated);
+				}
+			}
+		}
+		if (hydratedTrashed.length > 0) {
+			this.trashedBookmarks.push(...hydratedTrashed);
+		}
+
+		logger.info(LOG_SCOPES.BOOKMARK_STORE, 'Initialized BookmarkStore from disk', {
+			categoryCount: this.categories.length,
+			bookmarkCount: this.storedBookmarks.length,
+			trashedCount: this.trashedBookmarks.length,
+			activeCategoryId: this.activeCategoryId,
+		});
+	}
+
+	/** Waits for any queued persistence writes to finish (used during extension deactivation). */
+	public async flush(): Promise<void> {
+		await this.persistQueue;
 	}
 
 	/** Returns cloned copies of all categories in insertion order. */
@@ -85,6 +350,7 @@ export class BookmarkStore {
 			return false;
 		}
 		this.activeCategoryId = categoryId;
+		this.schedulePersist();
 		logger.debug(LOG_SCOPES.BOOKMARK_STORE, 'Updated active bookmark category', { categoryId });
 		return true;
 	}
@@ -103,8 +369,9 @@ export class BookmarkStore {
 			(category) => category.name.toLowerCase() === trimmed.toLowerCase()
 		);
 		if (existing) {
-			if (setActive) {
+			if (setActive && this.activeCategoryId !== existing.id) {
 				this.activeCategoryId = existing.id;
+				this.schedulePersist();
 			}
 			return { ...existing };
 		}
@@ -118,6 +385,7 @@ export class BookmarkStore {
 		if (setActive) {
 			this.activeCategoryId = created.id;
 		}
+		this.schedulePersist();
 		logger.info(LOG_SCOPES.BOOKMARK_STORE, 'Created bookmark category', {
 			category: created,
 			activeCategoryId: this.activeCategoryId,
@@ -148,6 +416,7 @@ export class BookmarkStore {
 			this.activeCategoryId = defaultCategoryId;
 		}
 
+		this.schedulePersist();
 		logger.info(LOG_SCOPES.BOOKMARK_STORE, 'Deleted bookmark category', {
 			categoryId,
 			fallbackCategoryId: defaultCategoryId,
@@ -157,8 +426,9 @@ export class BookmarkStore {
 
 	/**
 	 * Converts selected line chunks into cloned {@link BookmarkItem} entries stamped with
-	 * `Date.now()` and routed to `categoryId` (or {@link activeCategoryId}), appends them
-	 * to the store, logs the update via {@link logger}, and returns the updated bookmark count.
+	 * resolved `absolutePath` / `relativePath` values and `Date.now()`, routed to `categoryId`
+	 * (or {@link activeCategoryId}), appends them to the store, logs the update via
+	 * {@link logger}, and returns the updated bookmark count.
 	 *
 	 * @example
 	 * const count = bookmarkStore.addBookmarks(extractedChunks);
@@ -176,16 +446,22 @@ export class BookmarkStore {
 				: this.activeCategoryId;
 
 		const createdAt = Date.now();
-		const newBookmarks: BookmarkItem[] = chunks.map((chunk) => ({
-			...chunk,
-			lines: [...chunk.lines],
-			categoryId: targetCategoryId,
-			tags: [],
-			note: chunk.note ?? '',
-			createdAt,
-		}));
+		const newBookmarks: BookmarkItem[] = chunks.map((chunk) => {
+			const { absolutePath, relativePath } = resolveBookmarkPaths(chunk.fileName);
+			return {
+				...chunk,
+				absolutePath,
+				relativePath,
+				lines: [...chunk.lines],
+				categoryId: targetCategoryId,
+				tags: [],
+				note: chunk.note ?? '',
+				createdAt,
+			};
+		});
 
 		this.storedBookmarks.push(...newBookmarks);
+		this.schedulePersist();
 		logger.info(LOG_SCOPES.BOOKMARK_STORE, 'Stored bookmarks', {
 			addedCount: newBookmarks.length,
 			categoryId: targetCategoryId,
@@ -206,6 +482,7 @@ export class BookmarkStore {
 			...removed,
 			deletedAt: Date.now(),
 		});
+		this.schedulePersist();
 		logger.debug(LOG_SCOPES.BOOKMARK_STORE, 'Moved bookmark to trash', { bookmarkId });
 		return true;
 	}
@@ -231,6 +508,7 @@ export class BookmarkStore {
 		}
 
 		if (movedCount > 0) {
+			this.schedulePersist();
 			logger.info(LOG_SCOPES.BOOKMARK_STORE, 'Moved bookmarks to trash', {
 				categoryId: categoryId ?? 'all',
 				movedCount,
@@ -256,6 +534,7 @@ export class BookmarkStore {
 			...restored,
 			categoryId: categoryExists ? restored.categoryId : this.getDefaultCategoryId(),
 		});
+		this.schedulePersist();
 		logger.debug(LOG_SCOPES.BOOKMARK_STORE, 'Restored bookmark from trash', { bookmarkId });
 		return true;
 	}
@@ -281,6 +560,7 @@ export class BookmarkStore {
 			});
 		}
 
+		this.schedulePersist();
 		logger.info(LOG_SCOPES.BOOKMARK_STORE, 'Restored all bookmarks from trash', {
 			restoredCount: count,
 		});
@@ -294,6 +574,7 @@ export class BookmarkStore {
 			return false;
 		}
 		target.note = note;
+		this.schedulePersist();
 		return true;
 	}
 
@@ -309,6 +590,7 @@ export class BookmarkStore {
 			return false;
 		}
 		target.tags.push(normalized);
+		this.schedulePersist();
 		return true;
 	}
 
@@ -324,6 +606,7 @@ export class BookmarkStore {
 			return false;
 		}
 		target.tags.splice(index, 1);
+		this.schedulePersist();
 		return true;
 	}
 
@@ -334,6 +617,7 @@ export class BookmarkStore {
 			return false;
 		}
 		target.categoryId = categoryId;
+		this.schedulePersist();
 		return true;
 	}
 
@@ -380,5 +664,89 @@ export class BookmarkStore {
 	private getDefaultCategoryId(): string {
 		const fallback = this.categories.find((category) => category.isDefault) ?? this.categories[0];
 		return fallback.id;
+	}
+
+	/** Resolves the on-disk JSON file path inside `context.storageUri`, or `undefined` when unavailable. */
+	private getStorageFilePath(): string | undefined {
+		const storagePath = this.context?.storageUri?.fsPath;
+		if (!storagePath) {
+			return undefined;
+		}
+		return path.join(storagePath, BOOKMARK_STORAGE.FILE_NAME);
+	}
+
+	/** Reads persisted bookmark state from disk (`storageUri/bookmarks.json`), falling back to `workspaceState`. */
+	private async loadPersistedState(): Promise<PersistedBookmarkStoreState | undefined> {
+		const filePath = this.getStorageFilePath();
+		if (filePath) {
+			try {
+				const raw = await fs.readFile(filePath, 'utf8');
+				const parsed = JSON.parse(raw) as unknown;
+				if (isRecord(parsed)) {
+					return parsed as unknown as PersistedBookmarkStoreState;
+				}
+			} catch (error) {
+				const code = (error as NodeJS.ErrnoException | undefined)?.code;
+				if (code !== 'ENOENT') {
+					logger.warn(LOG_SCOPES.BOOKMARK_STORE, 'Failed to read bookmarks file from disk', {
+						filePath,
+						error: error instanceof Error ? error.message : String(error),
+					});
+				}
+			}
+		}
+
+		const fallback = this.context?.workspaceState.get<unknown>(BOOKMARK_STORAGE.STATE_KEY);
+		if (isRecord(fallback)) {
+			return fallback as unknown as PersistedBookmarkStoreState;
+		}
+		return undefined;
+	}
+
+	/** Queues a serialized persistence write of the latest store snapshot to disk or `workspaceState`. */
+	private schedulePersist(): void {
+		if (!this.context) {
+			return;
+		}
+
+		this.persistQueue = this.persistQueue
+			.then(() => this.persistNow())
+			.catch((error: unknown) => {
+				logger.warn(LOG_SCOPES.BOOKMARK_STORE, 'Failed to persist bookmarks', {
+					error: error instanceof Error ? error.message : String(error),
+				});
+			});
+	}
+
+	/** Writes the current bookmark snapshot to `storageUri/bookmarks.json` (atomically) or `workspaceState`. */
+	private async persistNow(): Promise<void> {
+		if (!this.context) {
+			return;
+		}
+
+		const payload: PersistedBookmarkStoreState = {
+			version: BOOKMARK_STORAGE.SCHEMA_VERSION,
+			bookmarks: this.storedBookmarks.map(cloneBookmark),
+			trashedBookmarks: this.trashedBookmarks.map(cloneTrashedBookmark),
+			categories: this.categories.map((category) => ({ ...category })),
+			activeCategoryId: this.activeCategoryId,
+		};
+
+		const filePath = this.getStorageFilePath();
+		if (!filePath) {
+			await this.context.workspaceState.update(BOOKMARK_STORAGE.STATE_KEY, payload);
+			return;
+		}
+
+		const serialized = JSON.stringify(payload, null, 2);
+		await fs.mkdir(path.dirname(filePath), { recursive: true });
+		const tempPath = `${filePath}.tmp`;
+		try {
+			await fs.writeFile(tempPath, serialized, 'utf8');
+			await fs.rename(tempPath, filePath);
+		} catch {
+			// Fall back to direct write if atomic rename fails (e.g. transient Windows file lock).
+			await fs.writeFile(filePath, serialized, 'utf8');
+		}
 	}
 }

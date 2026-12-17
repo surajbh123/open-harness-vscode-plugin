@@ -78,13 +78,14 @@ export function registerSidePanel(
 					storageUri: context.storageUri,
 				}
 			: undefined;
+	const bookmarkStore = options.bookmarkStore ?? new BookmarkStore(context);
 	const provider = new ZolariSidePanelProvider(
 		context.extensionUri,
 		messageStore,
 		undefined,
 		undefined,
 		options.chatSelectionStore,
-		options.bookmarkStore,
+		bookmarkStore,
 		undefined,
 		undefined,
 		harnessServices

@@ -8,8 +8,12 @@ export interface BookmarkCategory {
 	isDefault?: boolean;
 }
 
-/** Stored editor selection bookmark enriched with category, tags, note, and creation time. */
+/** Stored editor selection bookmark enriched with workspace paths, category, tags, note, and creation time. */
 export interface BookmarkItem extends SelectedLineChunk {
+	/** Absolute filesystem path to the bookmarked file. */
+	absolutePath: string;
+	/** Workspace-relative POSIX path to the bookmarked file (falls back to normalized path outside a workspace). */
+	relativePath: string;
 	categoryId: string;
 	tags: string[];
 	note: string;

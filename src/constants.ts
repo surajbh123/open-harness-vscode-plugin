@@ -94,6 +94,13 @@ export const BOOKMARKS_FILTER_IDS = {
 	TRASH: '__trash__',
 } as const;
 
+/** Disk and workspaceState persistence settings for BookmarkStore. */
+export const BOOKMARK_STORAGE = {
+	FILE_NAME: 'bookmarks.json',
+	STATE_KEY: 'zolari.bookmarks.snapshot',
+	SCHEMA_VERSION: 1,
+} as const;
+
 /** Centralized UI text copy for the prompt composer, bookmarks view, and notifications. */
 export const UI_TEXT = {
 	HELLO_WORLD_MESSAGE: `Hello World from ${APP_NAME}!`,
