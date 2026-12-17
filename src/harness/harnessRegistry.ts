@@ -4,6 +4,11 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { HARNESS_CONFIG } from '../constants';
 import { AcpHarnessAdapter } from './adapters/acpHarnessAdapter';
+import { AgyStreamJsonAdapter } from './adapters/agyStreamJsonAdapter';
+import { ClaudeStreamJsonAdapter } from './adapters/claudeStreamJsonAdapter';
+import { CodexAppServerAdapter } from './adapters/codexAppServerAdapter';
+import { CursorStreamJsonAdapter } from './adapters/cursorStreamJsonAdapter';
+import { VsCodeLmAdapter } from './adapters/vscodeLmAdapter';
 import type { HarnessDiagnosticsChannel } from './harnessDiagnosticsChannel';
 import type {
 	HarnessConfigEntry,
@@ -13,7 +18,7 @@ import type {
 	ResolvedHarnessConfig,
 } from './harnessTypes';
 
-/** Built-in harness presets shipped with Zolari (Phase 1 ACP-first catalog). */
+/** Built-in harness presets shipped with Zolari (native drivers + ACP + zero-CLI fallback). */
 const BUILTIN_HARNESS_PRESETS: ReadonlyArray<ResolvedHarnessConfig> = [
 	{
 		id: 'antigravity',
@@ -77,11 +82,21 @@ const BUILTIN_HARNESS_PRESETS: ReadonlyArray<ResolvedHarnessConfig> = [
 	},
 	{
 		id: 'claude',
-		displayName: 'Claude Code (ACP)',
+		displayName: 'Claude Code',
 		enabled: true,
-		protocol: 'acp',
-		command: 'claude-agent-acp',
-		args: [],
+		protocol: 'claude-stream-json',
+		command: 'claude',
+		args: [
+			'-p',
+			'--input-format',
+			'stream-json',
+			'--output-format',
+			'stream-json',
+			'--verbose',
+			'--include-partial-messages',
+			'--permission-prompt-tool',
+			'stdio',
+		],
 		env: {},
 		connectTimeoutMs: HARNESS_CONFIG.DEFAULT_CONNECT_TIMEOUT_MS,
 		idleTimeoutMs: HARNESS_CONFIG.DEFAULT_IDLE_TIMEOUT_MS,
@@ -92,17 +107,45 @@ const BUILTIN_HARNESS_PRESETS: ReadonlyArray<ResolvedHarnessConfig> = [
 	},
 	{
 		id: 'codex',
-		displayName: 'OpenAI Codex (ACP)',
+		displayName: 'OpenAI Codex',
 		enabled: true,
-		protocol: 'acp',
-		command: 'codex-acp',
-		args: [],
+		protocol: 'codex-app-server',
+		command: 'codex',
+		args: ['app-server'],
 		env: {},
 		connectTimeoutMs: HARNESS_CONFIG.DEFAULT_CONNECT_TIMEOUT_MS,
 		idleTimeoutMs: HARNESS_CONFIG.DEFAULT_IDLE_TIMEOUT_MS,
 		defaults: {},
 		loginCommand: 'codex',
 		loginArgs: ['login'],
+		source: 'builtin',
+	},
+	{
+		id: 'cursor',
+		displayName: 'Cursor Agent',
+		enabled: true,
+		protocol: 'cursor-stream-json',
+		command: 'cursor-agent',
+		args: ['-p', '--output-format', 'stream-json'],
+		env: {},
+		connectTimeoutMs: HARNESS_CONFIG.DEFAULT_CONNECT_TIMEOUT_MS,
+		idleTimeoutMs: HARNESS_CONFIG.DEFAULT_IDLE_TIMEOUT_MS,
+		defaults: {},
+		loginCommand: 'cursor-agent',
+		loginArgs: ['login'],
+		source: 'builtin',
+	},
+	{
+		id: 'vscode-lm',
+		displayName: 'VS Code LM (Built-in)',
+		enabled: true,
+		protocol: 'vscode-lm',
+		command: 'vscode-lm',
+		args: [],
+		env: {},
+		connectTimeoutMs: HARNESS_CONFIG.DEFAULT_CONNECT_TIMEOUT_MS,
+		idleTimeoutMs: HARNESS_CONFIG.DEFAULT_IDLE_TIMEOUT_MS,
+		defaults: {},
 		source: 'builtin',
 	},
 ];
@@ -340,16 +383,7 @@ export class HarnessRegistry {
 
 		const results = await Promise.all(
 			enabledConfigs.map(async (cfg): Promise<HarnessProbeResult> => {
-				if (cfg.protocol !== 'acp') {
-					return {
-						id: cfg.id,
-						displayName: cfg.displayName,
-						protocol: cfg.protocol,
-						status: 'missing',
-						errorMessage: `Protocol "${cfg.protocol}" is scheduled for a later phase.`,
-					};
-				}
-				const adapter = new AcpHarnessAdapter(cfg, this.diagnostics);
+				const adapter = this.instantiateAdapter(cfg);
 				try {
 					return await adapter.probe();
 				} catch (error) {
@@ -406,12 +440,27 @@ export class HarnessRegistry {
 			await this.ensureWorkspaceCommandApproved(config);
 		}
 
+		return this.instantiateAdapter(config);
+	}
+
+	/** Constructs the wire-protocol adapter matching `config.protocol`. */
+	private instantiateAdapter(config: ResolvedHarnessConfig): IHarnessAdapter {
 		switch (config.protocol) {
 			case 'acp':
 				return new AcpHarnessAdapter(config, this.diagnostics);
+			case 'vscode-lm':
+				return new VsCodeLmAdapter(config, this.diagnostics);
+			case 'codex-app-server':
+				return new CodexAppServerAdapter(config, this.diagnostics);
+			case 'claude-stream-json':
+				return new ClaudeStreamJsonAdapter(config, this.diagnostics);
+			case 'agy-stream-json':
+				return new AgyStreamJsonAdapter(config, this.diagnostics);
+			case 'cursor-stream-json':
+				return new CursorStreamJsonAdapter(config, this.diagnostics);
 			default:
 				throw new Error(
-					`Harness protocol "${config.protocol}" for "${config.displayName}" is not implemented yet. Switch protocol to "acp" in zolari.harnesses or wait for Phase 3.`
+					`Unsupported harness protocol "${String(config.protocol)}" for "${config.displayName}".`
 				);
 		}
 	}

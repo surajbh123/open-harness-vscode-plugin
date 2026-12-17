@@ -84,7 +84,7 @@ This document outlines the planned and implemented features for the VS Code plug
   - [src/stateStore/messageStore.ts](./src/stateStore/messageStore.md)
   - [src/stateStore/conversationStore.ts](./src/stateStore/conversationStore.md)
   - [tsconfig.webview.json](./tsconfig.webview.md)
-- **Universal Agent Harness Runtime (Backend & ACP Driver)**: Extension-host runtime connecting Zolari to external coding agent harnesses over persistent bidirectional JSON-RPC 2.0 stdio (`AcpHarnessAdapter` for `agy acp`, `copilot --acp`, `gemini --acp`, `opencode acp`, and custom ACP agents), featuring cross-platform Windows `.exe`/`.cmd`/`.ps1` safe spawning (`shell: false`), Workspace-Trust-gated configuration (`zolari.harnesses` + `.zolari/harnesses.json`), always-on `"Zolari: Agent Harness"` diagnostics with secret redaction, ACP/XML prompt context translation, persisted multi-thread `ConversationStore`, and `HarnessSessionManager` with ~40 ms streaming delta coalescing, idle eviction, and clean process teardown.
+- **Universal Agent Harness Runtime (ACP, Native First-Party Adapters & Zero-CLI Fallback)**: Extension-host runtime connecting Zolari to external coding agent harnesses and VS Code's built-in `vscode.lm` API behind `IHarnessAdapter` — shipping `AcpHarnessAdapter` (`agy acp`, `copilot --acp`, `gemini --acp`, `opencode acp`, and custom ACP agents), `VsCodeLmAdapter` (zero-CLI fallback), `CodexAppServerAdapter` (`codex app-server`), `ClaudeStreamJsonAdapter` (`claude -p --input-format stream-json`), `AgyStreamJsonAdapter` (headless / `--remote-agent`) + `AntigravityMetadataSync` (Connect HTTP+JSON `ConversationService`), and `CursorStreamJsonAdapter` (`cursor-agent`), backed by cross-platform Windows `.exe`/`.cmd`/`.ps1` safe spawning (`shell: false`), Workspace-Trust-gated configuration (`zolari.harnesses` + `.zolari/harnesses.json`), always-on `"Zolari: Agent Harness"` diagnostics with secret redaction, ACP/XML prompt context translation, persisted multi-thread `ConversationStore`, and `HarnessSessionManager` with ~40 ms streaming delta coalescing, idle eviction, and clean process teardown.
   - [package.json contributions](./package.md)
   - [src/extension.ts](./src/extension.md)
   - [src/harness/index.ts](./src/harness/index.md)
@@ -94,6 +94,12 @@ This document outlines the planned and implemented features for the VS Code plug
   - [src/harness/jsonRpcStdioTransport.ts](./src/harness/jsonRpcStdioTransport.md)
   - [src/harness/promptContextTranslator.ts](./src/harness/promptContextTranslator.md)
   - [src/harness/adapters/acpHarnessAdapter.ts](./src/harness/adapters/acpHarnessAdapter.md)
+  - [src/harness/adapters/vscodeLmAdapter.ts](./src/harness/adapters/vscodeLmAdapter.md)
+  - [src/harness/adapters/codexAppServerAdapter.ts](./src/harness/adapters/codexAppServerAdapter.md)
+  - [src/harness/adapters/claudeStreamJsonAdapter.ts](./src/harness/adapters/claudeStreamJsonAdapter.md)
+  - [src/harness/adapters/agyStreamJsonAdapter.ts](./src/harness/adapters/agyStreamJsonAdapter.md)
+  - [src/harness/adapters/antigravityMetadataSync.ts](./src/harness/adapters/antigravityMetadataSync.md)
+  - [src/harness/adapters/cursorStreamJsonAdapter.ts](./src/harness/adapters/cursorStreamJsonAdapter.md)
   - [src/harness/harnessRegistry.ts](./src/harness/harnessRegistry.md)
   - [src/harness/harnessSessionManager.ts](./src/harness/harnessSessionManager.md)
 - **Central Application Constants**: Single source of truth for extension branding (`APP_NAME`), command IDs, selection targets & labels (`chat`, `bookmarks`), status bar config, side panel IDs, top bar IDs/labels, UI copy, and logger scopes shared across both extension host and webview scripts.

@@ -4,7 +4,7 @@
 Public barrel export for the Universal Agent Harness extension-host runtime (`src/harness/`).
 
 ## Exports
-- **Adapters**: `AcpHarnessAdapter`
+- **Adapters & Metadata Sync**: `AcpHarnessAdapter`, `AgyStreamJsonAdapter`, `AntigravityMetadataSync` (and types `AntigravityConversationMetadata`, `AntigravityConversationPatch`, `AntigravityMetadataSyncOptions`), `ClaudeStreamJsonAdapter`, `CodexAppServerAdapter`, `CursorStreamJsonAdapter`, `VsCodeLmAdapter`
 - **Executable Resolution**: `resolveExecutable`, `buildSpawnSpec`, `probeCommandVersion`, and types (`CommandVersionProbeResult`, `ExecutableLaunchKind`, `ResolvedExecutable`, `SpawnSpec`)
 - **Diagnostics**: `HarnessDiagnosticsChannel`, `redactSecrets`
 - **Registry & Session Orchestration**: `HarnessRegistry`, `HarnessSessionManager`, `ActiveSessionSnapshot`

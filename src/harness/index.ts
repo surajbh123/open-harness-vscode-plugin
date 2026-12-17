@@ -1,4 +1,15 @@
 export { AcpHarnessAdapter } from './adapters/acpHarnessAdapter';
+export { AgyStreamJsonAdapter } from './adapters/agyStreamJsonAdapter';
+export { AntigravityMetadataSync } from './adapters/antigravityMetadataSync';
+export type {
+	AntigravityConversationMetadata,
+	AntigravityConversationPatch,
+	AntigravityMetadataSyncOptions,
+} from './adapters/antigravityMetadataSync';
+export { ClaudeStreamJsonAdapter } from './adapters/claudeStreamJsonAdapter';
+export { CodexAppServerAdapter } from './adapters/codexAppServerAdapter';
+export { CursorStreamJsonAdapter } from './adapters/cursorStreamJsonAdapter';
+export { VsCodeLmAdapter } from './adapters/vscodeLmAdapter';
 export {
 	buildSpawnSpec,
 	probeCommandVersion,
