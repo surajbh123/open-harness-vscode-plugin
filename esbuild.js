@@ -49,6 +49,8 @@ async function main() {
 
 	const webviewCtx = await esbuild.context({
 		entryPoints: [
+			'src/ui/sidePanel/components/bookmarks/client.ts',
+			'src/ui/sidePanel/components/bookmarks/styles.css',
 			'src/ui/sidePanel/components/promptInput/client.ts',
 			'src/ui/sidePanel/components/promptInput/styles.css',
 			'src/ui/sidePanel/components/topBar/client.ts',

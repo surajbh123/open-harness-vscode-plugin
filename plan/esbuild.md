@@ -8,6 +8,8 @@ Bundles the extension (`src/extension.ts` → `dist/extension.js`) and the brows
    - Entry: `src/extension.ts` → `dist/extension.js` (`platform: 'node'`, `format: 'cjs'`, `external: ['vscode']`).
 2. **Webview asset bundle (`webviewCtx`)**:
    - Entries:
+     - `src/ui/sidePanel/components/bookmarks/client.ts` → `dist/webview/bookmarks/client.js`
+     - `src/ui/sidePanel/components/bookmarks/styles.css` → `dist/webview/bookmarks/styles.css`
      - `src/ui/sidePanel/components/promptInput/client.ts` → `dist/webview/promptInput/client.js`
      - `src/ui/sidePanel/components/promptInput/styles.css` → `dist/webview/promptInput/styles.css`
      - `src/ui/sidePanel/components/topBar/client.ts` → `dist/webview/topBar/client.js`

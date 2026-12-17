@@ -46,17 +46,6 @@ export type WebviewToExtensionMessage =
 		chunkId: string;
 	}
 	| {
-		type: 'removeBookmark';
-		chunkId: string;
-	}
-	| {
-		type: 'clearBookmarks';
-	}
-	| {
-		type: 'addBookmarkToChat';
-		chunkId: string;
-	}
-	| {
 		type: 'openSelection';
 		fileName: string;
 		startLine: number;
@@ -67,8 +56,7 @@ export type ExtensionToWebviewMessage =
 	| { type: 'syncMessages'; messages: readonly UserMessage[] }
 	| { type: 'messageAdded'; message: UserMessage }
 	| { type: 'updateConfig'; config: PromptInputConfig }
-	| { type: 'syncChatSelections'; selections: readonly SelectedLineChunk[] }
-	| { type: 'syncBookmarks'; bookmarks: readonly SelectedLineChunk[] };
+	| { type: 'syncChatSelections'; selections: readonly SelectedLineChunk[] };
 
 export const DEFAULT_PROMPT_INPUT_CONFIG: PromptInputConfig = {
 	placeholder: UI_TEXT.DEFAULT_PLACEHOLDER,

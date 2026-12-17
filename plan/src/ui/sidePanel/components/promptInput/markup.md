@@ -10,9 +10,6 @@ Generates the HTML structure for the scrollable message list and bottom-pinned p
     - `<section class="hk-composer-wrapper">` → `.hk-composer-outer` containing:
       - `#hint-bar` (gets `.is-hidden` when `config.headerHint` is absent; optional status dot, `#hint-text`, `#hint-shortcut`).
       - `#prompt-form` with `#chat-selection-chips`, `#top-options`, `<textarea id="prompt-input">`, `#footer-left-options`, `#footer-right-actions`, and circular `#send-button` (starts `disabled`, rendering the inline `arrow-up` SVG via `getPromptInputIconSvg('arrow-up')`).
-  - `#bookmarks-view` (`.hk-panel-view.hk-bookmarks-view.is-hidden`) containing:
-    - Bookmarks header with `#bookmarks-count` badge and `#clear-bookmarks-btn` (starts `.is-hidden`).
-    - `#bookmarks-list` with `#bookmarks-empty-state`.
 
 ## Internal Helpers
 - `escapeHtml(value: string): string` — escapes `&`, `<`, `>`, `"`, `'` for safe HTML attribute and text interpolation.

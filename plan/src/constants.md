@@ -19,4 +19,4 @@ Central source of truth for shared string constants, identifiers, labels, UI tex
 - `TOP_BAR_ITEM_IDS` — top bar action/tab/divider IDs (`NEW_CHAT`, `DIVIDER_PRIMARY`, `CHAT`, `HISTORY`, `BOOKMARKS`, `CLOUD`, `MORE`).
 - `TOP_BAR_LABELS` — display labels/tooltips for top bar items (`NEW_CHAT`, `CHAT`, `HISTORY`, `BOOKMARKS`, `CLOUD`, `MORE`).
 - `UI_TEXT` — centralized UI strings for notifications, prompt composer placeholder/hints, empty states, and bookmark/selection action labels and tooltips.
-- `LOG_SCOPES` — structured logger scope identifiers (`EXTENSION`, `LOGGER`, `CHUNK_SELECTOR`, `LAUNCHER`, `SIDE_PANEL`).
+- `LOG_SCOPES` — structured logger scope identifiers (`EXTENSION`, `LOGGER`, `CHUNK_SELECTOR`, `BOOKMARK_STORE`, `LAUNCHER`, `SIDE_PANEL`).

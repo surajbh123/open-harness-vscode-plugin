@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { LOG_SCOPES, SIDE_PANEL } from '../../constants';
+import { BookmarkStore } from '../../stateStore/bookmarkStore';
 import { LineStore } from '../../stateStore/lineStore';
 import { MessageStore } from '../../stateStore/messageStore';
 import { logger } from '../../utils/logger/logger';
@@ -14,11 +15,16 @@ let activeSidePanelProvider: ZolariSidePanelProvider | undefined;
 
 export interface SidePanelOptions {
 	chatSelectionStore?: LineStore;
-	bookmarkStore?: LineStore;
+	bookmarkStore?: BookmarkStore;
 }
 
+export { BookmarkItem, BookmarkStore } from '../../stateStore/bookmarkStore';
 export { LineStore, SelectedLineChunk } from '../../stateStore/lineStore';
 export { MessageStore, PromptOptionValue, UserMessage } from '../../stateStore/messageStore';
+export {
+	BookmarksConfig,
+	DEFAULT_BOOKMARKS_CONFIG,
+} from './components/bookmarks';
 export {
 	DEFAULT_PROMPT_INPUT_CONFIG,
 	PromptHeaderHint,
@@ -36,7 +42,7 @@ export { ZolariSidePanelProvider } from './sidePanelProvider';
 
 /**
  * Registers the Zolari Secondary Side Bar webview provider with a session-scoped
- * {@link MessageStore} and optional selection {@link LineStore} instances via
+ * {@link MessageStore} and optional {@link LineStore} / {@link BookmarkStore} instances via
  * `vscode.window.registerWebviewViewProvider` with `retainContextWhenHidden` enabled
  * so UI state persists across tab switches. Attaches the registration disposable to
  * `context.subscriptions` for automatic cleanup on unload.

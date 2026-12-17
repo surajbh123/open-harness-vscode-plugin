@@ -7,6 +7,7 @@ import {
 	SELECTION_TARGET_LABELS,
 	SelectionTarget,
 } from '../constants';
+import { BookmarkStore } from '../stateStore/bookmarkStore';
 import { LineStore, SelectedLineChunk } from '../stateStore/lineStore';
 import { logger } from '../utils/logger/logger';
 
@@ -56,24 +57,31 @@ export function extractSelectedLineChunks(editor: vscode.TextEditor): SelectedLi
 	return chunks;
 }
 
+export type SelectionStore = LineStore | BookmarkStore;
+
+/** Appends extracted chunks into either a {@link LineStore} or {@link BookmarkStore} and returns the updated item count. */
+function appendChunksToStore(store: SelectionStore, chunks: SelectedLineChunk[]): number {
+	return store instanceof BookmarkStore ? store.addBookmarks(chunks) : store.addChunks(chunks);
+}
+
 /**
  * Builds a VS Code command callback that captures non-empty selections from
- * `vscode.window.activeTextEditor`, appends them into the target {@link LineStore},
- * invokes an optional callback to sync the Zolari UI, logs via {@link logger}, and
- * displays user feedback.
+ * `vscode.window.activeTextEditor`, appends them into the target {@link LineStore} or
+ * {@link BookmarkStore}, invokes an optional callback to sync the Zolari UI, logs via
+ * {@link logger}, and displays user feedback.
  *
  * @example
- * const chatStore = new LineStore();
+ * const bookmarkStore = new BookmarkStore();
  * vscode.commands.registerCommand(
- * 	ADD_SELECTION_TO_CHAT_COMMAND,
- * 	createSelectionActionHandler('chat', chatStore, (chunks) => sidePanel.addSelectionToChat(chunks))
+ * 	ADD_SELECTION_TO_BOOKMARKS_COMMAND,
+ * 	createSelectionActionHandler('bookmarks', bookmarkStore, () => sidePanel.syncBookmarks(true))
  * );
  *
  * @see https://code.visualstudio.com/api/references/vscode-api#Selection
  */
 export function createSelectionActionHandler(
 	target: SelectionTarget,
-	lineStore: LineStore,
+	store: SelectionStore,
 	onChunksAdded?: OnChunksAddedCallback
 ): () => Promise<void> {
 	const targetLabel = SELECTION_TARGET_LABELS[target];
@@ -95,7 +103,7 @@ export function createSelectionActionHandler(
 				return;
 			}
 
-			const totalChunks = lineStore.addChunks(newChunks);
+			const totalChunks = appendChunksToStore(store, newChunks);
 			const addedLineCount = newChunks.reduce((sum, chunk) => sum + chunk.lines.length, 0);
 
 			if (onChunksAdded) {
@@ -129,8 +137,8 @@ export function createAddSelectionToChatHandler(
 
 /** Builds the command handler for adding selected editor lines to Zolari Bookmarks. */
 export function createAddSelectionToBookmarksHandler(
-	lineStore: LineStore,
+	bookmarkStore: BookmarkStore,
 	onChunksAdded?: OnChunksAddedCallback
 ): () => Promise<void> {
-	return createSelectionActionHandler(SELECTION_TARGETS.BOOKMARKS, lineStore, onChunksAdded);
+	return createSelectionActionHandler(SELECTION_TARGETS.BOOKMARKS, bookmarkStore, onChunksAdded);
 }

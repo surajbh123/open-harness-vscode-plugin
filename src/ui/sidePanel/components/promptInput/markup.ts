@@ -97,17 +97,5 @@ export function getPromptInputMarkup(
 				</form>
 			</div>
 		</section>
-	</div>
-	<section id="bookmarks-view" class="hk-panel-view hk-bookmarks-view is-hidden" aria-label="${escapeHtml(UI_TEXT.BOOKMARKS_TITLE)}">
-		<div class="hk-bookmarks-header">
-			<div class="hk-bookmarks-title-group">
-				<span class="hk-bookmarks-title">${escapeHtml(UI_TEXT.BOOKMARKS_TITLE)}</span>
-				<span id="bookmarks-count" class="hk-bookmarks-count">0</span>
-			</div>
-			<button type="button" id="clear-bookmarks-btn" class="hk-bookmarks-clear is-hidden" title="${escapeHtml(UI_TEXT.BOOKMARKS_CLEAR_ALL_TOOLTIP)}">${escapeHtml(UI_TEXT.BOOKMARKS_CLEAR_ALL)}</button>
-		</div>
-		<div id="bookmarks-list" class="hk-bookmarks-list" aria-live="polite">
-			<div id="bookmarks-empty-state" class="hk-empty-state">${escapeHtml(UI_TEXT.BOOKMARKS_EMPTY)}</div>
-		</div>
-	</section>`;
+	</div>`;
 }

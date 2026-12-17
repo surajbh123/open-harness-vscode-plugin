@@ -1,9 +1,19 @@
 import * as crypto from 'crypto';
 import * as vscode from 'vscode';
 import { LOG_SCOPES, SIDE_PANEL, TOP_BAR_ITEM_IDS } from '../../constants';
+import { BookmarkStore } from '../../stateStore/bookmarkStore';
 import { LineStore } from '../../stateStore/lineStore';
 import { MessageStore } from '../../stateStore/messageStore';
 import { logger } from '../../utils/logger/logger';
+import {
+	BookmarksConfig,
+	BookmarksExtensionToWebviewMessage,
+	BookmarksWebviewToExtensionMessage,
+	DEFAULT_BOOKMARKS_CONFIG,
+	getBookmarksMarkup,
+	getBookmarksScript,
+	getBookmarksStyles,
+} from './components/bookmarks';
 import {
 	DEFAULT_PROMPT_INPUT_CONFIG,
 	ExtensionToWebviewMessage,
@@ -25,11 +35,13 @@ import {
 
 type SidePanelWebviewToExtensionMessage =
 	| WebviewToExtensionMessage
-	| TopBarWebviewToExtensionMessage;
+	| TopBarWebviewToExtensionMessage
+	| BookmarksWebviewToExtensionMessage;
 
 type SidePanelExtensionToWebviewMessage =
 	| ExtensionToWebviewMessage
-	| TopBarExtensionToWebviewMessage;
+	| TopBarExtensionToWebviewMessage
+	| BookmarksExtensionToWebviewMessage;
 
 export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 	/** Extension root URI used to scope webview local resource access. */
@@ -42,13 +54,16 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 	private readonly chatSelectionStore: LineStore;
 
 	/** Session-scoped store holding bookmarked editor selections. */
-	private readonly bookmarkStore: LineStore;
+	private readonly bookmarkStore: BookmarkStore;
 
 	/** Active declarative configuration for the bottom prompt composer options. */
 	private promptInputConfig: PromptInputConfig;
 
 	/** Active declarative configuration for the customizable top bar title and items. */
 	private topBarConfig: TopBarConfig;
+
+	/** Active declarative configuration for the bookmarks view copy and tooltips. */
+	private bookmarksConfig: BookmarksConfig;
 
 	/** Active webview view instance while the side panel is alive. */
 	private webviewView?: vscode.WebviewView;
@@ -60,7 +75,8 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 		promptInputConfig: PromptInputConfig = DEFAULT_PROMPT_INPUT_CONFIG,
 		topBarConfig: TopBarConfig = DEFAULT_TOP_BAR_CONFIG,
 		chatSelectionStore: LineStore = new LineStore(),
-		bookmarkStore: LineStore = new LineStore()
+		bookmarkStore: BookmarkStore = new BookmarkStore(),
+		bookmarksConfig: BookmarksConfig = DEFAULT_BOOKMARKS_CONFIG
 	) {
 		this.extensionUri = extensionUri;
 		this.messageStore = messageStore;
@@ -68,6 +84,7 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 		this.bookmarkStore = bookmarkStore;
 		this.promptInputConfig = promptInputConfig;
 		this.topBarConfig = topBarConfig;
+		this.bookmarksConfig = bookmarksConfig;
 	}
 
 	/** Returns the session-scoped message store backing this side panel. */
@@ -81,7 +98,7 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 	}
 
 	/** Returns the session-scoped store holding bookmarked line chunks. */
-	public getBookmarkStore(): LineStore {
+	public getBookmarkStore(): BookmarkStore {
 		return this.bookmarkStore;
 	}
 
@@ -121,6 +138,12 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 	public updateTopBarConfig(config: TopBarConfig): void {
 		this.topBarConfig = config;
 		this.postToWebview({ type: 'updateTopBarConfig', config });
+	}
+
+	/** Updates the bookmarks view configuration and syncs it to the active webview. */
+	public updateBookmarksConfig(config: BookmarksConfig): void {
+		this.bookmarksConfig = config;
+		this.postToWebview({ type: 'updateBookmarksConfig', config });
 	}
 
 	/** Programmatically selects an active top bar tab and syncs the selection to the active webview. */
@@ -232,25 +255,25 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 				break;
 			}
 			case 'removeBookmark': {
-				if (this.bookmarkStore.removeChunk(message.chunkId)) {
+				if (this.bookmarkStore.removeBookmark(message.bookmarkId)) {
 					this.postBookmarksSync();
 				}
 				break;
 			}
 			case 'clearBookmarks': {
-				this.bookmarkStore.clearChunks();
+				this.bookmarkStore.clearBookmarks();
 				this.postBookmarksSync();
 				break;
 			}
 			case 'addBookmarkToChat': {
-				const bookmark = this.bookmarkStore
-					.getChunks()
-					.find((chunk) => chunk.id === message.chunkId);
+				const bookmark = this.bookmarkStore.getBookmark(message.bookmarkId);
 				if (bookmark) {
 					this.chatSelectionStore.addChunks([
 						{
-							...bookmark,
 							id: crypto.randomUUID(),
+							fileName: bookmark.fileName,
+							startLine: bookmark.startLine,
+							endLine: bookmark.endLine,
 							lines: [...bookmark.lines],
 						},
 					]);
@@ -346,11 +369,11 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 		});
 	}
 
-	/** Sends all bookmarked line chunks to the active webview. */
+	/** Sends all stored bookmarks to the active webview. */
 	private postBookmarksSync(): void {
 		this.postToWebview({
 			type: 'syncBookmarks',
-			bookmarks: this.bookmarkStore.getChunks(),
+			bookmarks: this.bookmarkStore.getBookmarks(),
 		});
 	}
 
@@ -362,7 +385,7 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 		void this.webviewView.webview.postMessage(message);
 	}
 
-	/** Builds the themed HTML shell with a strict Content Security Policy, top bar, and prompt composer. */
+	/** Builds the themed HTML shell with a strict Content Security Policy, top bar, bookmarks view, and prompt composer. */
 	private getHtmlForWebview(webview: vscode.Webview): string {
 		const nonce = this.createNonce();
 
@@ -394,11 +417,14 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 	</style>
 	${getTopBarStyles(webview, this.extensionUri)}
 	${getPromptInputStyles(webview, this.extensionUri)}
+	${getBookmarksStyles(webview, this.extensionUri)}
 </head>
 <body>
 	${getTopBarMarkup(this.topBarConfig)}
 	${getPromptInputMarkup(this.promptInputConfig)}
+	${getBookmarksMarkup(this.bookmarksConfig)}
 	${getTopBarScript(webview, this.extensionUri, nonce, this.topBarConfig)}
+	${getBookmarksScript(webview, this.extensionUri, nonce, this.bookmarksConfig)}
 	${getPromptInputScript(webview, this.extensionUri, nonce, this.promptInputConfig)}
 </body>
 </html>`;

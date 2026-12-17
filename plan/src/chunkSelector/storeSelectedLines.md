@@ -7,11 +7,12 @@ Selection extraction and command handlers for `Zolari.addSelectionToChat` and `Z
 - `ADD_SELECTION_TO_CHAT_COMMAND` — re-exported from `COMMANDS.ADD_SELECTION_TO_CHAT` (`'Zolari.addSelectionToChat'`, `src/constants.ts`, must match `package.json`).
 - `ADD_SELECTION_TO_BOOKMARKS_COMMAND` — re-exported from `COMMANDS.ADD_SELECTION_TO_BOOKMARKS` (`'Zolari.addSelectionToBookmarks'`, `src/constants.ts`, must match `package.json`).
 - `SelectionTarget` — re-exported union type from `src/constants.ts` (`'chat' | 'bookmarks'`).
+- `SelectionStore = LineStore | BookmarkStore` — union type accepted by the shared selection action handler.
 - `OnChunksAddedCallback = (chunks: SelectedLineChunk[]) => void | Promise<void>` — optional callback invoked after chunks are appended to the store.
 - `extractSelectedLineChunks(editor: vscode.TextEditor): SelectedLineChunk[]` — extracts non-empty selections from an editor into 1-based `SelectedLineChunk` entries with unique UUIDs.
-- `createSelectionActionHandler(target: SelectionTarget, lineStore: LineStore, onChunksAdded?: OnChunksAddedCallback): () => Promise<void>` — shared factory returning the async command callback for either destination, resolving the display label from `SELECTION_TARGET_LABELS[target]` (`src/constants.ts`).
-- `createAddSelectionToChatHandler(lineStore: LineStore, onChunksAdded?: OnChunksAddedCallback): () => Promise<void>` — convenience wrapper for `target = SELECTION_TARGETS.CHAT`.
-- `createAddSelectionToBookmarksHandler(lineStore: LineStore, onChunksAdded?: OnChunksAddedCallback): () => Promise<void>` — convenience wrapper for `target = SELECTION_TARGETS.BOOKMARKS`.
+- `createSelectionActionHandler(target: SelectionTarget, store: SelectionStore, onChunksAdded?: OnChunksAddedCallback): () => Promise<void>` — shared factory returning the async command callback for either destination, dispatching to `store.addBookmarks(newChunks)` for `BookmarkStore` or `store.addChunks(newChunks)` for `LineStore`, and resolving the display label from `SELECTION_TARGET_LABELS[target]` (`src/constants.ts`).
+- `createAddSelectionToChatHandler(lineStore: LineStore, onChunksAdded?: OnChunksAddedCallback): () => Promise<void>` — convenience wrapper for `target = SELECTION_TARGETS.CHAT` backed by `LineStore`.
+- `createAddSelectionToBookmarksHandler(bookmarkStore: BookmarkStore, onChunksAdded?: OnChunksAddedCallback): () => Promise<void>` — convenience wrapper for `target = SELECTION_TARGETS.BOOKMARKS` backed by `BookmarkStore`.
 
 ## Behavior
 1. Get the active editor via `vscode.window.activeTextEditor`. If none exists, log a warning via `logger.warn` and exit early.
@@ -21,7 +22,7 @@ Selection extraction and command handlers for `Zolari.addSelectionToChat` and `Z
    - Read each line from `startLineIndex` through `endLineIndex` using `editor.document.lineAt(lineNumber).text`.
    - Build a `SelectedLineChunk` object with `id: crypto.randomUUID()`, `fileName`, 1-based `startLine`/`endLine`, and `lines`.
 3. If no non-empty selections exist, show `No lines selected to add to chat.` or `No lines selected to add to bookmarks.` and return.
-4. Append the chunk(s) to the target `lineStore` (`src/stateStore/lineStore.ts`) and await `onChunksAdded(newChunks)` if provided (e.g., to reveal the Zolari side panel and sync Chat chips or Bookmarks).
+4. Append the chunk(s) to the target `LineStore` (`src/stateStore/lineStore.ts`) or `BookmarkStore` (`src/stateStore/bookmarkStore.ts`) via internal helper `appendChunksToStore` and await `onChunksAdded(newChunks)` if provided (e.g., to reveal the Zolari side panel and sync Chat chips or Bookmarks).
 5. Log the operation via `logger.info(LOG_SCOPES.CHUNK_SELECTOR, ...)` and wrap execution in `try/catch` to trace unexpected errors via `logger.error(LOG_SCOPES.CHUNK_SELECTOR, ...)`.
 6. Show confirmation feedback (`Added N line(s) to chat.` / `Added N line(s) to bookmarks.`) or an error message on failure.
 

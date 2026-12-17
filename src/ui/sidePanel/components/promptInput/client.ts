@@ -31,11 +31,6 @@ declare global {
 		(window.__hkVsCodeApi = acquireVsCodeApi())) as VsCodeWebviewApi<WebviewToExtensionMessage>;
 	const bootstrap = window.__hkPromptInputBootstrap ?? {};
 	const chatViewEl = document.getElementById('chat-view');
-	const bookmarksViewEl = document.getElementById('bookmarks-view');
-	const bookmarksListEl = document.getElementById('bookmarks-list');
-	const bookmarksEmptyStateEl = document.getElementById('bookmarks-empty-state');
-	const bookmarksCountEl = document.getElementById('bookmarks-count');
-	const clearBookmarksBtn = document.getElementById('clear-bookmarks-btn') as HTMLButtonElement | null;
 	const chatSelectionChipsEl = document.getElementById('chat-selection-chips');
 	const messageList = document.getElementById('message-list');
 	const emptyState = document.getElementById('empty-state');
@@ -186,16 +181,14 @@ declare global {
 		return parts[parts.length - 1] || filePath;
 	}
 
-	/** Formats a 1-based inclusive line range for display in chips and bookmark badges. */
+	/** Formats a 1-based inclusive line range for display in selection chips. */
 	function formatLineRange(startLine: number, endLine: number): string {
 		return startLine === endLine ? `L${startLine}` : `L${startLine}-${endLine}`;
 	}
 
-	/** Switches between the Chat view and Bookmarks view based on the active top bar tab. */
-	function setActivePanelView(actionId: string): void {
-		const showBookmarks = actionId === TOP_BAR_ITEM_IDS.BOOKMARKS;
-		chatViewEl?.classList.toggle('is-hidden', showBookmarks);
-		bookmarksViewEl?.classList.toggle('is-hidden', !showBookmarks);
+	/** Shows or hides the Chat view when the active top bar tab switches to or from Bookmarks. */
+	function setChatViewVisibility(actionId: string): void {
+		chatViewEl?.classList.toggle('is-hidden', actionId === TOP_BAR_ITEM_IDS.BOOKMARKS);
 	}
 
 	/** Renders pending editor selection chips above the prompt composer controls. */
@@ -243,109 +236,6 @@ declare global {
 			chip.appendChild(openBtn);
 			chip.appendChild(removeBtn);
 			chatSelectionChipsEl.appendChild(chip);
-		}
-	}
-
-	/** Renders bookmarked editor line chunks inside the Bookmarks view. */
-	function renderBookmarks(bookmarks: readonly SelectedLineChunk[] | undefined): void {
-		if (!bookmarksListEl) {
-			return;
-		}
-		const items = bookmarks ?? [];
-		const existingCards = bookmarksListEl.querySelectorAll('.hk-bookmark-card');
-		existingCards.forEach((node) => node.remove());
-
-		if (bookmarksCountEl) {
-			bookmarksCountEl.textContent = String(items.length);
-		}
-		if (clearBookmarksBtn) {
-			clearBookmarksBtn.classList.toggle('is-hidden', items.length === 0);
-		}
-
-		if (items.length === 0) {
-			if (bookmarksEmptyStateEl) {
-				bookmarksEmptyStateEl.style.display = '';
-			}
-			return;
-		}
-
-		if (bookmarksEmptyStateEl) {
-			bookmarksEmptyStateEl.style.display = 'none';
-		}
-
-		for (const chunk of items) {
-			const card = document.createElement('article');
-			card.className = 'hk-bookmark-card';
-			card.dataset.chunkId = chunk.id;
-
-			const header = document.createElement('div');
-			header.className = 'hk-bookmark-card-header';
-
-			const openBtn = document.createElement('button');
-			openBtn.type = 'button';
-			openBtn.className = 'hk-bookmark-open-btn';
-			openBtn.title = `Open ${chunk.fileName} (${formatLineRange(chunk.startLine, chunk.endLine)})`;
-			openBtn.addEventListener('click', () => {
-				vscode.postMessage({
-					type: 'openSelection',
-					fileName: chunk.fileName,
-					startLine: chunk.startLine,
-					endLine: chunk.endLine,
-				});
-			});
-
-			const fileSpan = document.createElement('span');
-			fileSpan.className = 'hk-bookmark-file';
-			fileSpan.textContent = getFileBaseName(chunk.fileName);
-
-			const rangeBadge = document.createElement('span');
-			rangeBadge.className = 'hk-bookmark-lines-badge';
-			rangeBadge.textContent = formatLineRange(chunk.startLine, chunk.endLine);
-
-			openBtn.appendChild(fileSpan);
-			openBtn.appendChild(rangeBadge);
-
-			const actions = document.createElement('div');
-			actions.className = 'hk-bookmark-actions';
-
-			const toChatBtn = document.createElement('button');
-			toChatBtn.type = 'button';
-			toChatBtn.className = 'hk-bookmark-action-btn';
-			toChatBtn.title = UI_TEXT.BOOKMARK_ADD_TO_CHAT_TOOLTIP;
-			toChatBtn.textContent = UI_TEXT.BOOKMARK_ADD_TO_CHAT_LABEL;
-			toChatBtn.addEventListener('click', () => {
-				vscode.postMessage({
-					type: 'addBookmarkToChat',
-					chunkId: chunk.id,
-				});
-			});
-
-			const removeBtn = document.createElement('button');
-			removeBtn.type = 'button';
-			removeBtn.className = 'hk-selection-chip-remove';
-			removeBtn.title = UI_TEXT.BOOKMARK_REMOVE_TOOLTIP;
-			removeBtn.setAttribute('aria-label', UI_TEXT.BOOKMARK_REMOVE_TOOLTIP);
-			removeBtn.textContent = '×';
-			removeBtn.addEventListener('click', () => {
-				vscode.postMessage({
-					type: 'removeBookmark',
-					chunkId: chunk.id,
-				});
-			});
-
-			actions.appendChild(toChatBtn);
-			actions.appendChild(removeBtn);
-
-			header.appendChild(openBtn);
-			header.appendChild(actions);
-
-			const codeEl = document.createElement('pre');
-			codeEl.className = 'hk-bookmark-code';
-			codeEl.textContent = chunk.lines.join('\n');
-
-			card.appendChild(header);
-			card.appendChild(codeEl);
-			bookmarksListEl.appendChild(card);
 		}
 	}
 
@@ -482,14 +372,10 @@ declare global {
 		}
 	});
 
-	clearBookmarksBtn?.addEventListener('click', () => {
-		vscode.postMessage({ type: 'clearBookmarks' });
-	});
-
 	window.addEventListener('hk-topbar-tab-change', (event: Event) => {
 		const customEvent = event as CustomEvent<{ actionId?: string }>;
 		if (customEvent.detail?.actionId) {
-			setActivePanelView(customEvent.detail.actionId);
+			setChatViewVisibility(customEvent.detail.actionId);
 		}
 	});
 
@@ -506,8 +392,6 @@ declare global {
 			applyConfig(data.config);
 		} else if (data.type === 'syncChatSelections') {
 			renderChatSelections(data.selections);
-		} else if (data.type === 'syncBookmarks') {
-			renderBookmarks(data.bookmarks);
 		}
 	});
 

@@ -103,6 +103,7 @@ export const LOG_SCOPES = {
 	EXTENSION: 'extension',
 	LOGGER: 'logger',
 	CHUNK_SELECTOR: 'chunkSelector',
+	BOOKMARK_STORE: 'stateStore:bookmarkStore',
 	LAUNCHER: 'ui:launcher',
 	SIDE_PANEL: 'ui:sidePanel',
 } as const;

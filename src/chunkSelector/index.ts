@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { BookmarkStore } from '../stateStore/bookmarkStore';
 import { LineStore } from '../stateStore/lineStore';
 import {
 	ADD_SELECTION_TO_BOOKMARKS_COMMAND,
@@ -8,47 +9,50 @@ import {
 	createAddSelectionToChatHandler,
 } from './storeSelectedLines';
 
+export { BookmarkItem, BookmarkStore } from '../stateStore/bookmarkStore';
 export { LineStore, SelectedLineChunk } from '../stateStore/lineStore';
 export {
 	ADD_SELECTION_TO_BOOKMARKS_COMMAND,
 	ADD_SELECTION_TO_CHAT_COMMAND,
 	OnChunksAddedCallback,
+	SelectionStore,
 	SelectionTarget,
 	extractSelectedLineChunks,
 } from './storeSelectedLines';
 
 export interface ChunkSelectorOptions {
 	chatSelectionStore?: LineStore;
-	bookmarkStore?: LineStore;
+	bookmarkStore?: BookmarkStore;
 	onAddToChat?: OnChunksAddedCallback;
 	onAddToBookmarks?: OnChunksAddedCallback;
 }
 
 export interface ChunkSelectorStores {
 	chatSelectionStore: LineStore;
-	bookmarkStore: LineStore;
+	bookmarkStore: BookmarkStore;
 }
 
 /**
  * Wires up the chunk selector feature by registering {@link ADD_SELECTION_TO_CHAT_COMMAND}
  * and {@link ADD_SELECTION_TO_BOOKMARKS_COMMAND} with `vscode.commands.registerCommand`.
- * Uses provided {@link LineStore} instances or creates session-scoped defaults, attaches
- * all disposables to `context.subscriptions`, and returns both stores.
+ * Uses provided {@link LineStore} / {@link BookmarkStore} instances or creates session-scoped
+ * defaults, attaches all disposables to `context.subscriptions`, and returns both stores.
  *
  * @example
  * const { chatSelectionStore, bookmarkStore } = registerChunkSelector(context, {
- * 	onAddToChat: (chunks) => sidePanel.notifyChatSelectionsUpdated(chunks),
- * 	onAddToBookmarks: (chunks) => sidePanel.notifyBookmarksUpdated(chunks),
+ * 	onAddToChat: () => sidePanel.syncChatSelections(true),
+ * 	onAddToBookmarks: () => sidePanel.syncBookmarks(true),
  * });
  *
  * @see {@link LineStore}
+ * @see {@link BookmarkStore}
  */
 export function registerChunkSelector(
 	context: vscode.ExtensionContext,
 	options: ChunkSelectorOptions = {}
 ): ChunkSelectorStores {
 	const chatSelectionStore = options.chatSelectionStore ?? new LineStore();
-	const bookmarkStore = options.bookmarkStore ?? new LineStore();
+	const bookmarkStore = options.bookmarkStore ?? new BookmarkStore();
 
 	const addToChatDisposable = vscode.commands.registerCommand(
 		ADD_SELECTION_TO_CHAT_COMMAND,
