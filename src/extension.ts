@@ -7,6 +7,7 @@ import {
 	HarnessDiagnosticsChannel,
 	HarnessRegistry,
 	HarnessSessionManager,
+	ZolariIdeMcpServer,
 } from './harness';
 import { ConversationStore } from './stateStore/conversationStore';
 import { registerLauncher } from './ui/launcher';
@@ -52,6 +53,20 @@ export function activate(context: vscode.ExtensionContext) {
 		conversationStore,
 		harnessRegistry,
 		harnessSessionManager,
+	});
+
+	// Start local 127.0.0.1 HTTP MCP server exposing Zolari Bookmarks & VS Code Diagnostics.
+	const ideMcpServer = new ZolariIdeMcpServer({
+		bookmarkStore: sidePanelProvider.getBookmarkStore(),
+		diagnostics: harnessDiagnostics,
+		onBookmarksChanged: () => {
+			sidePanelProvider.syncBookmarks(false);
+		},
+	});
+	context.subscriptions.push(ideMcpServer);
+	harnessSessionManager.setMcpServerProvider(() => ideMcpServer.getMcpServerConfig());
+	void ideMcpServer.start().catch((error: unknown) => {
+		harnessDiagnostics.warn('mcp', 'Failed to start Zolari IDE HTTP MCP server', error);
 	});
 
 	// Initialize persisted conversations and auto-discover local CLIs without blocking activation.

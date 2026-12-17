@@ -5,12 +5,20 @@ import type {
 	MessageStore,
 	ToolCallRecord,
 } from '../stateStore/messageStore';
+import {
+	ArenaRunner,
+	type ArenaProgressEvent,
+	type ArenaRunOptions,
+	type ArenaRunResult,
+} from './arenaRunner';
+import { buildCrossHarnessHandoffDigest } from './crossHarnessHandoff';
 import type { HarnessDiagnosticsChannel } from './harnessDiagnosticsChannel';
 import type { HarnessRegistry } from './harnessRegistry';
 import type {
 	ApprovalResolution,
 	HarnessCapabilities,
 	HarnessId,
+	HarnessMcpServerConfig,
 	HarnessSessionInfo,
 	IHarnessAdapter,
 	NormalizedHarnessEvent,
@@ -70,7 +78,10 @@ export class HarnessSessionManager {
 	private readonly conversationStore: ConversationStore;
 	private readonly diagnostics: HarnessDiagnosticsChannel;
 	private readonly pool = new Map<string, PooledConversationSession>();
+	private readonly pendingHandoffs = new Map<string, string>();
 	private readonly eventEmitter = new vscode.EventEmitter<NormalizedHarnessEvent>();
+	private readonly arenaRunner: ArenaRunner;
+	private mcpServerProvider?: () => HarnessMcpServerConfig | undefined;
 
 	/** Creates a session manager coordinating registry discovery and persisted conversations. */
 	public constructor(
@@ -81,11 +92,29 @@ export class HarnessSessionManager {
 		this.registry = registry;
 		this.conversationStore = conversationStore;
 		this.diagnostics = diagnostics;
+		this.arenaRunner = new ArenaRunner(registry, diagnostics);
+	}
+
+	/** Registers an optional local IDE MCP server provider injected into connected sessions. */
+	public setMcpServerProvider(
+		provider?: () => HarnessMcpServerConfig | undefined
+	): void {
+		this.mcpServerProvider = provider;
 	}
 
 	/** Subscribes to coalesced, normalized harness events across all active sessions. */
 	public onEvent(listener: (event: NormalizedHarnessEvent) => void): vscode.Disposable {
 		return this.eventEmitter.event(listener);
+	}
+
+	/** Subscribes to streaming progress events emitted during Arena Mode comparisons. */
+	public onArenaEvent(listener: (event: ArenaProgressEvent) => void): vscode.Disposable {
+		return this.arenaRunner.onEvent(listener);
+	}
+
+	/** Runs a parallel read-only 2-harness comparison via {@link ArenaRunner}. */
+	public runArenaCompare(options: ArenaRunOptions): Promise<ArenaRunResult> {
+		return this.arenaRunner.runComparison(options);
 	}
 
 	/** Returns the active pooled session snapshot for a conversation, if connected. */
@@ -130,6 +159,7 @@ export class HarnessSessionManager {
 			return this.toSnapshot(existing);
 		}
 
+		const previousHarnessId = existing?.harnessId ?? (thread?.harnessId as HarnessId | undefined);
 		if (existing) {
 			if (existing.activeTurn) {
 				throw new Error(
@@ -137,6 +167,28 @@ export class HarnessSessionManager {
 				);
 			}
 			await this.disposeConversationSession(conversationId);
+		}
+
+		// Synthesize a bounded (~16 KB) cross-harness handoff digest when switching mid-thread.
+		if (
+			previousHarnessId &&
+			previousHarnessId !== targetHarnessId &&
+			thread &&
+			thread.messages.length > 0
+		) {
+			const digest = buildCrossHarnessHandoffDigest({
+				fromHarnessId: previousHarnessId,
+				toHarnessId: targetHarnessId,
+				messages: thread.messages,
+			});
+			if (digest) {
+				this.pendingHandoffs.set(conversationId, digest);
+				this.diagnostics.info(targetHarnessId, 'Prepared cross-harness handoff digest', {
+					conversationId,
+					fromHarnessId: previousHarnessId,
+					digestBytes: Buffer.byteLength(digest, 'utf8'),
+				});
+			}
 		}
 
 		const config = this.registry.getConfig(targetHarnessId);
@@ -154,6 +206,10 @@ export class HarnessSessionManager {
 			});
 
 			let sessionInfo: HarnessSessionInfo;
+			const injectedMcp = capabilities.mcpServerInjection
+				? this.mcpServerProvider?.()
+				: undefined;
+			const mcpServers = injectedMcp ? [injectedMcp] : undefined;
 			const canResume =
 				Boolean(thread?.externalSessionId) &&
 				thread?.harnessId === targetHarnessId &&
@@ -162,7 +218,10 @@ export class HarnessSessionManager {
 
 			if (canResume && thread?.externalSessionId && adapter.resumeSession) {
 				try {
-					sessionInfo = await adapter.resumeSession(thread.externalSessionId, { cwd });
+					sessionInfo = await adapter.resumeSession(thread.externalSessionId, {
+						cwd,
+						mcpServers,
+					});
 					this.diagnostics.info(targetHarnessId, 'Resumed persisted session', {
 						conversationId,
 						externalSessionId: sessionInfo.sessionId,
@@ -173,10 +232,10 @@ export class HarnessSessionManager {
 						'Failed to resume external session; starting a fresh session instead',
 						resumeError
 					);
-					sessionInfo = await adapter.startSession({ cwd });
+					sessionInfo = await adapter.startSession({ cwd, mcpServers });
 				}
 			} else {
-				sessionInfo = await adapter.startSession({ cwd });
+				sessionInfo = await adapter.startSession({ cwd, mcpServers });
 			}
 
 			const pooled: PooledConversationSession = {
@@ -252,7 +311,16 @@ export class HarnessSessionManager {
 			});
 		}
 
-		const { turnId } = await pooled.adapter.sendTurn(pooled.sessionInfo.sessionId, input);
+		// Prepend any pending cross-harness handoff digest on the wire turn without mutating UI history.
+		const pendingDigest = this.pendingHandoffs.get(conversationId);
+		const wireInput: NormalizedTurnInput = pendingDigest
+			? { ...input, text: `${pendingDigest}\n\n${input.text}` }
+			: input;
+		if (pendingDigest) {
+			this.pendingHandoffs.delete(conversationId);
+		}
+
+		const { turnId } = await pooled.adapter.sendTurn(pooled.sessionInfo.sessionId, wireInput);
 		let messageId: string | undefined;
 
 		if (options?.messageStore) {
@@ -358,6 +426,8 @@ export class HarnessSessionManager {
 	public async dispose(): Promise<void> {
 		const ids = [...this.pool.keys()];
 		await Promise.all(ids.map((id) => this.disposeConversationSession(id)));
+		await this.arenaRunner.dispose();
+		this.pendingHandoffs.clear();
 		this.eventEmitter.dispose();
 	}
 

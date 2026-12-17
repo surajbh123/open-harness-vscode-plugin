@@ -64,6 +64,21 @@ export type {
 	JsonRpcNotification,
 	JsonRpcStdioTransportOptions,
 } from './jsonRpcStdioTransport';
+export { ArenaRunner } from './arenaRunner';
+export type {
+	ArenaProgressEvent,
+	ArenaRunOptions,
+	ArenaRunResult,
+	ArenaSide,
+	ArenaSideResult,
+} from './arenaRunner';
+export {
+	MAX_HANDOFF_DIGEST_BYTES,
+	buildCrossHarnessHandoffDigest,
+} from './crossHarnessHandoff';
+export type { HandoffSynthesisInput } from './crossHarnessHandoff';
+export { ZolariIdeMcpServer } from './mcp/zolariIdeMcpServer';
+export type { ZolariIdeMcpServerDeps } from './mcp/zolariIdeMcpServer';
 export {
 	extractAdditionalDirectories,
 	translateToAcpContentBlocks,

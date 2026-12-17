@@ -12,7 +12,7 @@ Bridges the Zolari side-panel webview with `HarnessSessionManager`, `HarnessRegi
 - `dispose()` — disposes event subscriptions, virtual diff provider, and cached diff/approval/question maps.
 - `notifyDiscoveryReady()` — hydrates persisted conversation messages and posts `syncHarnessState` once startup CLI discovery completes.
 - `syncToWebview()` — called on webview `ready`; re-hydrates persisted messages (including in-flight streaming turns), `syncHarnessState`, and any unresolved `toolApprovalRequested` / `agentQuestionRequested` cards.
-- `handleWebviewMessage(message)` — routes `selectHarness`, `setHarnessOption`, `cancelActiveTurn`, `triggerHarnessLogin`, `resolveToolApproval`, `resolveAgentQuestion`, and `openDiffPreview` (opening `vscode.diff` with `zolari-diff:` virtual before/after documents or a `diff` document for unified patches).
+- `handleWebviewMessage(message)` — routes `selectHarness`, `setHarnessOption`, `cancelActiveTurn`, `triggerHarnessLogin`, `resolveToolApproval`, `resolveAgentQuestion`, `openDiffPreview` (opening `vscode.diff` with `zolari-diff:` virtual before/after documents or a `diff` document for unified patches), and `runArenaCompare` (executing `harnessSessionManager.runArenaCompare(...)` and posting both side-by-side Arena results).
 - `handlePromptSubmission(storedMessage)` — persists the user prompt, ensures a connected harness session, dispatches `harnessSessionManager.sendPrompt(...)`, posts `turnStarted`, and records error assistant bubbles on connection/auth failure.
 - Event forwarding (`handleHarnessEvent`):
   - `session.ready` → `syncHarnessState`

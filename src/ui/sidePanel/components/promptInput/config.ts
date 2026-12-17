@@ -250,6 +250,12 @@ export type WebviewToExtensionMessage =
 			base64Data: string;
 			width?: number;
 			height?: number;
+	  }
+	| {
+			type: 'runArenaCompare';
+			leftHarnessId: string;
+			rightHarnessId: string;
+			text: string;
 	  };
 
 export type ExtensionToWebviewMessage =

@@ -11,6 +11,7 @@ Main entry point for the **Zolari** VS Code extension (`activate` and `deactivat
   - `HarnessRegistry` (built-in presets, `zolari.harnesses` overrides, Workspace Trust `.zolari/harnesses.json`, and CLI auto-discovery)
   - `HarnessSessionManager` (session pooling, ~40 ms delta coalescing, and child-process lifecycle management)
 - Register the Zolari Secondary Side Bar view provider via `registerSidePanel(context, { conversationStore, harnessRegistry, harnessSessionManager })` (`src/ui/sidePanel/index.ts`), injecting the harness services for end-to-end streaming chat.
+- Start `ZolariIdeMcpServer` (`src/harness/mcp/zolariIdeMcpServer.ts`) on `127.0.0.1` exposing Zolari Bookmarks & VS Code Diagnostics, register its config provider via `harnessSessionManager.setMcpServerProvider(...)`, sync bookmarks on agent writes, and dispose it via `context.subscriptions`.
 - Kick off non-blocking `conversationStore.initialize().then(() => harnessRegistry.discoverAll()).then(() => sidePanelProvider.notifyHarnessDiscoveryReady())` on activation so discovered CLIs are logged to `"Zolari: Agent Harness"` and immediately synced to the side panel without delaying extension startup.
 - Register commands:
   - `COMMANDS.HELLO_WORLD` (`Zolari.helloWorld`) showing `UI_TEXT.HELLO_WORLD_MESSAGE`

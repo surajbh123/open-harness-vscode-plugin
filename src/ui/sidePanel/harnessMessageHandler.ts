@@ -193,6 +193,14 @@ export class HarnessMessageHandler implements vscode.Disposable {
 				void this.handleOpenDiffPreview(message.toolCallId);
 				return true;
 			}
+			case 'runArenaCompare': {
+				void this.handleRunArenaCompare(
+					message.leftHarnessId as HarnessId,
+					message.rightHarnessId as HarnessId,
+					message.text
+				);
+				return true;
+			}
 			default:
 				return false;
 		}
@@ -284,6 +292,56 @@ export class HarnessMessageHandler implements vscode.Disposable {
 
 			this.recordErrorAssistantMessage(conversationId, targetHarnessId, errMsg);
 			this.postHarnessStateSync();
+		}
+	}
+
+	/** Executes a parallel 2-harness Arena Mode comparison and posts both side results. */
+	private async handleRunArenaCompare(
+		leftHarnessId: HarnessId,
+		rightHarnessId: HarnessId,
+		text: string
+	): Promise<void> {
+		const trimmed = text.trim();
+		if (!trimmed) {
+			return;
+		}
+		const conversationId = await this.ensureActiveConversationId();
+		const result = await this.deps.harnessSessionManager.runArenaCompare({
+			leftHarnessId,
+			rightHarnessId,
+			input: { text: trimmed },
+		});
+
+		for (const side of [result.left, result.right]) {
+			const placeholder = this.deps.messageStore.createAssistantPlaceholder({
+				harnessId: side.harnessId,
+				turnId: `${result.arenaId}-${side.side}`,
+			});
+			if (side.thoughts) {
+				this.deps.messageStore.appendMessageDelta(placeholder.id, 'thought', side.thoughts);
+			}
+			const headerLine = `[Arena ${side.side.toUpperCase()} · ${side.displayName} · ${(side.durationMs / 1000).toFixed(1)}s]\n\n`;
+			this.deps.messageStore.appendMessageDelta(
+				placeholder.id,
+				'text',
+				headerLine + (side.text || '')
+			);
+			if (side.toolCalls.length > 0 || side.usage) {
+				this.deps.messageStore.updateMessageTurnState(placeholder.id, {
+					...(side.toolCalls.length > 0 ? { toolCalls: side.toolCalls } : {}),
+					...(side.usage ? { usage: side.usage } : {}),
+				});
+			}
+			const finalized = this.deps.messageStore.finalizeMessage(
+				placeholder.id,
+				side.status,
+				side.errorMessage
+			);
+			await this.deps.conversationStore.upsertMessage(conversationId, finalized);
+			this.deps.postToWebview({
+				type: 'messageAdded',
+				message: finalized,
+			});
 		}
 	}
 

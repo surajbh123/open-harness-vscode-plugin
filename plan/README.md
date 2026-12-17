@@ -108,6 +108,9 @@ This document outlines the planned and implemented features for the VS Code plug
   - [src/harness/adapters/cursorStreamJsonAdapter.ts](./src/harness/adapters/cursorStreamJsonAdapter.md)
   - [src/harness/harnessRegistry.ts](./src/harness/harnessRegistry.md)
   - [src/harness/harnessSessionManager.ts](./src/harness/harnessSessionManager.md)
+  - [src/harness/mcp/zolariIdeMcpServer.ts](./src/harness/mcp/zolariIdeMcpServer.md)
+  - [src/harness/crossHarnessHandoff.ts](./src/harness/crossHarnessHandoff.md)
+  - [src/harness/arenaRunner.ts](./src/harness/arenaRunner.md)
 - **Central Application Constants**: Single source of truth for extension branding (`APP_NAME`), command IDs, selection targets & labels (`chat`, `bookmarks`), status bar config, side panel IDs, top bar IDs/labels, UI copy, and logger scopes shared across both extension host and webview scripts.
   - [src/constants.ts](./src/constants.md)
 - **Development Logger (Stripped in Production)**: Structured dev-only logger for tracing execution and errors, automatically removed in final production builds via `esbuild`.
