@@ -1,3 +1,4 @@
+import { SIDE_PANEL } from '../../../../constants';
 import type {
 	TopBarConfig,
 	TopBarExtensionToWebviewMessage,
@@ -30,7 +31,10 @@ declare global {
 	const titleEl = document.getElementById('hk-topbar-title');
 	const actionsEl = document.getElementById('hk-topbar-actions');
 
-	let currentTopBarConfig: TopBarConfig = bootstrap.config ?? { title: 'Zolari', items: [] };
+	let currentTopBarConfig: TopBarConfig = bootstrap.config ?? {
+		title: SIDE_PANEL.TITLE,
+		items: [],
+	};
 	const topBarIcons: Record<string, string> = bootstrap.icons ?? {};
 
 	/** Resolves an icon key or raw SVG string into SVG markup for a top bar button. */
@@ -81,7 +85,7 @@ declare global {
 	function renderTopBar(config: TopBarConfig): void {
 		currentTopBarConfig = config;
 		if (titleEl) {
-			titleEl.textContent = config.title || 'Zolari';
+			titleEl.textContent = config.title || SIDE_PANEL.TITLE;
 		}
 		if (!actionsEl) {
 			return;

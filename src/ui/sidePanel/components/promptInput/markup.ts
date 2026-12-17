@@ -1,3 +1,4 @@
+import { UI_TEXT } from '../../../../constants';
 import { DEFAULT_PROMPT_INPUT_CONFIG, PromptInputConfig, PromptOptionItem } from './config';
 import { getPromptInputIconSvg } from './icons';
 
@@ -63,7 +64,7 @@ export function getPromptInputMarkup(
 	return `
 	<div id="chat-view" class="hk-panel-view">
 		<main id="message-list" class="hk-messages" aria-live="polite">
-			<div id="empty-state" class="hk-empty-state">No messages yet. Type below and press Enter to send.</div>
+			<div id="empty-state" class="hk-empty-state">${escapeHtml(UI_TEXT.EMPTY_MESSAGES)}</div>
 		</main>
 		<section class="hk-composer-wrapper">
 			<div class="hk-composer-outer">
@@ -88,7 +89,7 @@ export function getPromptInputMarkup(
 						<div id="footer-left-options" class="hk-footer-left">${footerLeftHtml}</div>
 						<div class="hk-footer-right">
 							<div id="footer-right-actions" class="hk-footer-right">${footerRightHtml}</div>
-							<button type="submit" id="send-button" class="hk-send-btn" title="Send message" aria-label="Send message" disabled>
+							<button type="submit" id="send-button" class="hk-send-btn" title="${escapeHtml(UI_TEXT.SEND_MESSAGE_TOOLTIP)}" aria-label="${escapeHtml(UI_TEXT.SEND_MESSAGE_TOOLTIP)}" disabled>
 								${getPromptInputIconSvg('arrow-up')}
 							</button>
 						</div>
@@ -97,16 +98,16 @@ export function getPromptInputMarkup(
 			</div>
 		</section>
 	</div>
-	<section id="bookmarks-view" class="hk-panel-view hk-bookmarks-view is-hidden" aria-label="Bookmarks">
+	<section id="bookmarks-view" class="hk-panel-view hk-bookmarks-view is-hidden" aria-label="${escapeHtml(UI_TEXT.BOOKMARKS_TITLE)}">
 		<div class="hk-bookmarks-header">
 			<div class="hk-bookmarks-title-group">
-				<span class="hk-bookmarks-title">Bookmarks</span>
+				<span class="hk-bookmarks-title">${escapeHtml(UI_TEXT.BOOKMARKS_TITLE)}</span>
 				<span id="bookmarks-count" class="hk-bookmarks-count">0</span>
 			</div>
-			<button type="button" id="clear-bookmarks-btn" class="hk-bookmarks-clear is-hidden" title="Clear all bookmarks">Clear all</button>
+			<button type="button" id="clear-bookmarks-btn" class="hk-bookmarks-clear is-hidden" title="${escapeHtml(UI_TEXT.BOOKMARKS_CLEAR_ALL_TOOLTIP)}">${escapeHtml(UI_TEXT.BOOKMARKS_CLEAR_ALL)}</button>
 		</div>
 		<div id="bookmarks-list" class="hk-bookmarks-list" aria-live="polite">
-			<div id="bookmarks-empty-state" class="hk-empty-state">No bookmarks yet. Select lines in an editor, right-click, and choose Zolari &rarr; Add Selection to Bookmarks.</div>
+			<div id="bookmarks-empty-state" class="hk-empty-state">${escapeHtml(UI_TEXT.BOOKMARKS_EMPTY)}</div>
 		</div>
 	</section>`;
 }

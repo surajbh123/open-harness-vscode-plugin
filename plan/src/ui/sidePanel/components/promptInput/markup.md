@@ -4,7 +4,7 @@
 Generates the HTML structure for the scrollable message list and bottom-pinned prompt composer card from a declarative `PromptInputConfig`.
 
 ## Exports
-- `getPromptInputMarkup(config?: PromptInputConfig): string` — builds the HTML fragment (defaulting to `DEFAULT_PROMPT_INPUT_CONFIG`) containing:
+- `getPromptInputMarkup(config?: PromptInputConfig): string` — builds the HTML fragment (defaulting to `DEFAULT_PROMPT_INPUT_CONFIG`, with static labels, tooltips, and empty-state copy sourced from `UI_TEXT` in `src/constants.ts`) containing:
   - `#chat-view` (`.hk-panel-view`) wrapping:
     - `#message-list` with `#empty-state`.
     - `#hint-bar` (optional status dot, `#hint-text`, `#hint-shortcut`).

@@ -1,0 +1,108 @@
+/**
+ * Central application constants for Zolari.
+ *
+ * Kept free of `vscode` and Node-only imports so both extension host modules
+ * and browser-bundled webview scripts can share a single source of truth.
+ * Note: VS Code requires static string literals in `package.json` for contributed
+ * command, menu, and view IDs, so changes to those IDs here must also be mirrored
+ * in `package.json`.
+ */
+
+/** Display name of the extension shown across the status bar, side panel, logs, and notifications. */
+export const APP_NAME = 'Zolari';
+
+/** Filename for the development log file written inside `context.logUri`. */
+export const DEV_LOG_FILE_NAME = 'zolari-dev.log';
+
+/** Extension and VS Code command identifiers (extension commands must match `package.json`). */
+export const COMMANDS = {
+	HELLO_WORLD: 'Zolari.helloWorld',
+	ADD_SELECTION_TO_CHAT: 'Zolari.addSelectionToChat',
+	ADD_SELECTION_TO_BOOKMARKS: 'Zolari.addSelectionToBookmarks',
+	OPEN_WINDOW: 'Zolari.openWindow',
+	CLOSE_AUXILIARY_BAR: 'workbench.action.closeAuxiliaryBar',
+} as const;
+
+/** Destination identifiers for captured editor selections. */
+export const SELECTION_TARGETS = {
+	CHAT: 'chat',
+	BOOKMARKS: 'bookmarks',
+} as const;
+
+/** Union of valid selection destination identifiers. */
+export type SelectionTarget = (typeof SELECTION_TARGETS)[keyof typeof SELECTION_TARGETS];
+
+/** User-facing lowercase labels for each selection destination used in notifications and logs. */
+export const SELECTION_TARGET_LABELS: Record<SelectionTarget, string> = {
+	[SELECTION_TARGETS.CHAT]: 'chat',
+	[SELECTION_TARGETS.BOOKMARKS]: 'bookmarks',
+};
+
+/** Status bar launcher identifiers, priority, and display text. */
+export const STATUS_BAR = {
+	ID: 'Zolari.statusBar',
+	PRIORITY: 200,
+	NAME: APP_NAME,
+	TEXT: APP_NAME,
+	TOOLTIP: `Toggle ${APP_NAME}`,
+	TOGGLE_ERROR_MESSAGE: `Failed to toggle ${APP_NAME}.`,
+} as const;
+
+const SIDE_PANEL_VIEW_ID = 'Zolari.sidePanelView';
+
+/** Secondary Side Bar container/view identifiers and related commands. */
+export const SIDE_PANEL = {
+	CONTAINER_ID: 'zolari-side-panel',
+	VIEW_ID: SIDE_PANEL_VIEW_ID,
+	FOCUS_COMMAND: `${SIDE_PANEL_VIEW_ID}.focus`,
+	CLOSE_COMMAND: COMMANDS.CLOSE_AUXILIARY_BAR,
+	TITLE: APP_NAME,
+} as const;
+
+/** Top bar item identifiers shared across config, side panel host, and webview scripts. */
+export const TOP_BAR_ITEM_IDS = {
+	NEW_CHAT: 'new-chat',
+	DIVIDER_PRIMARY: 'divider-primary',
+	CHAT: SELECTION_TARGETS.CHAT,
+	HISTORY: 'history',
+	BOOKMARKS: SELECTION_TARGETS.BOOKMARKS,
+	CLOUD: 'cloud',
+	MORE: 'more',
+} as const;
+
+/** Display labels and tooltips for top bar items. */
+export const TOP_BAR_LABELS = {
+	NEW_CHAT: 'New chat',
+	CHAT: 'Chat',
+	HISTORY: 'History',
+	BOOKMARKS: 'Bookmarks',
+	CLOUD: 'Cloud',
+	MORE: 'More actions',
+} as const;
+
+/** Centralized UI text copy for the prompt composer, bookmarks view, and notifications. */
+export const UI_TEXT = {
+	HELLO_WORLD_MESSAGE: `Hello World from ${APP_NAME}!`,
+	DEFAULT_PLACEHOLDER: 'Describe what to build',
+	HEADER_HINT_TEXT: 'Click "+ Add" to attach sample code chips',
+	HEADER_HINT_SHORTCUT: '⌘K',
+	EMPTY_MESSAGES: 'No messages yet. Type below and press Enter to send.',
+	BOOKMARKS_TITLE: TOP_BAR_LABELS.BOOKMARKS,
+	BOOKMARKS_CLEAR_ALL: 'Clear all',
+	BOOKMARKS_CLEAR_ALL_TOOLTIP: 'Clear all bookmarks',
+	BOOKMARKS_EMPTY: `No bookmarks yet. Select lines in an editor, right-click, and choose ${APP_NAME} → Add Selection to ${TOP_BAR_LABELS.BOOKMARKS}.`,
+	BOOKMARK_ADD_TO_CHAT_LABEL: `+ ${TOP_BAR_LABELS.CHAT}`,
+	BOOKMARK_ADD_TO_CHAT_TOOLTIP: `Add this bookmark to ${TOP_BAR_LABELS.CHAT}`,
+	BOOKMARK_REMOVE_TOOLTIP: 'Remove bookmark',
+	SELECTION_REMOVE_TOOLTIP: 'Remove selection',
+	SEND_MESSAGE_TOOLTIP: 'Send message',
+} as const;
+
+/** Structured logger scope identifiers used across extension modules. */
+export const LOG_SCOPES = {
+	EXTENSION: 'extension',
+	LOGGER: 'logger',
+	CHUNK_SELECTOR: 'chunkSelector',
+	LAUNCHER: 'ui:launcher',
+	SIDE_PANEL: 'ui:sidePanel',
+} as const;

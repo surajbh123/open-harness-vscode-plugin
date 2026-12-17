@@ -1,13 +1,14 @@
 import * as vscode from 'vscode';
+import { LOG_SCOPES, SIDE_PANEL } from '../../constants';
 import { LineStore } from '../../stateStore/lineStore';
 import { MessageStore } from '../../stateStore/messageStore';
 import { logger } from '../../utils/logger/logger';
 import { ZolariSidePanelProvider } from './sidePanelProvider';
 
-export const SIDE_PANEL_CONTAINER_ID = 'zolari-side-panel';
-export const SIDE_PANEL_VIEW_ID = 'Zolari.sidePanelView';
-export const SIDE_PANEL_FOCUS_COMMAND = `${SIDE_PANEL_VIEW_ID}.focus`;
-export const SIDE_PANEL_CLOSE_COMMAND = 'workbench.action.closeAuxiliaryBar';
+export const SIDE_PANEL_CONTAINER_ID = SIDE_PANEL.CONTAINER_ID;
+export const SIDE_PANEL_VIEW_ID = SIDE_PANEL.VIEW_ID;
+export const SIDE_PANEL_FOCUS_COMMAND = SIDE_PANEL.FOCUS_COMMAND;
+export const SIDE_PANEL_CLOSE_COMMAND = SIDE_PANEL.CLOSE_COMMAND;
 
 let activeSidePanelProvider: ZolariSidePanelProvider | undefined;
 
@@ -76,7 +77,7 @@ export function registerSidePanel(
 			}
 		},
 	});
-	logger.debug('ui:sidePanel', 'Registered Zolari side panel provider', {
+	logger.debug(LOG_SCOPES.SIDE_PANEL, 'Registered Zolari side panel provider', {
 		containerId: SIDE_PANEL_CONTAINER_ID,
 		viewId: SIDE_PANEL_VIEW_ID,
 	});
@@ -86,7 +87,7 @@ export function registerSidePanel(
 
 /** Opens VS Code's Secondary Side Bar if collapsed and focuses the Zolari view tab. */
 export async function openSidePanel(): Promise<void> {
-	logger.debug('ui:sidePanel', 'Opening Zolari side panel', {
+	logger.debug(LOG_SCOPES.SIDE_PANEL, 'Opening Zolari side panel', {
 		command: SIDE_PANEL_FOCUS_COMMAND,
 	});
 	await vscode.commands.executeCommand(SIDE_PANEL_FOCUS_COMMAND);
@@ -94,7 +95,7 @@ export async function openSidePanel(): Promise<void> {
 
 /** Closes VS Code's Secondary Side Bar hosting the Zolari view. */
 export async function closeSidePanel(): Promise<void> {
-	logger.debug('ui:sidePanel', 'Closing Zolari side panel', {
+	logger.debug(LOG_SCOPES.SIDE_PANEL, 'Closing Zolari side panel', {
 		command: SIDE_PANEL_CLOSE_COMMAND,
 	});
 	await vscode.commands.executeCommand(SIDE_PANEL_CLOSE_COMMAND);

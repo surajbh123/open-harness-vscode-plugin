@@ -4,10 +4,10 @@
 Feature entry point for the Zolari **Secondary Side Bar** panel. Registers the Zolari `WebviewViewProvider` with a session-scoped `MessageStore` and exposes helpers to programmatically open, close, and toggle the side panel when triggered by the plugin launcher (`src/ui/launcher/index.ts`).
 
 ## Exports
-- `SIDE_PANEL_CONTAINER_ID = 'zolari-side-panel'` — view container ID under `contributes.viewsContainers.secondarySidebar` in `package.json` (alphanumeric, `_`, and `-` only per VS Code's container ID schema).
-- `SIDE_PANEL_VIEW_ID = 'Zolari.sidePanelView'` — webview view ID under `contributes.views['zolari-side-panel']` in `package.json`.
-- `SIDE_PANEL_FOCUS_COMMAND = 'Zolari.sidePanelView.focus'` — VS Code's auto-generated focus command for `SIDE_PANEL_VIEW_ID`.
-- `SIDE_PANEL_CLOSE_COMMAND = 'workbench.action.closeAuxiliaryBar'` — VS Code's built-in command to close the Secondary Side Bar.
+- `SIDE_PANEL_CONTAINER_ID` — sourced from `SIDE_PANEL.CONTAINER_ID` (`'zolari-side-panel'`, `src/constants.ts`, matching `contributes.viewsContainers.secondarySidebar` in `package.json`).
+- `SIDE_PANEL_VIEW_ID` — sourced from `SIDE_PANEL.VIEW_ID` (`'Zolari.sidePanelView'`, `src/constants.ts`, matching `contributes.views['zolari-side-panel']` in `package.json`).
+- `SIDE_PANEL_FOCUS_COMMAND` — sourced from `SIDE_PANEL.FOCUS_COMMAND` (`'Zolari.sidePanelView.focus'`, VS Code's auto-generated focus command for `SIDE_PANEL_VIEW_ID`).
+- `SIDE_PANEL_CLOSE_COMMAND` — sourced from `SIDE_PANEL.CLOSE_COMMAND` (`'workbench.action.closeAuxiliaryBar'`, VS Code's built-in command to close the Secondary Side Bar).
 - `SidePanelOptions` — optional `{ chatSelectionStore?: LineStore; bookmarkStore?: LineStore }` passed to `registerSidePanel`.
 - `registerSidePanel(context: vscode.ExtensionContext, options?: SidePanelOptions): ZolariSidePanelProvider` — instantiates a session-scoped `MessageStore` and `ZolariSidePanelProvider` (passing optional `chatSelectionStore` and `bookmarkStore`), tracks the active provider instance for visibility checks, registers the provider via `vscode.window.registerWebviewViewProvider`, attaches cleanup disposables to `context.subscriptions`, and returns the provider instance.
 - `openSidePanel(): Promise<void>` — reveals the Secondary Side Bar (if collapsed) and switches focus to the Zolari view tab via `vscode.commands.executeCommand(SIDE_PANEL_FOCUS_COMMAND)`.
@@ -23,7 +23,7 @@ Feature entry point for the Zolari **Secondary Side Bar** panel. Registers the Z
 1. Instantiate a session-scoped `new MessageStore()` (`src/stateStore/messageStore.ts`) and pass it to `new ZolariSidePanelProvider(context.extensionUri, messageStore)`.
 2. Register the provider with `vscode.window.registerWebviewViewProvider(SIDE_PANEL_VIEW_ID, provider, { webviewOptions: { retainContextWhenHidden: true } })` so UI state is preserved when the user switches to another tab in the Secondary Side Bar (e.g., `Chat`).
 3. Track the registered `provider` in a module-scoped `activeSidePanelProvider` reference (cleared on disposal) and push both the provider registration and cleanup disposable onto `context.subscriptions`.
-4. Log registration via `logger.debug('ui:sidePanel', ...)` (`src/utils/logger/logger.ts`).
+4. Log registration via `logger.debug(LOG_SCOPES.SIDE_PANEL, ...)` (`src/utils/logger/logger.ts`).
 5. Provide `openSidePanel()`, `closeSidePanel()`, and `toggleSidePanel()` for the launcher (`Zolari.openWindow`) and any future commands to open, close, or toggle the Zolari side panel in the Secondary Side Bar.
 
 ## Notes & Edge Cases

@@ -1,3 +1,4 @@
+import { UI_TEXT } from '../../../../constants';
 import { SelectedLineChunk } from '../../../../stateStore/lineStore';
 import { PromptOptionValue, UserMessage } from '../../../../stateStore/messageStore';
 
@@ -70,10 +71,10 @@ export type ExtensionToWebviewMessage =
 	| { type: 'syncBookmarks'; bookmarks: readonly SelectedLineChunk[] };
 
 export const DEFAULT_PROMPT_INPUT_CONFIG: PromptInputConfig = {
-	placeholder: 'Describe what to build',
+	placeholder: UI_TEXT.DEFAULT_PLACEHOLDER,
 	headerHint: {
-		text: 'Click "+ Add" to attach sample code chips',
-		shortcut: '⌘K',
+		text: UI_TEXT.HEADER_HINT_TEXT,
+		shortcut: UI_TEXT.HEADER_HINT_SHORTCUT,
 		showStatusDot: true,
 	},
 	topOptions: [

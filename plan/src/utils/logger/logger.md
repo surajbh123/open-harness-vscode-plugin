@@ -16,9 +16,9 @@ Lightweight development logger for **Zolari** to trace execution flow and diagno
 ## API
 - `initLogger(context: vscode.ExtensionContext): void`
   - In dev mode only:
-    - Creates a VS Code Output Channel (`Zolari`) and registers it in `context.subscriptions` for disposal on deactivate.
-    - Ensures `context.logUri` directory exists and initializes `<context.logUri>/zolari-dev.log` for appending log entries. If directory creation fails, file logging is disabled gracefully (Output Channel + console still work).
-    - Logs `Development logger initialized` with the resolved `logFilePath`.
+    - Creates a VS Code Output Channel using `APP_NAME` (`'Zolari'`, `src/constants.ts`) and registers it in `context.subscriptions` for disposal on deactivate.
+    - Ensures `context.logUri` directory exists and initializes `<context.logUri>/<DEV_LOG_FILE_NAME>` (`zolari-dev.log`, `src/constants.ts`) for appending log entries. If directory creation fails, file logging is disabled gracefully (Output Channel + console still work).
+    - Logs `Development logger initialized` under `LOG_SCOPES.LOGGER` with the resolved `logFilePath`.
   - File write errors are caught internally so logging never interrupts extension commands.
 - `logger.debug(scope: string, message: string, data?: unknown): void`
 - `logger.info(scope: string, message: string, data?: unknown): void`

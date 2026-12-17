@@ -1,8 +1,9 @@
 import * as vscode from 'vscode';
+import { LOG_SCOPES, STATUS_BAR } from '../../constants';
 import { logger } from '../../utils/logger/logger';
 
-export const STATUS_BAR_ITEM_ID = 'Zolari.statusBar';
-export const STATUS_BAR_PRIORITY = 200;
+export const STATUS_BAR_ITEM_ID = STATUS_BAR.ID;
+export const STATUS_BAR_PRIORITY = STATUS_BAR.PRIORITY;
 
 /**
  * Creates, configures, and displays the bottom-right Zolari status bar launcher item
@@ -20,16 +21,16 @@ export function createLauncherStatusBarItem(commandId?: string): vscode.StatusBa
 		STATUS_BAR_PRIORITY
 	);
 
-	statusBarItem.name = 'Zolari';
-	statusBarItem.text = 'Zolari';
-	statusBarItem.tooltip = 'Toggle Zolari';
+	statusBarItem.name = STATUS_BAR.NAME;
+	statusBarItem.text = STATUS_BAR.TEXT;
+	statusBarItem.tooltip = STATUS_BAR.TOOLTIP;
 
 	if (commandId) {
 		statusBarItem.command = commandId;
 	}
 
 	statusBarItem.show();
-	logger.debug('ui:launcher', 'Created Zolari status bar launcher item', {
+	logger.debug(LOG_SCOPES.LAUNCHER, 'Created Zolari status bar launcher item', {
 		id: STATUS_BAR_ITEM_ID,
 		priority: STATUS_BAR_PRIORITY,
 		commandId,

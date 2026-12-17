@@ -12,13 +12,13 @@ Defines the declarative configuration types, webview ↔ extension message proto
 - `TopBarExtensionToWebviewMessage`:
   - `{ type: 'updateTopBarConfig'; config: TopBarConfig }`
   - `{ type: 'setTopBarActiveItem'; actionId: string }`
-- `DEFAULT_TOP_BAR_CONFIG: TopBarConfig`:
-  - `title`: `'Zolari'`
+- `DEFAULT_TOP_BAR_CONFIG: TopBarConfig` (values sourced from `SIDE_PANEL`, `TOP_BAR_ITEM_IDS`, and `TOP_BAR_LABELS` in `src/constants.ts`):
+  - `title`: `SIDE_PANEL.TITLE` (`'Zolari'`)
   - `items`:
-    - `new-chat` (`action`, `plus` icon, tooltip `'New chat'`)
-    - `divider-primary` (`divider`)
-    - `chat` (`tab`, `chat` icon, tooltip `'Chat'`, `active: true`)
-    - `history` (`tab`, `history` icon, tooltip `'History'`, `active: false`)
-    - `bookmarks` (`tab`, `bookmark` icon, tooltip `'Bookmarks'`, `active: false`)
-    - `cloud` (`tab`, `cloud` icon, tooltip `'Cloud'`, `active: false`)
-    - `more` (`action`, `more` icon, tooltip `'More actions'`)
+    - `TOP_BAR_ITEM_IDS.NEW_CHAT` (`'new-chat'`, `action`, `plus` icon, tooltip `TOP_BAR_LABELS.NEW_CHAT`)
+    - `TOP_BAR_ITEM_IDS.DIVIDER_PRIMARY` (`'divider-primary'`, `divider`)
+    - `TOP_BAR_ITEM_IDS.CHAT` (`'chat'`, `tab`, `chat` icon, tooltip `TOP_BAR_LABELS.CHAT`, `active: true`)
+    - `TOP_BAR_ITEM_IDS.HISTORY` (`'history'`, `tab`, `history` icon, tooltip `TOP_BAR_LABELS.HISTORY`, `active: false`)
+    - `TOP_BAR_ITEM_IDS.BOOKMARKS` (`'bookmarks'`, `tab`, `bookmark` icon, tooltip `TOP_BAR_LABELS.BOOKMARKS`, `active: false`)
+    - `TOP_BAR_ITEM_IDS.CLOUD` (`'cloud'`, `tab`, `cloud` icon, tooltip `TOP_BAR_LABELS.CLOUD`, `active: false`)
+    - `TOP_BAR_ITEM_IDS.MORE` (`'more'`, `action`, `more` icon, tooltip `TOP_BAR_LABELS.MORE`)

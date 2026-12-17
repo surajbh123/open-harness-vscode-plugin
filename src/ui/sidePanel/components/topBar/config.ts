@@ -1,3 +1,5 @@
+import { SIDE_PANEL, TOP_BAR_ITEM_IDS, TOP_BAR_LABELS } from '../../../../constants';
+
 export type TopBarItemVariant = 'action' | 'tab' | 'toggle' | 'divider';
 
 export interface TopBarItem {
@@ -26,57 +28,57 @@ export type TopBarExtensionToWebviewMessage =
 	| { type: 'setTopBarActiveItem'; actionId: string };
 
 export const DEFAULT_TOP_BAR_CONFIG: TopBarConfig = {
-	title: 'Zolari',
+	title: SIDE_PANEL.TITLE,
 	items: [
 		{
-			id: 'new-chat',
+			id: TOP_BAR_ITEM_IDS.NEW_CHAT,
 			variant: 'action',
 			icon: 'plus',
-			tooltip: 'New chat',
+			tooltip: TOP_BAR_LABELS.NEW_CHAT,
 			enabled: true,
 		},
 		{
-			id: 'divider-primary',
+			id: TOP_BAR_ITEM_IDS.DIVIDER_PRIMARY,
 			variant: 'divider',
 			enabled: true,
 		},
 		{
-			id: 'chat',
+			id: TOP_BAR_ITEM_IDS.CHAT,
 			variant: 'tab',
 			icon: 'chat',
-			tooltip: 'Chat',
+			tooltip: TOP_BAR_LABELS.CHAT,
 			active: true,
 			enabled: true,
 		},
 		{
-			id: 'history',
+			id: TOP_BAR_ITEM_IDS.HISTORY,
 			variant: 'tab',
 			icon: 'history',
-			tooltip: 'History',
+			tooltip: TOP_BAR_LABELS.HISTORY,
 			active: false,
 			enabled: true,
 		},
 		{
-			id: 'bookmarks',
+			id: TOP_BAR_ITEM_IDS.BOOKMARKS,
 			variant: 'tab',
 			icon: 'bookmark',
-			tooltip: 'Bookmarks',
+			tooltip: TOP_BAR_LABELS.BOOKMARKS,
 			active: false,
 			enabled: true,
 		},
 		{
-			id: 'cloud',
+			id: TOP_BAR_ITEM_IDS.CLOUD,
 			variant: 'tab',
 			icon: 'cloud',
-			tooltip: 'Cloud',
+			tooltip: TOP_BAR_LABELS.CLOUD,
 			active: false,
 			enabled: true,
 		},
 		{
-			id: 'more',
+			id: TOP_BAR_ITEM_IDS.MORE,
 			variant: 'action',
 			icon: 'more',
-			tooltip: 'More actions',
+			tooltip: TOP_BAR_LABELS.MORE,
 			enabled: true,
 		},
 	],

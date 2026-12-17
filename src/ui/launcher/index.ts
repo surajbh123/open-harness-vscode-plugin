@@ -1,9 +1,10 @@
 import * as vscode from 'vscode';
+import { COMMANDS, LOG_SCOPES, STATUS_BAR } from '../../constants';
 import { logger } from '../../utils/logger/logger';
 import { toggleSidePanel } from '../sidePanel';
 import { createLauncherStatusBarItem } from './statusBar';
 
-export const OPEN_WINDOW_COMMAND = 'Zolari.openWindow';
+export const OPEN_WINDOW_COMMAND = COMMANDS.OPEN_WINDOW;
 
 export {
 	STATUS_BAR_ITEM_ID,
@@ -24,11 +25,11 @@ export {
 export function registerLauncher(context: vscode.ExtensionContext): vscode.StatusBarItem {
 	const commandDisposable = vscode.commands.registerCommand(OPEN_WINDOW_COMMAND, async () => {
 		try {
-			logger.info('ui:launcher', 'Zolari launcher triggered');
+			logger.info(LOG_SCOPES.LAUNCHER, 'Zolari launcher triggered');
 			await toggleSidePanel();
 		} catch (error) {
-			logger.error('ui:launcher', 'Failed to handle Zolari launcher command', error);
-			vscode.window.showErrorMessage('Failed to toggle Zolari.');
+			logger.error(LOG_SCOPES.LAUNCHER, 'Failed to handle Zolari launcher command', error);
+			vscode.window.showErrorMessage(STATUS_BAR.TOGGLE_ERROR_MESSAGE);
 		}
 	});
 

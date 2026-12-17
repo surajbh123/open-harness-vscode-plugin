@@ -18,8 +18,8 @@ Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI insid
 - `getMessageStore(): MessageStore` — returns the session-scoped `MessageStore` backing this side panel.
 - `getChatSelectionStore(): LineStore` — returns the session-scoped `LineStore` holding pending chat selection chips.
 - `getBookmarkStore(): LineStore` — returns the session-scoped `LineStore` holding bookmarked line chunks.
-- `syncChatSelections(focusChatTab?: boolean): void` — optionally switches the active top bar tab to `'chat'` (default `true`) and posts `{ type: 'syncChatSelections', selections }` to the active webview.
-- `syncBookmarks(focusBookmarksTab?: boolean): void` — optionally switches the active top bar tab to `'bookmarks'` (default `true`) and posts `{ type: 'syncBookmarks', bookmarks }` to the active webview.
+- `syncChatSelections(focusChatTab?: boolean): void` — optionally switches the active top bar tab to `TOP_BAR_ITEM_IDS.CHAT` (`'chat'`, `src/constants.ts`, default `true`) and posts `{ type: 'syncChatSelections', selections }` to the active webview.
+- `syncBookmarks(focusBookmarksTab?: boolean): void` — optionally switches the active top bar tab to `TOP_BAR_ITEM_IDS.BOOKMARKS` (`'bookmarks'`, `src/constants.ts`, default `true`) and posts `{ type: 'syncBookmarks', bookmarks }` to the active webview.
 - `getTopBarConfig(): TopBarConfig` — returns the active declarative top bar configuration.
 - `isVisible(): boolean` — returns whether the Zolari side panel webview (`this.webviewView?.visible`) is currently visible.
 - `updatePromptInputConfig(config: PromptInputConfig): void` — updates `promptInputConfig` and posts `{ type: 'updateConfig', config }` to the active webview so toolbar options can be added, removed, or toggled at runtime.
@@ -33,7 +33,7 @@ Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI insid
 - `private postChatSelectionsSync(): void` — posts pending chat selection chunks from `chatSelectionStore.getChunks()` to the active webview.
 - `private postBookmarksSync(): void` — posts bookmarked line chunks from `bookmarkStore.getChunks()` to the active webview.
 - `private postToWebview(message: SidePanelExtensionToWebviewMessage): void` — typed wrapper that posts a message to `webviewView.webview` when active.
-- `private getHtmlForWebview(webview: vscode.Webview): string` — builds the full-height flex HTML shell with a strict CSP, VS Code theme CSS variables, and the embedded `topBar` and `promptInput` components.
+- `private getHtmlForWebview(webview: vscode.Webview): string` — builds the full-height flex HTML shell with `<title>${SIDE_PANEL.TITLE}</title>` (`src/constants.ts`), a strict CSP, VS Code theme CSS variables, and the embedded `topBar` and `promptInput` components.
 - `private createNonce(): string` — generates a cryptographically random 32-character nonce via `crypto.randomBytes(16).toString('hex')` for the Content Security Policy.
 
 ## Behavior

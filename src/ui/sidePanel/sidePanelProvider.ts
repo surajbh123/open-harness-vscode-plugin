@@ -1,5 +1,6 @@
 import * as crypto from 'crypto';
 import * as vscode from 'vscode';
+import { LOG_SCOPES, SIDE_PANEL, TOP_BAR_ITEM_IDS } from '../../constants';
 import { LineStore } from '../../stateStore/lineStore';
 import { MessageStore } from '../../stateStore/messageStore';
 import { logger } from '../../utils/logger/logger';
@@ -87,7 +88,7 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 	/** Switches to the Chat tab and syncs attached selection chips to the webview. */
 	public syncChatSelections(focusChatTab = true): void {
 		if (focusChatTab) {
-			this.setTopBarActiveItem('chat');
+			this.setTopBarActiveItem(TOP_BAR_ITEM_IDS.CHAT);
 		}
 		this.postChatSelectionsSync();
 	}
@@ -95,7 +96,7 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 	/** Switches to the Bookmarks tab and syncs stored bookmarks to the webview. */
 	public syncBookmarks(focusBookmarksTab = true): void {
 		if (focusBookmarksTab) {
-			this.setTopBarActiveItem('bookmarks');
+			this.setTopBarActiveItem(TOP_BAR_ITEM_IDS.BOOKMARKS);
 		}
 		this.postBookmarksSync();
 	}
@@ -167,10 +168,10 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 		webviewView.onDidDispose(() => {
 			messageSubscription.dispose();
 			this.webviewView = undefined;
-			logger.debug('ui:sidePanel', 'Zolari side panel view disposed');
+			logger.debug(LOG_SCOPES.SIDE_PANEL, 'Zolari side panel view disposed');
 		});
 
-		logger.info('ui:sidePanel', 'Zolari side panel view resolved');
+		logger.info(LOG_SCOPES.SIDE_PANEL, 'Zolari side panel view resolved');
 	}
 
 	/**
@@ -214,7 +215,7 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 					this.chatSelectionStore.clearChunks();
 					this.postChatSelectionsSync();
 				}
-				logger.info('ui:sidePanel', 'Stored side panel message', {
+				logger.info(LOG_SCOPES.SIDE_PANEL, 'Stored side panel message', {
 					id: storedMessage.id,
 					text: storedMessage.text,
 					totalMessages: this.messageStore.getMessages().length,
@@ -262,7 +263,7 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 				break;
 			}
 			case 'optionAction': {
-				logger.debug('ui:sidePanel', 'Side panel option action', {
+				logger.debug(LOG_SCOPES.SIDE_PANEL, 'Side panel option action', {
 					optionId: message.optionId,
 					value: message.value,
 				});
@@ -270,7 +271,7 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 			}
 			case 'topBarAction': {
 				this.syncTopBarItemState(message.actionId, message.active);
-				logger.debug('ui:sidePanel', 'Side panel top bar action', {
+				logger.debug(LOG_SCOPES.SIDE_PANEL, 'Side panel top bar action', {
 					actionId: message.actionId,
 					active: message.active,
 				});
@@ -295,7 +296,7 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 			editor.selection = new vscode.Selection(range.start, range.end);
 			editor.revealRange(range, vscode.TextEditorRevealType.InCenter);
 		} catch (error) {
-			logger.error('ui:sidePanel', 'Failed to open selection in editor', {
+			logger.error(LOG_SCOPES.SIDE_PANEL, 'Failed to open selection in editor', {
 				fileName,
 				startLine,
 				endLine,
@@ -371,7 +372,7 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 	<meta charset="UTF-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 	<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';" />
-	<title>Zolari</title>
+	<title>${SIDE_PANEL.TITLE}</title>
 	<style>
 		:root {
 			color-scheme: light dark;

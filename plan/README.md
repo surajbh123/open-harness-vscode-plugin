@@ -38,6 +38,8 @@ This document outlines the planned and implemented features for the VS Code plug
   - [src/ui/sidePanel/components/promptInput/script.ts](./src/ui/sidePanel/components/promptInput/script.md)
   - [src/ui/sidePanel/components/promptInput/client.ts](./src/ui/sidePanel/components/promptInput/client.md)
   - [src/stateStore/messageStore.ts](./src/stateStore/messageStore.md)
+- **Central Application Constants**: Single source of truth for extension branding (`APP_NAME`), command IDs, selection targets & labels (`chat`, `bookmarks`), status bar config, side panel IDs, top bar IDs/labels, UI copy, and logger scopes shared across both extension host and webview scripts.
+  - [src/constants.ts](./src/constants.md)
 - **Development Logger (Stripped in Production)**: Structured dev-only logger for tracing execution and errors, automatically removed in final production builds via `esbuild`.
   - [src/utils/logger/logger.ts](./src/utils/logger/logger.md)
   - [esbuild.js](./esbuild.md)

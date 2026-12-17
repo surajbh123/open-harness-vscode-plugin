@@ -1,12 +1,19 @@
 import * as crypto from 'crypto';
 import * as vscode from 'vscode';
+import {
+	COMMANDS,
+	LOG_SCOPES,
+	SELECTION_TARGETS,
+	SELECTION_TARGET_LABELS,
+	SelectionTarget,
+} from '../constants';
 import { LineStore, SelectedLineChunk } from '../stateStore/lineStore';
 import { logger } from '../utils/logger/logger';
 
-export const ADD_SELECTION_TO_CHAT_COMMAND = 'Zolari.addSelectionToChat';
-export const ADD_SELECTION_TO_BOOKMARKS_COMMAND = 'Zolari.addSelectionToBookmarks';
+export const ADD_SELECTION_TO_CHAT_COMMAND = COMMANDS.ADD_SELECTION_TO_CHAT;
+export const ADD_SELECTION_TO_BOOKMARKS_COMMAND = COMMANDS.ADD_SELECTION_TO_BOOKMARKS;
 
-export type SelectionTarget = 'chat' | 'bookmarks';
+export type { SelectionTarget };
 export type OnChunksAddedCallback = (chunks: SelectedLineChunk[]) => void | Promise<void>;
 
 /**
@@ -69,19 +76,21 @@ export function createSelectionActionHandler(
 	lineStore: LineStore,
 	onChunksAdded?: OnChunksAddedCallback
 ): () => Promise<void> {
-	const targetLabel = target === 'chat' ? 'chat' : 'bookmarks';
+	const targetLabel = SELECTION_TARGET_LABELS[target];
 
 	return async () => {
 		try {
 			const editor = vscode.window.activeTextEditor;
 			if (!editor) {
-				logger.warn('chunkSelector', 'Command triggered without an active text editor', { target });
+				logger.warn(LOG_SCOPES.CHUNK_SELECTOR, 'Command triggered without an active text editor', {
+					target,
+				});
 				return;
 			}
 
 			const newChunks = extractSelectedLineChunks(editor);
 			if (newChunks.length === 0) {
-				logger.debug('chunkSelector', 'No non-empty selections found', { target });
+				logger.debug(LOG_SCOPES.CHUNK_SELECTOR, 'No non-empty selections found', { target });
 				vscode.window.showInformationMessage(`No lines selected to add to ${targetLabel}.`);
 				return;
 			}
@@ -93,7 +102,7 @@ export function createSelectionActionHandler(
 				await onChunksAdded(newChunks);
 			}
 
-			logger.info('chunkSelector', `Added selected lines to ${targetLabel}`, {
+			logger.info(LOG_SCOPES.CHUNK_SELECTOR, `Added selected lines to ${targetLabel}`, {
 				target,
 				addedLineCount,
 				totalChunks,
@@ -104,7 +113,7 @@ export function createSelectionActionHandler(
 				`Added ${addedLineCount} line(s) to ${targetLabel}.`
 			);
 		} catch (error) {
-			logger.error('chunkSelector', `Failed to add selected lines to ${targetLabel}`, error);
+			logger.error(LOG_SCOPES.CHUNK_SELECTOR, `Failed to add selected lines to ${targetLabel}`, error);
 			vscode.window.showErrorMessage(`Failed to add selected lines to ${targetLabel}.`);
 		}
 	};
@@ -115,7 +124,7 @@ export function createAddSelectionToChatHandler(
 	lineStore: LineStore,
 	onChunksAdded?: OnChunksAddedCallback
 ): () => Promise<void> {
-	return createSelectionActionHandler('chat', lineStore, onChunksAdded);
+	return createSelectionActionHandler(SELECTION_TARGETS.CHAT, lineStore, onChunksAdded);
 }
 
 /** Builds the command handler for adding selected editor lines to Zolari Bookmarks. */
@@ -123,5 +132,5 @@ export function createAddSelectionToBookmarksHandler(
 	lineStore: LineStore,
 	onChunksAdded?: OnChunksAddedCallback
 ): () => Promise<void> {
-	return createSelectionActionHandler('bookmarks', lineStore, onChunksAdded);
+	return createSelectionActionHandler(SELECTION_TARGETS.BOOKMARKS, lineStore, onChunksAdded);
 }

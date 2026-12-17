@@ -1,3 +1,4 @@
+import { TOP_BAR_ITEM_IDS, UI_TEXT } from '../../../../constants';
 import type { SelectedLineChunk } from '../../../../stateStore/lineStore';
 import type { PromptOptionValue, UserMessage } from '../../../../stateStore/messageStore';
 import type {
@@ -57,7 +58,7 @@ declare global {
 	const sendButtonEl = sendButton;
 
 	let currentConfig: PromptInputConfig = bootstrap.config ?? {
-		placeholder: 'Describe what to build',
+		placeholder: UI_TEXT.DEFAULT_PLACEHOLDER,
 		topOptions: [],
 		footerLeftOptions: [],
 		footerRightActions: [],
@@ -151,7 +152,7 @@ declare global {
 	function applyConfig(config: PromptInputConfig): void {
 		currentConfig = config;
 		seedOptionValues(config);
-		promptInputEl.placeholder = config.placeholder || 'Describe what to build';
+		promptInputEl.placeholder = config.placeholder || UI_TEXT.DEFAULT_PLACEHOLDER;
 
 		if (hintBar && hintTextEl && hintShortcutEl) {
 			if (config.headerHint) {
@@ -192,7 +193,7 @@ declare global {
 
 	/** Switches between the Chat view and Bookmarks view based on the active top bar tab. */
 	function setActivePanelView(actionId: string): void {
-		const showBookmarks = actionId === 'bookmarks';
+		const showBookmarks = actionId === TOP_BAR_ITEM_IDS.BOOKMARKS;
 		chatViewEl?.classList.toggle('is-hidden', showBookmarks);
 		bookmarksViewEl?.classList.toggle('is-hidden', !showBookmarks);
 	}
@@ -229,8 +230,8 @@ declare global {
 			const removeBtn = document.createElement('button');
 			removeBtn.type = 'button';
 			removeBtn.className = 'hk-selection-chip-remove';
-			removeBtn.title = 'Remove selection';
-			removeBtn.setAttribute('aria-label', 'Remove selection');
+			removeBtn.title = UI_TEXT.SELECTION_REMOVE_TOOLTIP;
+			removeBtn.setAttribute('aria-label', UI_TEXT.SELECTION_REMOVE_TOOLTIP);
 			removeBtn.textContent = '×';
 			removeBtn.addEventListener('click', () => {
 				vscode.postMessage({
@@ -310,8 +311,8 @@ declare global {
 			const toChatBtn = document.createElement('button');
 			toChatBtn.type = 'button';
 			toChatBtn.className = 'hk-bookmark-action-btn';
-			toChatBtn.title = 'Add this bookmark to Chat';
-			toChatBtn.textContent = '+ Chat';
+			toChatBtn.title = UI_TEXT.BOOKMARK_ADD_TO_CHAT_TOOLTIP;
+			toChatBtn.textContent = UI_TEXT.BOOKMARK_ADD_TO_CHAT_LABEL;
 			toChatBtn.addEventListener('click', () => {
 				vscode.postMessage({
 					type: 'addBookmarkToChat',
@@ -322,8 +323,8 @@ declare global {
 			const removeBtn = document.createElement('button');
 			removeBtn.type = 'button';
 			removeBtn.className = 'hk-selection-chip-remove';
-			removeBtn.title = 'Remove bookmark';
-			removeBtn.setAttribute('aria-label', 'Remove bookmark');
+			removeBtn.title = UI_TEXT.BOOKMARK_REMOVE_TOOLTIP;
+			removeBtn.setAttribute('aria-label', UI_TEXT.BOOKMARK_REMOVE_TOOLTIP);
 			removeBtn.textContent = '×';
 			removeBtn.addEventListener('click', () => {
 				vscode.postMessage({

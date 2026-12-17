@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { APP_NAME, DEV_LOG_FILE_NAME, LOG_SCOPES } from '../../constants';
 
 declare const __DEV__: boolean | undefined;
 
@@ -77,7 +78,7 @@ function writeLog(level: LogLevel, scope: string, message: string, data?: unknow
 		try {
 			fs.appendFileSync(logFilePath, `${formatted}\n`, 'utf8');
 		} catch (fileError) {
-			console.error('[Zolari] Failed to write to dev log file:', fileError);
+			console.error(`[${APP_NAME}] Failed to write to dev log file:`, fileError);
 		}
 	}
 }
@@ -99,19 +100,19 @@ export function initLogger(context: vscode.ExtensionContext): void {
 		return;
 	}
 
-	outputChannel = vscode.window.createOutputChannel('Zolari');
+	outputChannel = vscode.window.createOutputChannel(APP_NAME);
 	context.subscriptions.push(outputChannel);
 
 	try {
 		const logDir = context.logUri.fsPath;
 		fs.mkdirSync(logDir, { recursive: true });
-		logFilePath = path.join(logDir, 'zolari-dev.log');
+		logFilePath = path.join(logDir, DEV_LOG_FILE_NAME);
 	} catch (error) {
 		logFilePath = undefined;
-		console.error('[Zolari] Failed to initialize dev log file:', error);
+		console.error(`[${APP_NAME}] Failed to initialize dev log file:`, error);
 	}
 
-	writeLog('INFO', 'logger', 'Development logger initialized', logFilePath ? { logFilePath } : undefined);
+	writeLog('INFO', LOG_SCOPES.LOGGER, 'Development logger initialized', logFilePath ? { logFilePath } : undefined);
 }
 
 export const logger = {
