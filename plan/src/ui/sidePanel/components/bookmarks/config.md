@@ -4,6 +4,7 @@
 Defines the declarative configuration interface, webview ↔ extension message protocol, and default UI copy for the `bookmarks` side panel component.
 
 ## Exports
+- `BookmarksViewMode = 'hidden' | 'split' | 'full'` — display mode of the side panel Bookmarks view (`hidden`, half-height `split` above the prompt window, or `full` window).
 - `BookmarksConfig` — `{ title, clearAllLabel, clearAllTooltip, emptyStateText, addToChatLabel, addToChatTooltip, removeTooltip }`
 - `BookmarksWebviewToExtensionMessage`:
   - `{ type: 'removeBookmark'; bookmarkId: string }`

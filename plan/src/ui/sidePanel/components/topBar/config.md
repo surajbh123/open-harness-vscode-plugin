@@ -8,10 +8,10 @@ Defines the declarative configuration types, webview ↔ extension message proto
 - `TopBarItem` — `{ id, variant, icon?, label?, tooltip?, active?, enabled? }`
 - `TopBarConfig` — `{ title, items }`
 - `TopBarWebviewToExtensionMessage`:
-  - `{ type: 'topBarAction'; actionId: string; active?: boolean }`
+  - `{ type: 'topBarAction'; actionId: string; active?: boolean; bookmarksMode?: BookmarksViewMode }`
 - `TopBarExtensionToWebviewMessage`:
   - `{ type: 'updateTopBarConfig'; config: TopBarConfig }`
-  - `{ type: 'setTopBarActiveItem'; actionId: string }`
+  - `{ type: 'setTopBarActiveItem'; actionId: string; bookmarksMode?: BookmarksViewMode }`
 - `DEFAULT_TOP_BAR_CONFIG: TopBarConfig` (values sourced from `SIDE_PANEL`, `TOP_BAR_ITEM_IDS`, and `TOP_BAR_LABELS` in `src/constants.ts`):
   - `title`: `SIDE_PANEL.TITLE` (`'Zolari'`)
   - `items`:

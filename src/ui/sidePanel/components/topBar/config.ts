@@ -1,4 +1,5 @@
 import { SIDE_PANEL, TOP_BAR_ITEM_IDS, TOP_BAR_LABELS } from '../../../../constants';
+import type { BookmarksViewMode } from '../bookmarks/config';
 
 export type TopBarItemVariant = 'action' | 'tab' | 'toggle' | 'divider';
 
@@ -21,11 +22,12 @@ export type TopBarWebviewToExtensionMessage = {
 	type: 'topBarAction';
 	actionId: string;
 	active?: boolean;
+	bookmarksMode?: BookmarksViewMode;
 };
 
 export type TopBarExtensionToWebviewMessage =
 	| { type: 'updateTopBarConfig'; config: TopBarConfig }
-	| { type: 'setTopBarActiveItem'; actionId: string };
+	| { type: 'setTopBarActiveItem'; actionId: string; bookmarksMode?: BookmarksViewMode };
 
 export const DEFAULT_TOP_BAR_CONFIG: TopBarConfig = {
 	title: SIDE_PANEL.TITLE,

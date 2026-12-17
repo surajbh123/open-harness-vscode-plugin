@@ -1,6 +1,7 @@
 export {
 	BookmarksConfig,
 	BookmarksExtensionToWebviewMessage,
+	BookmarksViewMode,
 	BookmarksWebviewToExtensionMessage,
 	DEFAULT_BOOKMARKS_CONFIG,
 } from './config';

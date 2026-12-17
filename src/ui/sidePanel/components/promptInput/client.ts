@@ -1,6 +1,7 @@
 import { TOP_BAR_ITEM_IDS, UI_TEXT } from '../../../../constants';
 import type { SelectedLineChunk } from '../../../../stateStore/lineStore';
 import type { PromptOptionValue, UserMessage } from '../../../../stateStore/messageStore';
+import type { BookmarksViewMode } from '../bookmarks/config';
 import type {
 	ExtensionToWebviewMessage,
 	PromptInputConfig,
@@ -186,9 +187,10 @@ declare global {
 		return startLine === endLine ? `L${startLine}` : `L${startLine}-${endLine}`;
 	}
 
-	/** Shows or hides the Chat view when the active top bar tab switches to or from Bookmarks. */
-	function setChatViewVisibility(actionId: string): void {
-		chatViewEl?.classList.toggle('is-hidden', actionId === TOP_BAR_ITEM_IDS.BOOKMARKS);
+	/** Hides the Chat view only when Bookmarks is opened in full-window mode; keeps it visible in split mode. */
+	function setChatViewVisibility(actionId: string, bookmarksMode?: BookmarksViewMode): void {
+		const isBookmarksFull = actionId === TOP_BAR_ITEM_IDS.BOOKMARKS && bookmarksMode === 'full';
+		chatViewEl?.classList.toggle('is-hidden', isBookmarksFull);
 	}
 
 	/** Renders pending editor selection chips above the prompt composer controls. */
@@ -373,9 +375,12 @@ declare global {
 	});
 
 	window.addEventListener('hk-topbar-tab-change', (event: Event) => {
-		const customEvent = event as CustomEvent<{ actionId?: string }>;
+		const customEvent = event as CustomEvent<{
+			actionId?: string;
+			bookmarksMode?: BookmarksViewMode;
+		}>;
 		if (customEvent.detail?.actionId) {
-			setChatViewVisibility(customEvent.detail.actionId);
+			setChatViewVisibility(customEvent.detail.actionId, customEvent.detail.bookmarksMode);
 		}
 	});
 

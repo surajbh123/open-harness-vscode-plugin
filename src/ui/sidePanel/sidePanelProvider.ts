@@ -8,6 +8,7 @@ import { logger } from '../../utils/logger/logger';
 import {
 	BookmarksConfig,
 	BookmarksExtensionToWebviewMessage,
+	BookmarksViewMode,
 	BookmarksWebviewToExtensionMessage,
 	DEFAULT_BOOKMARKS_CONFIG,
 	getBookmarksMarkup,
@@ -65,6 +66,9 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 	/** Active declarative configuration for the bookmarks view copy and tooltips. */
 	private bookmarksConfig: BookmarksConfig;
 
+	/** Active display mode of the bookmarks pane (`hidden`, half-height `split`, or `full`). */
+	private bookmarksViewMode: BookmarksViewMode = 'hidden';
+
 	/** Active webview view instance while the side panel is alive. */
 	private webviewView?: vscode.WebviewView;
 
@@ -105,15 +109,16 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 	/** Switches to the Chat tab and syncs attached selection chips to the webview. */
 	public syncChatSelections(focusChatTab = true): void {
 		if (focusChatTab) {
-			this.setTopBarActiveItem(TOP_BAR_ITEM_IDS.CHAT);
+			this.setTopBarActiveItem(TOP_BAR_ITEM_IDS.CHAT, 'hidden');
 		}
 		this.postChatSelectionsSync();
 	}
 
-	/** Switches to the Bookmarks tab and syncs stored bookmarks to the webview. */
+	/** Opens Bookmarks (split by default, preserving full mode) and syncs stored bookmarks to the webview. */
 	public syncBookmarks(focusBookmarksTab = true): void {
 		if (focusBookmarksTab) {
-			this.setTopBarActiveItem(TOP_BAR_ITEM_IDS.BOOKMARKS);
+			const nextMode: BookmarksViewMode = this.bookmarksViewMode === 'full' ? 'full' : 'split';
+			this.setTopBarActiveItem(TOP_BAR_ITEM_IDS.BOOKMARKS, nextMode);
 		}
 		this.postBookmarksSync();
 	}
@@ -146,15 +151,21 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 		this.postToWebview({ type: 'updateBookmarksConfig', config });
 	}
 
-	/** Programmatically selects an active top bar tab and syncs the selection to the active webview. */
-	public setTopBarActiveItem(actionId: string): void {
+	/** Programmatically selects an active top bar tab (and optional bookmarks mode) and syncs it to the webview. */
+	public setTopBarActiveItem(actionId: string, bookmarksMode?: BookmarksViewMode): void {
+		this.bookmarksViewMode =
+			actionId === TOP_BAR_ITEM_IDS.BOOKMARKS ? (bookmarksMode ?? 'split') : 'hidden';
 		this.topBarConfig = {
 			...this.topBarConfig,
 			items: this.topBarConfig.items.map((item) =>
 				item.variant === 'tab' ? { ...item, active: item.id === actionId } : item
 			),
 		};
-		this.postToWebview({ type: 'setTopBarActiveItem', actionId });
+		this.postToWebview({
+			type: 'setTopBarActiveItem',
+			actionId,
+			bookmarksMode: this.bookmarksViewMode,
+		});
 	}
 
 	/**
@@ -219,7 +230,11 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 					(item) => item.variant === 'tab' && item.active
 				);
 				if (activeTab) {
-					this.postToWebview({ type: 'setTopBarActiveItem', actionId: activeTab.id });
+					this.postToWebview({
+						type: 'setTopBarActiveItem',
+						actionId: activeTab.id,
+						bookmarksMode: this.bookmarksViewMode,
+					});
 				}
 				break;
 			}
@@ -277,7 +292,7 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 							lines: [...bookmark.lines],
 						},
 					]);
-					this.syncChatSelections(true);
+					this.syncChatSelections(this.bookmarksViewMode === 'full');
 				}
 				break;
 			}
@@ -293,10 +308,11 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 				break;
 			}
 			case 'topBarAction': {
-				this.syncTopBarItemState(message.actionId, message.active);
+				this.syncTopBarItemState(message.actionId, message.active, message.bookmarksMode);
 				logger.debug(LOG_SCOPES.SIDE_PANEL, 'Side panel top bar action', {
 					actionId: message.actionId,
 					active: message.active,
+					bookmarksMode: this.bookmarksViewMode,
 				});
 				break;
 			}
@@ -329,14 +345,20 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 		}
 	}
 
-	/** Synchronizes active tab or toggle state into `topBarConfig` after a user click. */
-	private syncTopBarItemState(actionId: string, active?: boolean): void {
+	/** Synchronizes active tab, toggle state, and bookmarks display mode into host state after a user click. */
+	private syncTopBarItemState(
+		actionId: string,
+		active?: boolean,
+		bookmarksMode?: BookmarksViewMode
+	): void {
 		const clickedItem = this.topBarConfig.items.find((item) => item.id === actionId);
 		if (!clickedItem) {
 			return;
 		}
 
 		if (clickedItem.variant === 'tab') {
+			this.bookmarksViewMode =
+				actionId === TOP_BAR_ITEM_IDS.BOOKMARKS ? (bookmarksMode ?? 'split') : 'hidden';
 			this.topBarConfig = {
 				...this.topBarConfig,
 				items: this.topBarConfig.items.map((item) =>
@@ -421,8 +443,8 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 </head>
 <body>
 	${getTopBarMarkup(this.topBarConfig)}
-	${getPromptInputMarkup(this.promptInputConfig)}
 	${getBookmarksMarkup(this.bookmarksConfig)}
+	${getPromptInputMarkup(this.promptInputConfig)}
 	${getTopBarScript(webview, this.extensionUri, nonce, this.topBarConfig)}
 	${getBookmarksScript(webview, this.extensionUri, nonce, this.bookmarksConfig)}
 	${getPromptInputScript(webview, this.extensionUri, nonce, this.promptInputConfig)}

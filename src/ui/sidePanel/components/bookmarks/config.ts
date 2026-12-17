@@ -1,6 +1,9 @@
 import { UI_TEXT } from '../../../../constants';
 import { BookmarkItem } from '../../../../stateStore/bookmarkStore';
 
+/** Display mode of the side panel Bookmarks view (`hidden`, half-height `split`, or `full`). */
+export type BookmarksViewMode = 'hidden' | 'split' | 'full';
+
 export interface BookmarksConfig {
 	title: string;
 	clearAllLabel: string;

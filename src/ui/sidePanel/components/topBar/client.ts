@@ -1,4 +1,5 @@
-import { SIDE_PANEL } from '../../../../constants';
+import { SIDE_PANEL, TOP_BAR_ITEM_IDS } from '../../../../constants';
+import type { BookmarksViewMode } from '../bookmarks/config';
 import type {
 	TopBarConfig,
 	TopBarExtensionToWebviewMessage,
@@ -36,6 +37,17 @@ declare global {
 		items: [],
 	};
 	const topBarIcons: Record<string, string> = bootstrap.icons ?? {};
+	let bookmarksViewMode: BookmarksViewMode = 'hidden';
+	let bookmarksClickTimer: ReturnType<typeof setTimeout> | undefined;
+	const BOOKMARKS_CLICK_DELAY_MS = 220;
+
+	/** Cancels any pending single-click close timer for the Bookmarks button. */
+	function clearBookmarksClickTimer(): void {
+		if (bookmarksClickTimer !== undefined) {
+			clearTimeout(bookmarksClickTimer);
+			bookmarksClickTimer = undefined;
+		}
+	}
 
 	/** Resolves an icon key or raw SVG string into SVG markup for a top bar button. */
 	function resolveIconMarkup(icon?: string): string {
@@ -100,9 +112,14 @@ declare global {
 	}
 
 	/** Marks the matching tab button active, clears sibling tabs, and notifies view listeners. */
-	function setActiveTab(actionId: string): void {
+	function setActiveTab(actionId: string, nextBookmarksMode?: BookmarksViewMode): void {
 		if (!actionsEl) {
 			return;
+		}
+		if (actionId === TOP_BAR_ITEM_IDS.BOOKMARKS) {
+			bookmarksViewMode = nextBookmarksMode ?? 'split';
+		} else {
+			bookmarksViewMode = 'hidden';
 		}
 		for (const item of currentTopBarConfig.items ?? []) {
 			if (item.variant === 'tab') {
@@ -116,8 +133,8 @@ declare global {
 			btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
 		});
 		window.dispatchEvent(
-			new CustomEvent<{ actionId: string }>('hk-topbar-tab-change', {
-				detail: { actionId },
+			new CustomEvent<{ actionId: string; bookmarksMode: BookmarksViewMode }>('hk-topbar-tab-change', {
+				detail: { actionId, bookmarksMode: bookmarksViewMode },
 			})
 		);
 	}
@@ -138,9 +155,40 @@ declare global {
 			return;
 		}
 
+		if (actionId === TOP_BAR_ITEM_IDS.BOOKMARKS) {
+			if (event.detail >= 2) {
+				return;
+			}
+			if (bookmarksViewMode === 'hidden') {
+				clearBookmarksClickTimer();
+				setActiveTab(TOP_BAR_ITEM_IDS.BOOKMARKS, 'split');
+				vscode.postMessage({
+					type: 'topBarAction',
+					actionId: TOP_BAR_ITEM_IDS.BOOKMARKS,
+					active: true,
+					bookmarksMode: 'split',
+				});
+			} else {
+				clearBookmarksClickTimer();
+				bookmarksClickTimer = setTimeout(() => {
+					bookmarksClickTimer = undefined;
+					setActiveTab(TOP_BAR_ITEM_IDS.CHAT, 'hidden');
+					vscode.postMessage({
+						type: 'topBarAction',
+						actionId: TOP_BAR_ITEM_IDS.CHAT,
+						active: true,
+						bookmarksMode: 'hidden',
+					});
+				}, BOOKMARKS_CLICK_DELAY_MS);
+			}
+			return;
+		}
+
+		clearBookmarksClickTimer();
+
 		let active: boolean | undefined;
 		if (item.variant === 'tab') {
-			setActiveTab(actionId);
+			setActiveTab(actionId, 'hidden');
 			active = true;
 		} else if (item.variant === 'toggle') {
 			active = !(item.active === true);
@@ -153,12 +201,60 @@ declare global {
 			type: 'topBarAction',
 			actionId,
 			active,
+			bookmarksMode: bookmarksViewMode,
+		});
+	}
+
+	/** Opens Bookmarks in full-window mode when the user double-clicks the Bookmarks top bar button. */
+	function handleTopBarDoubleClick(event: MouseEvent): void {
+		const target = event.target;
+		if (!(target instanceof Element)) {
+			return;
+		}
+		const button = target.closest<HTMLButtonElement>('button[data-topbar-id]');
+		if (!button || button.dataset.topbarId !== TOP_BAR_ITEM_IDS.BOOKMARKS) {
+			return;
+		}
+		clearBookmarksClickTimer();
+		setActiveTab(TOP_BAR_ITEM_IDS.BOOKMARKS, 'full');
+		vscode.postMessage({
+			type: 'topBarAction',
+			actionId: TOP_BAR_ITEM_IDS.BOOKMARKS,
+			active: true,
+			bookmarksMode: 'full',
 		});
 	}
 
 	if (actionsEl) {
 		actionsEl.addEventListener('click', handleTopBarClick);
+		actionsEl.addEventListener('dblclick', handleTopBarDoubleClick);
 	}
+
+	window.addEventListener('hk-bookmarks-mode-request', (event: Event) => {
+		const customEvent = event as CustomEvent<{ mode?: BookmarksViewMode }>;
+		const requestedMode = customEvent.detail?.mode;
+		if (!requestedMode) {
+			return;
+		}
+		clearBookmarksClickTimer();
+		if (requestedMode === 'hidden') {
+			setActiveTab(TOP_BAR_ITEM_IDS.CHAT, 'hidden');
+			vscode.postMessage({
+				type: 'topBarAction',
+				actionId: TOP_BAR_ITEM_IDS.CHAT,
+				active: true,
+				bookmarksMode: 'hidden',
+			});
+		} else {
+			setActiveTab(TOP_BAR_ITEM_IDS.BOOKMARKS, requestedMode);
+			vscode.postMessage({
+				type: 'topBarAction',
+				actionId: TOP_BAR_ITEM_IDS.BOOKMARKS,
+				active: true,
+				bookmarksMode: requestedMode,
+			});
+		}
+	});
 
 	window.addEventListener('message', (event: MessageEvent<TopBarExtensionToWebviewMessage>) => {
 		const data = event.data;
@@ -168,7 +264,8 @@ declare global {
 		if (data.type === 'updateTopBarConfig' && data.config) {
 			renderTopBar(data.config);
 		} else if (data.type === 'setTopBarActiveItem' && typeof data.actionId === 'string') {
-			setActiveTab(data.actionId);
+			clearBookmarksClickTimer();
+			setActiveTab(data.actionId, data.bookmarksMode);
 		}
 	});
 })();

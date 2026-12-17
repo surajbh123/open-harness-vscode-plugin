@@ -4,6 +4,7 @@ import {
 	DEFAULT_BOOKMARKS_CONFIG,
 	type BookmarksConfig,
 	type BookmarksExtensionToWebviewMessage,
+	type BookmarksViewMode,
 	type BookmarksWebviewToExtensionMessage,
 } from './config';
 
@@ -29,6 +30,7 @@ declare global {
 		(window.__hkVsCodeApi = acquireVsCodeApi())) as VsCodeWebviewApi<BookmarksWebviewToExtensionMessage>;
 	const bootstrap = window.__hkBookmarksBootstrap ?? {};
 	const bookmarksViewEl = document.getElementById('bookmarks-view');
+	const bookmarksHeaderEl = bookmarksViewEl?.querySelector<HTMLElement>('.hk-bookmarks-header') ?? null;
 	const bookmarksTitleEl = document.getElementById('bookmarks-title');
 	const bookmarksListEl = document.getElementById('bookmarks-list');
 	const bookmarksEmptyStateEl = document.getElementById('bookmarks-empty-state');
@@ -44,6 +46,7 @@ declare global {
 
 	let currentConfig: BookmarksConfig = bootstrap.config ?? DEFAULT_BOOKMARKS_CONFIG;
 	let currentBookmarks: readonly BookmarkItem[] = [];
+	let currentMode: BookmarksViewMode = 'hidden';
 
 	/** Extracts the filename portion from a full OS file path. */
 	function getFileBaseName(filePath: string): string {
@@ -56,10 +59,11 @@ declare global {
 		return startLine === endLine ? `L${startLine}` : `L${startLine}-${endLine}`;
 	}
 
-	/** Shows or hides the Bookmarks view when the active top bar tab changes. */
-	function setViewVisibility(actionId: string): void {
-		const isBookmarksTab = actionId === TOP_BAR_ITEM_IDS.BOOKMARKS;
-		viewEl.classList.toggle('is-hidden', !isBookmarksTab);
+	/** Updates the Bookmarks view display classes for hidden, half-height split, or full-window mode. */
+	function setViewMode(mode: BookmarksViewMode): void {
+		currentMode = mode;
+		viewEl.classList.toggle('is-hidden', mode === 'hidden');
+		viewEl.classList.toggle('is-split', mode === 'split');
 	}
 
 	/** Applies updated copy and tooltip configuration to the Bookmarks header and cards. */
@@ -184,10 +188,32 @@ declare global {
 		vscode.postMessage({ type: 'clearBookmarks' });
 	});
 
+	bookmarksHeaderEl?.addEventListener('dblclick', (event: MouseEvent) => {
+		const target = event.target;
+		if (target instanceof Element && target.closest('button')) {
+			return;
+		}
+		const nextMode: BookmarksViewMode = currentMode === 'full' ? 'split' : 'full';
+		window.dispatchEvent(
+			new CustomEvent<{ mode: BookmarksViewMode }>('hk-bookmarks-mode-request', {
+				detail: { mode: nextMode },
+			})
+		);
+	});
+
 	window.addEventListener('hk-topbar-tab-change', (event: Event) => {
-		const customEvent = event as CustomEvent<{ actionId?: string }>;
-		if (customEvent.detail?.actionId) {
-			setViewVisibility(customEvent.detail.actionId);
+		const customEvent = event as CustomEvent<{
+			actionId?: string;
+			bookmarksMode?: BookmarksViewMode;
+		}>;
+		const actionId = customEvent.detail?.actionId;
+		if (!actionId) {
+			return;
+		}
+		if (actionId === TOP_BAR_ITEM_IDS.BOOKMARKS) {
+			setViewMode(customEvent.detail?.bookmarksMode ?? 'split');
+		} else {
+			setViewMode('hidden');
 		}
 	});
 
