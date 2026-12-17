@@ -1,3 +1,4 @@
+import { SelectedLineChunk } from '../../../../stateStore/lineStore';
 import { PromptOptionValue, UserMessage } from '../../../../stateStore/messageStore';
 
 export type PromptOptionVariant = 'dashed' | 'pill' | 'dropdown' | 'icon';
@@ -38,12 +39,35 @@ export type WebviewToExtensionMessage =
 		type: 'optionAction';
 		optionId: string;
 		value?: PromptOptionValue;
+	}
+	| {
+		type: 'removeChatSelection';
+		chunkId: string;
+	}
+	| {
+		type: 'removeBookmark';
+		chunkId: string;
+	}
+	| {
+		type: 'clearBookmarks';
+	}
+	| {
+		type: 'addBookmarkToChat';
+		chunkId: string;
+	}
+	| {
+		type: 'openSelection';
+		fileName: string;
+		startLine: number;
+		endLine: number;
 	};
 
 export type ExtensionToWebviewMessage =
 	| { type: 'syncMessages'; messages: readonly UserMessage[] }
 	| { type: 'messageAdded'; message: UserMessage }
-	| { type: 'updateConfig'; config: PromptInputConfig };
+	| { type: 'updateConfig'; config: PromptInputConfig }
+	| { type: 'syncChatSelections'; selections: readonly SelectedLineChunk[] }
+	| { type: 'syncBookmarks'; bookmarks: readonly SelectedLineChunk[] };
 
 export const DEFAULT_PROMPT_INPUT_CONFIG: PromptInputConfig = {
 	placeholder: 'Describe what to build',

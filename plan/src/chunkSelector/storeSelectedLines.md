@@ -1,29 +1,31 @@
 # `src/chunkSelector/storeSelectedLines.ts`
 
 ## Purpose
-Command handler for `Zolari.storeSelectedLines`, triggered from the editor right-click context menu when lines are selected.
+Selection extraction and command handlers for `Zolari.addSelectionToChat` and `Zolari.addSelectionToBookmarks`, triggered from the **Zolari** submenu in the editor right-click context menu when lines are selected.
 
 ## Exports
-- `STORE_SELECTED_LINES_COMMAND = 'Zolari.storeSelectedLines'` — command ID constant (must match `package.json`).
-- `createStoreSelectedLinesHandler(lineStore: LineStore): () => void` — factory returning the command callback bound to the given store (registered in `src/chunkSelector/index.ts`).
+- `ADD_SELECTION_TO_CHAT_COMMAND = 'Zolari.addSelectionToChat'` — command ID constant (must match `package.json`).
+- `ADD_SELECTION_TO_BOOKMARKS_COMMAND = 'Zolari.addSelectionToBookmarks'` — command ID constant (must match `package.json`).
+- `SelectionTarget = 'chat' | 'bookmarks'` — union identifying the destination for captured chunks.
+- `OnChunksAddedCallback = (chunks: SelectedLineChunk[]) => void | Promise<void>` — optional callback invoked after chunks are appended to the store.
+- `extractSelectedLineChunks(editor: vscode.TextEditor): SelectedLineChunk[]` — extracts non-empty selections from an editor into 1-based `SelectedLineChunk` entries with unique UUIDs.
+- `createSelectionActionHandler(target: SelectionTarget, lineStore: LineStore, onChunksAdded?: OnChunksAddedCallback): () => Promise<void>` — shared factory returning the async command callback for either destination.
+- `createAddSelectionToChatHandler(lineStore: LineStore, onChunksAdded?: OnChunksAddedCallback): () => Promise<void>` — convenience wrapper for `target = 'chat'`.
+- `createAddSelectionToBookmarksHandler(lineStore: LineStore, onChunksAdded?: OnChunksAddedCallback): () => Promise<void>` — convenience wrapper for `target = 'bookmarks'`.
 
 ## Behavior
 1. Get the active editor via `vscode.window.activeTextEditor`. If none exists, log a warning via `logger.warn` and exit early.
-2. Read non-empty selections from `editor.selections`. If no text is selected, show an informational message and return.
-3. For each selection, extract the selected lines and metadata into a `SelectedLineChunk`:
+2. Extract non-empty selections via `extractSelectedLineChunks(editor)`:
    - Determine `startLineIndex = selection.start.line` and `endLineIndex = selection.end.line`.
    - If the selection spans multiple lines and `selection.end.character === 0`, decrement `endLineIndex` by 1 to avoid capturing an unintended trailing line.
    - Read each line from `startLineIndex` through `endLineIndex` using `editor.document.lineAt(lineNumber).text`.
-   - Build a `SelectedLineChunk` object:
-     - `fileName`: `editor.document.fileName`
-     - `startLine`: `startLineIndex + 1` (1-based)
-     - `endLine`: `endLineIndex + 1` (1-based)
-     - `lines`: extracted `string[]`
-4. Append the chunk(s) to the array in `lineStore` (`src/stateStore/lineStore.ts`).
-5. Log the updated array (including the newly added chunk data) via `logger.info('chunkSelector', ...)` (`src/utils/logger/logger.ts`), and wrap command execution in `try/catch` to trace any unexpected errors via `logger.error('chunkSelector', ...)`.
-6. Show confirmation feedback via `vscode.window.showInformationMessage` (e.g., number of lines added and total stored chunks). On error, show `vscode.window.showErrorMessage('Failed to store selected lines.')`.
+   - Build a `SelectedLineChunk` object with `id: crypto.randomUUID()`, `fileName`, 1-based `startLine`/`endLine`, and `lines`.
+3. If no non-empty selections exist, show `No lines selected to add to chat.` or `No lines selected to add to bookmarks.` and return.
+4. Append the chunk(s) to the target `lineStore` (`src/stateStore/lineStore.ts`) and await `onChunksAdded(newChunks)` if provided (e.g., to reveal the Zolari side panel and sync Chat chips or Bookmarks).
+5. Log the operation via `logger.info('chunkSelector', ...)` and wrap execution in `try/catch` to trace unexpected errors via `logger.error('chunkSelector', ...)`.
+6. Show confirmation feedback (`Added N line(s) to chat.` / `Added N line(s) to bookmarks.`) or an error message on failure.
 
 ## Edge Cases
 - Multiple cursors / multi-selection: creates a `SelectedLineChunk` for each non-empty selection in order.
 - Single-line partial selection: captures that full line with `startLine === endLine`.
-- Empty selection: guarded by `when: "editorHasSelection"` in `package.json` and double-checked in code.
+- Empty selection: guarded by `when: "editorHasSelection"` on the `Zolari.selectionMenu` submenu in `package.json` and double-checked in code.

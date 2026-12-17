@@ -20,8 +20,13 @@
         "title": "Hello World"
       },
       {
-        "command": "Zolari.storeSelectedLines",
-        "title": "Store Selected Lines",
+        "command": "Zolari.addSelectionToChat",
+        "title": "Add Selection to Chat",
+        "category": "Zolari"
+      },
+      {
+        "command": "Zolari.addSelectionToBookmarks",
+        "title": "Add Selection to Bookmarks",
         "category": "Zolari"
       },
       {
@@ -34,12 +39,28 @@
         }
       }
     ],
+    "submenus": [
+      {
+        "id": "Zolari.selectionMenu",
+        "label": "Zolari"
+      }
+    ],
     "menus": {
       "editor/context": [
         {
-          "command": "Zolari.storeSelectedLines",
+          "submenu": "Zolari.selectionMenu",
           "when": "editorHasSelection",
           "group": "Zolari@1"
+        }
+      ],
+      "Zolari.selectionMenu": [
+        {
+          "command": "Zolari.addSelectionToChat",
+          "group": "1_selection@1"
+        },
+        {
+          "command": "Zolari.addSelectionToBookmarks",
+          "group": "1_selection@2"
         }
       ],
       "editor/title": [

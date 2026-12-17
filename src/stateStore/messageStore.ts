@@ -1,4 +1,5 @@
 import * as crypto from 'crypto';
+import { SelectedLineChunk } from './lineStore';
 import { logger } from '../utils/logger/logger';
 
 export type PromptOptionValue = string | boolean;
@@ -8,6 +9,7 @@ export interface UserMessage {
 	text: string;
 	timestamp: number;
 	selectedOptions?: Record<string, PromptOptionValue>;
+	attachedSelections?: SelectedLineChunk[];
 }
 
 export class MessageStore {
@@ -16,15 +18,17 @@ export class MessageStore {
 
 	/**
 	 * Trims and stores a newly submitted user message with a unique ID and timestamp,
-	 * optionally capturing a snapshot of active composer options. Throws an error if the
-	 * trimmed text is empty so callers cannot persist blank entries.
+	 * optionally capturing a snapshot of active composer options and attached code
+	 * selections. Throws an error if the trimmed text is empty so callers cannot persist
+	 * blank entries.
 	 *
 	 * @example
 	 * const message = messageStore.addMessage('Build a navbar', { agent: true, efficiency: 'Efficiency' });
 	 */
 	public addMessage(
 		text: string,
-		selectedOptions?: Record<string, PromptOptionValue>
+		selectedOptions?: Record<string, PromptOptionValue>,
+		attachedSelections?: readonly SelectedLineChunk[]
 	): UserMessage {
 		const trimmedText = text.trim();
 		if (!trimmedText) {
@@ -37,6 +41,9 @@ export class MessageStore {
 			timestamp: Date.now(),
 			...(selectedOptions && Object.keys(selectedOptions).length > 0
 				? { selectedOptions: { ...selectedOptions } }
+				: {}),
+			...(attachedSelections && attachedSelections.length > 0
+				? { attachedSelections: attachedSelections.map((chunk) => ({ ...chunk, lines: [...chunk.lines] })) }
 				: {}),
 		};
 

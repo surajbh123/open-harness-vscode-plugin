@@ -61,37 +61,52 @@ export function getPromptInputMarkup(
 	const shortcutText = hint?.shortcut ? escapeHtml(hint.shortcut) : '';
 
 	return `
-	<main id="message-list" class="hk-messages" aria-live="polite">
-		<div id="empty-state" class="hk-empty-state">No messages yet. Type below and press Enter to send.</div>
-	</main>
-	<section class="hk-composer-wrapper">
-		<div class="hk-composer-outer">
-			<div id="hint-bar" class="hk-hint-bar${hintHiddenClass}">
-				<div class="hk-hint-left">
-					${statusDotHtml}
-					<span id="hint-text" class="hk-hint-text">${hintText}</span>
-				</div>
-				<span id="hint-shortcut" class="hk-shortcut">${shortcutText}</span>
-			</div>
-			<form id="prompt-form" class="hk-composer-card">
-				<div id="top-options" class="hk-top-options">${topOptionsHtml}</div>
-				<textarea
-					id="prompt-input"
-					class="hk-textarea"
-					rows="2"
-					placeholder="${escapeHtml(config.placeholder)}"
-					aria-label="Prompt input"
-				></textarea>
-				<div class="hk-footer-row">
-					<div id="footer-left-options" class="hk-footer-left">${footerLeftHtml}</div>
-					<div class="hk-footer-right">
-						<div id="footer-right-actions" class="hk-footer-right">${footerRightHtml}</div>
-						<button type="submit" id="send-button" class="hk-send-btn" title="Send message" aria-label="Send message" disabled>
-							${getPromptInputIconSvg('arrow-up')}
-						</button>
+	<div id="chat-view" class="hk-panel-view">
+		<main id="message-list" class="hk-messages" aria-live="polite">
+			<div id="empty-state" class="hk-empty-state">No messages yet. Type below and press Enter to send.</div>
+		</main>
+		<section class="hk-composer-wrapper">
+			<div class="hk-composer-outer">
+				<div id="hint-bar" class="hk-hint-bar${hintHiddenClass}">
+					<div class="hk-hint-left">
+						${statusDotHtml}
+						<span id="hint-text" class="hk-hint-text">${hintText}</span>
 					</div>
+					<span id="hint-shortcut" class="hk-shortcut">${shortcutText}</span>
 				</div>
-			</form>
+				<form id="prompt-form" class="hk-composer-card">
+					<div id="chat-selection-chips" class="hk-selection-chips" aria-label="Attached selections"></div>
+					<div id="top-options" class="hk-top-options">${topOptionsHtml}</div>
+					<textarea
+						id="prompt-input"
+						class="hk-textarea"
+						rows="2"
+						placeholder="${escapeHtml(config.placeholder)}"
+						aria-label="Prompt input"
+					></textarea>
+					<div class="hk-footer-row">
+						<div id="footer-left-options" class="hk-footer-left">${footerLeftHtml}</div>
+						<div class="hk-footer-right">
+							<div id="footer-right-actions" class="hk-footer-right">${footerRightHtml}</div>
+							<button type="submit" id="send-button" class="hk-send-btn" title="Send message" aria-label="Send message" disabled>
+								${getPromptInputIconSvg('arrow-up')}
+							</button>
+						</div>
+					</div>
+				</form>
+			</div>
+		</section>
+	</div>
+	<section id="bookmarks-view" class="hk-panel-view hk-bookmarks-view is-hidden" aria-label="Bookmarks">
+		<div class="hk-bookmarks-header">
+			<div class="hk-bookmarks-title-group">
+				<span class="hk-bookmarks-title">Bookmarks</span>
+				<span id="bookmarks-count" class="hk-bookmarks-count">0</span>
+			</div>
+			<button type="button" id="clear-bookmarks-btn" class="hk-bookmarks-clear is-hidden" title="Clear all bookmarks">Clear all</button>
+		</div>
+		<div id="bookmarks-list" class="hk-bookmarks-list" aria-live="polite">
+			<div id="bookmarks-empty-state" class="hk-empty-state">No bookmarks yet. Select lines in an editor, right-click, and choose Zolari &rarr; Add Selection to Bookmarks.</div>
 		</div>
 	</section>`;
 }

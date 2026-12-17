@@ -5,9 +5,13 @@ Generates the HTML structure for the scrollable message list and bottom-pinned p
 
 ## Exports
 - `getPromptInputMarkup(config?: PromptInputConfig): string` — builds the HTML fragment (defaulting to `DEFAULT_PROMPT_INPUT_CONFIG`) containing:
-  - `#message-list` with `#empty-state`.
-  - `#hint-bar` (optional status dot, `#hint-text`, `#hint-shortcut`).
-  - `#prompt-form` with `#top-options`, `<textarea id="prompt-input">`, `#footer-left-options`, `#footer-right-actions`, and circular `#send-button` (`↑`).
+  - `#chat-view` (`.hk-panel-view`) wrapping:
+    - `#message-list` with `#empty-state`.
+    - `#hint-bar` (optional status dot, `#hint-text`, `#hint-shortcut`).
+    - `#prompt-form` with `#chat-selection-chips`, `#top-options`, `<textarea id="prompt-input">`, `#footer-left-options`, `#footer-right-actions`, and circular `#send-button` (`↑`).
+  - `#bookmarks-view` (`.hk-panel-view.hk-bookmarks-view.is-hidden`) containing:
+    - Bookmarks header with `#bookmarks-count` badge and `#clear-bookmarks-btn`.
+    - `#bookmarks-list` with `#bookmarks-empty-state`.
 
 ## Internal Helpers
 - `escapeHtml(value: string): string` — escapes `&`, `<`, `>`, `"`, `'` for safe HTML attribute and text interpolation.

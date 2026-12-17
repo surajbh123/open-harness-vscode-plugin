@@ -6,7 +6,7 @@ Main entry point for the **Zolari** VS Code extension (`activate` and `deactivat
 ## Responsibilities
 - Initialize the dev logger via `initLogger(context)` (`src/utils/logger/logger.ts`) and log extension activation.
 - Register the `Zolari.helloWorld` sample command.
-- Register the `chunkSelector` feature via `registerChunkSelector(context)` (`src/chunkSelector/index.ts`).
-- Register the Zolari Secondary Side Bar view provider via `registerSidePanel(context)` (`src/ui/sidePanel/index.ts`) before registering the launcher so the view is ready when opened.
+- Register the Zolari Secondary Side Bar view provider via `registerSidePanel(context)` (`src/ui/sidePanel/index.ts`) before registering the chunk selector and launcher so the view and its stores are ready when opened.
+- Register the `chunkSelector` feature via `registerChunkSelector(context, ...)` (`src/chunkSelector/index.ts`), sharing `sidePanelProvider.getChatSelectionStore()` and `sidePanelProvider.getBookmarkStore()` and wiring `onAddToChat` / `onAddToBookmarks` to open the side panel (`openSidePanel()`) and sync the corresponding tab (`syncChatSelections(true)` / `syncBookmarks(true)`).
 - Register the plugin launcher UI (editor title logo button + bottom status bar `Zolari` link) via `registerLauncher(context)` (`src/ui/launcher/index.ts`).
 - Keep `deactivate` ready for any future cleanup.

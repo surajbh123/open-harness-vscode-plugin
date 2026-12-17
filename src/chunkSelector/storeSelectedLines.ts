@@ -1,77 +1,127 @@
+import * as crypto from 'crypto';
 import * as vscode from 'vscode';
 import { LineStore, SelectedLineChunk } from '../stateStore/lineStore';
 import { logger } from '../utils/logger/logger';
 
-export const STORE_SELECTED_LINES_COMMAND = 'Zolari.storeSelectedLines';
+export const ADD_SELECTION_TO_CHAT_COMMAND = 'Zolari.addSelectionToChat';
+export const ADD_SELECTION_TO_BOOKMARKS_COMMAND = 'Zolari.addSelectionToBookmarks';
+
+export type SelectionTarget = 'chat' | 'bookmarks';
+export type OnChunksAddedCallback = (chunks: SelectedLineChunk[]) => void | Promise<void>;
 
 /**
- * Builds the VS Code command callback that reads non-empty selections from
- * `vscode.window.activeTextEditor` and appends them as 1-based {@link SelectedLineChunk}
- * entries into the provided {@link LineStore}. Excludes a trailing line when a multi-line
- * selection ends at column 0 so full-line selections do not include the next untouched
- * line, then logs via {@link logger} and notifies the user with
- * `vscode.window.showInformationMessage` or `vscode.window.showErrorMessage`.
+ * Extracts all non-empty selections from the given text editor as 1-based
+ * {@link SelectedLineChunk} entries. Excludes a trailing line when a multi-line
+ * selection ends at column 0 so full-line selections do not include the next
+ * untouched line.
+ */
+export function extractSelectedLineChunks(editor: vscode.TextEditor): SelectedLineChunk[] {
+	const nonEmptySelections = editor.selections.filter((selection) => !selection.isEmpty);
+	if (nonEmptySelections.length === 0) {
+		return [];
+	}
+
+	const { document } = editor;
+	const chunks: SelectedLineChunk[] = [];
+
+	for (const selection of nonEmptySelections) {
+		const startLineIndex = selection.start.line;
+		let endLineIndex = selection.end.line;
+
+		if (endLineIndex > startLineIndex && selection.end.character === 0) {
+			endLineIndex -= 1;
+		}
+
+		const lines: string[] = [];
+		for (let lineNumber = startLineIndex; lineNumber <= endLineIndex; lineNumber++) {
+			lines.push(document.lineAt(lineNumber).text);
+		}
+
+		chunks.push({
+			id: crypto.randomUUID(),
+			fileName: document.fileName,
+			startLine: startLineIndex + 1,
+			endLine: endLineIndex + 1,
+			lines,
+		});
+	}
+
+	return chunks;
+}
+
+/**
+ * Builds a VS Code command callback that captures non-empty selections from
+ * `vscode.window.activeTextEditor`, appends them into the target {@link LineStore},
+ * invokes an optional callback to sync the Zolari UI, logs via {@link logger}, and
+ * displays user feedback.
  *
  * @example
- * const lineStore = new LineStore();
+ * const chatStore = new LineStore();
  * vscode.commands.registerCommand(
- * 	STORE_SELECTED_LINES_COMMAND,
- * 	createStoreSelectedLinesHandler(lineStore)
+ * 	ADD_SELECTION_TO_CHAT_COMMAND,
+ * 	createSelectionActionHandler('chat', chatStore, (chunks) => sidePanel.addSelectionToChat(chunks))
  * );
  *
  * @see https://code.visualstudio.com/api/references/vscode-api#Selection
  */
-export function createStoreSelectedLinesHandler(lineStore: LineStore): () => void {
-	return () => {
+export function createSelectionActionHandler(
+	target: SelectionTarget,
+	lineStore: LineStore,
+	onChunksAdded?: OnChunksAddedCallback
+): () => Promise<void> {
+	const targetLabel = target === 'chat' ? 'chat' : 'bookmarks';
+
+	return async () => {
 		try {
 			const editor = vscode.window.activeTextEditor;
 			if (!editor) {
-				logger.warn('chunkSelector', 'Command triggered without an active text editor');
+				logger.warn('chunkSelector', 'Command triggered without an active text editor', { target });
 				return;
 			}
 
-			const nonEmptySelections = editor.selections.filter((selection) => !selection.isEmpty);
-			if (nonEmptySelections.length === 0) {
-				logger.debug('chunkSelector', 'No non-empty selections found');
-				vscode.window.showInformationMessage('No lines selected to store.');
+			const newChunks = extractSelectedLineChunks(editor);
+			if (newChunks.length === 0) {
+				logger.debug('chunkSelector', 'No non-empty selections found', { target });
+				vscode.window.showInformationMessage(`No lines selected to add to ${targetLabel}.`);
 				return;
-			}
-
-			const { document } = editor;
-			const newChunks: SelectedLineChunk[] = [];
-
-			for (const selection of nonEmptySelections) {
-				const startLineIndex = selection.start.line;
-				let endLineIndex = selection.end.line;
-
-				if (endLineIndex > startLineIndex && selection.end.character === 0) {
-					endLineIndex -= 1;
-				}
-
-				const lines: string[] = [];
-				for (let lineNumber = startLineIndex; lineNumber <= endLineIndex; lineNumber++) {
-					lines.push(document.lineAt(lineNumber).text);
-				}
-
-				newChunks.push({
-					fileName: document.fileName,
-					startLine: startLineIndex + 1,
-					endLine: endLineIndex + 1,
-					lines,
-				});
 			}
 
 			const totalChunks = lineStore.addChunks(newChunks);
 			const addedLineCount = newChunks.reduce((sum, chunk) => sum + chunk.lines.length, 0);
 
-			logger.info('chunkSelector', 'Stored selected lines', lineStore.getChunks());
+			if (onChunksAdded) {
+				await onChunksAdded(newChunks);
+			}
+
+			logger.info('chunkSelector', `Added selected lines to ${targetLabel}`, {
+				target,
+				addedLineCount,
+				totalChunks,
+				chunks: newChunks,
+			});
 
 			vscode.window.showInformationMessage(
-				`Stored ${addedLineCount} line(s) (Total stored chunks: ${totalChunks}).`
+				`Added ${addedLineCount} line(s) to ${targetLabel}.`
 			);
 		} catch (error) {
-			logger.error('chunkSelector', 'Failed to store selected lines', error);
-			vscode.window.showErrorMessage('Failed to store selected lines.');
+			logger.error('chunkSelector', `Failed to add selected lines to ${targetLabel}`, error);
+			vscode.window.showErrorMessage(`Failed to add selected lines to ${targetLabel}.`);
 		}
 	};
+}
+
+/** Builds the command handler for adding selected editor lines to Zolari Chat. */
+export function createAddSelectionToChatHandler(
+	lineStore: LineStore,
+	onChunksAdded?: OnChunksAddedCallback
+): () => Promise<void> {
+	return createSelectionActionHandler('chat', lineStore, onChunksAdded);
+}
+
+/** Builds the command handler for adding selected editor lines to Zolari Bookmarks. */
+export function createAddSelectionToBookmarksHandler(
+	lineStore: LineStore,
+	onChunksAdded?: OnChunksAddedCallback
+): () => Promise<void> {
+	return createSelectionActionHandler('bookmarks', lineStore, onChunksAdded);
 }

@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { LineStore } from '../../stateStore/lineStore';
 import { MessageStore } from '../../stateStore/messageStore';
 import { logger } from '../../utils/logger/logger';
 import { ZolariSidePanelProvider } from './sidePanelProvider';
@@ -10,6 +11,12 @@ export const SIDE_PANEL_CLOSE_COMMAND = 'workbench.action.closeAuxiliaryBar';
 
 let activeSidePanelProvider: ZolariSidePanelProvider | undefined;
 
+export interface SidePanelOptions {
+	chatSelectionStore?: LineStore;
+	bookmarkStore?: LineStore;
+}
+
+export { LineStore, SelectedLineChunk } from '../../stateStore/lineStore';
 export { MessageStore, PromptOptionValue, UserMessage } from '../../stateStore/messageStore';
 export {
 	DEFAULT_PROMPT_INPUT_CONFIG,
@@ -28,16 +35,27 @@ export { ZolariSidePanelProvider } from './sidePanelProvider';
 
 /**
  * Registers the Zolari Secondary Side Bar webview provider with a session-scoped
- * {@link MessageStore} via `vscode.window.registerWebviewViewProvider` with
- * `retainContextWhenHidden` enabled so UI state persists across tab switches. Attaches
- * the registration disposable to `context.subscriptions` for automatic cleanup on unload.
+ * {@link MessageStore} and optional selection {@link LineStore} instances via
+ * `vscode.window.registerWebviewViewProvider` with `retainContextWhenHidden` enabled
+ * so UI state persists across tab switches. Attaches the registration disposable to
+ * `context.subscriptions` for automatic cleanup on unload.
  *
  * @example
  * const provider = registerSidePanel(context);
  */
-export function registerSidePanel(context: vscode.ExtensionContext): ZolariSidePanelProvider {
+export function registerSidePanel(
+	context: vscode.ExtensionContext,
+	options: SidePanelOptions = {}
+): ZolariSidePanelProvider {
 	const messageStore = new MessageStore();
-	const provider = new ZolariSidePanelProvider(context.extensionUri, messageStore);
+	const provider = new ZolariSidePanelProvider(
+		context.extensionUri,
+		messageStore,
+		undefined,
+		undefined,
+		options.chatSelectionStore,
+		options.bookmarkStore
+	);
 
 	const providerDisposable = vscode.window.registerWebviewViewProvider(
 		SIDE_PANEL_VIEW_ID,

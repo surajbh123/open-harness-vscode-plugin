@@ -1,5 +1,6 @@
 import * as crypto from 'crypto';
 import * as vscode from 'vscode';
+import { LineStore } from '../../stateStore/lineStore';
 import { MessageStore } from '../../stateStore/messageStore';
 import { logger } from '../../utils/logger/logger';
 import {
@@ -36,6 +37,12 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 	/** Session-scoped store collecting messages submitted from the side panel. */
 	private readonly messageStore: MessageStore;
 
+	/** Session-scoped store holding editor selections attached to the chat composer. */
+	private readonly chatSelectionStore: LineStore;
+
+	/** Session-scoped store holding bookmarked editor selections. */
+	private readonly bookmarkStore: LineStore;
+
 	/** Active declarative configuration for the bottom prompt composer options. */
 	private promptInputConfig: PromptInputConfig;
 
@@ -45,15 +52,19 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 	/** Active webview view instance while the side panel is alive. */
 	private webviewView?: vscode.WebviewView;
 
-	/** Initializes the side panel provider with the extension URI, message store, and optional UI configs. */
+	/** Initializes the side panel provider with stores and optional UI configs. */
 	public constructor(
 		extensionUri: vscode.Uri,
 		messageStore: MessageStore,
 		promptInputConfig: PromptInputConfig = DEFAULT_PROMPT_INPUT_CONFIG,
-		topBarConfig: TopBarConfig = DEFAULT_TOP_BAR_CONFIG
+		topBarConfig: TopBarConfig = DEFAULT_TOP_BAR_CONFIG,
+		chatSelectionStore: LineStore = new LineStore(),
+		bookmarkStore: LineStore = new LineStore()
 	) {
 		this.extensionUri = extensionUri;
 		this.messageStore = messageStore;
+		this.chatSelectionStore = chatSelectionStore;
+		this.bookmarkStore = bookmarkStore;
 		this.promptInputConfig = promptInputConfig;
 		this.topBarConfig = topBarConfig;
 	}
@@ -61,6 +72,32 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 	/** Returns the session-scoped message store backing this side panel. */
 	public getMessageStore(): MessageStore {
 		return this.messageStore;
+	}
+
+	/** Returns the session-scoped store holding pending chat selection chips. */
+	public getChatSelectionStore(): LineStore {
+		return this.chatSelectionStore;
+	}
+
+	/** Returns the session-scoped store holding bookmarked line chunks. */
+	public getBookmarkStore(): LineStore {
+		return this.bookmarkStore;
+	}
+
+	/** Switches to the Chat tab and syncs attached selection chips to the webview. */
+	public syncChatSelections(focusChatTab = true): void {
+		if (focusChatTab) {
+			this.setTopBarActiveItem('chat');
+		}
+		this.postChatSelectionsSync();
+	}
+
+	/** Switches to the Bookmarks tab and syncs stored bookmarks to the webview. */
+	public syncBookmarks(focusBookmarksTab = true): void {
+		if (focusBookmarksTab) {
+			this.setTopBarActiveItem('bookmarks');
+		}
+		this.postBookmarksSync();
 	}
 
 	/** Returns the active declarative configuration for the side panel top bar. */
@@ -138,9 +175,11 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 
 	/**
 	 * Routes incoming messages from the side panel webview to the extension host.
-	 * Handles initial message synchronization (`ready`), persists non-empty submissions
-	 * in {@link MessageStore} and echoes them back (`sendMessage`), logs toolbar
-	 * option interactions (`optionAction`), and syncs top bar actions (`topBarAction`).
+	 * Handles initial synchronization (`ready`), persists non-empty submissions with
+	 * attached chat selections (`sendMessage`), manages chat selection chips and
+	 * bookmarks (`removeChatSelection`, `removeBookmark`, `clearBookmarks`,
+	 * `addBookmarkToChat`, `openSelection`), logs toolbar option interactions
+	 * (`optionAction`), and syncs top bar actions (`topBarAction`).
 	 */
 	private handleWebviewMessage(message: SidePanelWebviewToExtensionMessage): void {
 		if (!message || typeof message.type !== 'string') {
@@ -150,6 +189,14 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 		switch (message.type) {
 			case 'ready': {
 				this.postMessagesSync();
+				this.postChatSelectionsSync();
+				this.postBookmarksSync();
+				const activeTab = this.topBarConfig.items.find(
+					(item) => item.variant === 'tab' && item.active
+				);
+				if (activeTab) {
+					this.postToWebview({ type: 'setTopBarActiveItem', actionId: activeTab.id });
+				}
 				break;
 			}
 			case 'sendMessage': {
@@ -157,17 +204,61 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 				if (!trimmedText) {
 					return;
 				}
+				const attachedSelections = this.chatSelectionStore.getChunks();
 				const storedMessage = this.messageStore.addMessage(
 					trimmedText,
-					message.selectedOptions
+					message.selectedOptions,
+					attachedSelections
 				);
+				if (attachedSelections.length > 0) {
+					this.chatSelectionStore.clearChunks();
+					this.postChatSelectionsSync();
+				}
 				logger.info('ui:sidePanel', 'Stored side panel message', {
 					id: storedMessage.id,
 					text: storedMessage.text,
 					totalMessages: this.messageStore.getMessages().length,
 					selectedOptions: storedMessage.selectedOptions,
+					attachedSelectionsCount: attachedSelections.length,
 				});
 				this.postToWebview({ type: 'messageAdded', message: storedMessage });
+				break;
+			}
+			case 'removeChatSelection': {
+				if (this.chatSelectionStore.removeChunk(message.chunkId)) {
+					this.postChatSelectionsSync();
+				}
+				break;
+			}
+			case 'removeBookmark': {
+				if (this.bookmarkStore.removeChunk(message.chunkId)) {
+					this.postBookmarksSync();
+				}
+				break;
+			}
+			case 'clearBookmarks': {
+				this.bookmarkStore.clearChunks();
+				this.postBookmarksSync();
+				break;
+			}
+			case 'addBookmarkToChat': {
+				const bookmark = this.bookmarkStore
+					.getChunks()
+					.find((chunk) => chunk.id === message.chunkId);
+				if (bookmark) {
+					this.chatSelectionStore.addChunks([
+						{
+							...bookmark,
+							id: crypto.randomUUID(),
+							lines: [...bookmark.lines],
+						},
+					]);
+					this.syncChatSelections(true);
+				}
+				break;
+			}
+			case 'openSelection': {
+				void this.openSelectionInEditor(message.fileName, message.startLine, message.endLine);
 				break;
 			}
 			case 'optionAction': {
@@ -185,6 +276,32 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 				});
 				break;
 			}
+		}
+	}
+
+	/** Opens the target file in VS Code and highlights the 1-based line range. */
+	private async openSelectionInEditor(
+		fileName: string,
+		startLine: number,
+		endLine: number
+	): Promise<void> {
+		try {
+			const document = await vscode.workspace.openTextDocument(vscode.Uri.file(fileName));
+			const editor = await vscode.window.showTextDocument(document, { preview: false });
+			const startIdx = Math.max(0, Math.min(startLine - 1, document.lineCount - 1));
+			const endIdx = Math.max(startIdx, Math.min(endLine - 1, document.lineCount - 1));
+			const endChar = document.lineAt(endIdx).text.length;
+			const range = new vscode.Range(startIdx, 0, endIdx, endChar);
+			editor.selection = new vscode.Selection(range.start, range.end);
+			editor.revealRange(range, vscode.TextEditorRevealType.InCenter);
+		} catch (error) {
+			logger.error('ui:sidePanel', 'Failed to open selection in editor', {
+				fileName,
+				startLine,
+				endLine,
+				error,
+			});
+			vscode.window.showErrorMessage(`Unable to open ${fileName}.`);
 		}
 	}
 
@@ -217,6 +334,22 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 		this.postToWebview({
 			type: 'syncMessages',
 			messages: this.messageStore.getMessages(),
+		});
+	}
+
+	/** Sends all pending chat selection chunks to the active webview. */
+	private postChatSelectionsSync(): void {
+		this.postToWebview({
+			type: 'syncChatSelections',
+			selections: this.chatSelectionStore.getChunks(),
+		});
+	}
+
+	/** Sends all bookmarked line chunks to the active webview. */
+	private postBookmarksSync(): void {
+		this.postToWebview({
+			type: 'syncBookmarks',
+			bookmarks: this.bookmarkStore.getChunks(),
 		});
 	}
 

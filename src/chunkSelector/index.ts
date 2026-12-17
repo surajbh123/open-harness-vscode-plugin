@@ -1,35 +1,69 @@
 import * as vscode from 'vscode';
 import { LineStore } from '../stateStore/lineStore';
 import {
-	STORE_SELECTED_LINES_COMMAND,
-	createStoreSelectedLinesHandler,
+	ADD_SELECTION_TO_BOOKMARKS_COMMAND,
+	ADD_SELECTION_TO_CHAT_COMMAND,
+	OnChunksAddedCallback,
+	createAddSelectionToBookmarksHandler,
+	createAddSelectionToChatHandler,
 } from './storeSelectedLines';
 
 export { LineStore, SelectedLineChunk } from '../stateStore/lineStore';
-export { STORE_SELECTED_LINES_COMMAND } from './storeSelectedLines';
+export {
+	ADD_SELECTION_TO_BOOKMARKS_COMMAND,
+	ADD_SELECTION_TO_CHAT_COMMAND,
+	OnChunksAddedCallback,
+	SelectionTarget,
+	extractSelectedLineChunks,
+} from './storeSelectedLines';
+
+export interface ChunkSelectorOptions {
+	chatSelectionStore?: LineStore;
+	bookmarkStore?: LineStore;
+	onAddToChat?: OnChunksAddedCallback;
+	onAddToBookmarks?: OnChunksAddedCallback;
+}
+
+export interface ChunkSelectorStores {
+	chatSelectionStore: LineStore;
+	bookmarkStore: LineStore;
+}
 
 /**
- * Wires up the chunk selector feature by creating a session-scoped {@link LineStore} and
- * registering {@link STORE_SELECTED_LINES_COMMAND} with `vscode.commands.registerCommand`
- * using {@link createStoreSelectedLinesHandler}. Pushes the command disposable onto
- * `context.subscriptions` for automatic disposal and returns the store so other modules
- * can read captured chunks.
+ * Wires up the chunk selector feature by registering {@link ADD_SELECTION_TO_CHAT_COMMAND}
+ * and {@link ADD_SELECTION_TO_BOOKMARKS_COMMAND} with `vscode.commands.registerCommand`.
+ * Uses provided {@link LineStore} instances or creates session-scoped defaults, attaches
+ * all disposables to `context.subscriptions`, and returns both stores.
  *
  * @example
- * const lineStore = registerChunkSelector(context);
- * console.log(lineStore.getChunks());
+ * const { chatSelectionStore, bookmarkStore } = registerChunkSelector(context, {
+ * 	onAddToChat: (chunks) => sidePanel.notifyChatSelectionsUpdated(chunks),
+ * 	onAddToBookmarks: (chunks) => sidePanel.notifyBookmarksUpdated(chunks),
+ * });
  *
  * @see {@link LineStore}
  */
-export function registerChunkSelector(context: vscode.ExtensionContext): LineStore {
-	const lineStore = new LineStore();
+export function registerChunkSelector(
+	context: vscode.ExtensionContext,
+	options: ChunkSelectorOptions = {}
+): ChunkSelectorStores {
+	const chatSelectionStore = options.chatSelectionStore ?? new LineStore();
+	const bookmarkStore = options.bookmarkStore ?? new LineStore();
 
-	const disposable = vscode.commands.registerCommand(
-		STORE_SELECTED_LINES_COMMAND,
-		createStoreSelectedLinesHandler(lineStore)
+	const addToChatDisposable = vscode.commands.registerCommand(
+		ADD_SELECTION_TO_CHAT_COMMAND,
+		createAddSelectionToChatHandler(chatSelectionStore, options.onAddToChat)
 	);
 
-	context.subscriptions.push(disposable);
+	const addToBookmarksDisposable = vscode.commands.registerCommand(
+		ADD_SELECTION_TO_BOOKMARKS_COMMAND,
+		createAddSelectionToBookmarksHandler(bookmarkStore, options.onAddToBookmarks)
+	);
 
-	return lineStore;
+	context.subscriptions.push(addToChatDisposable, addToBookmarksDisposable);
+
+	return {
+		chatSelectionStore,
+		bookmarkStore,
+	};
 }

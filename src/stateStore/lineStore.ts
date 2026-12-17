@@ -1,4 +1,5 @@
 export interface SelectedLineChunk {
+	id: string;
 	fileName: string;
 	startLine: number;
 	endLine: number;
@@ -13,6 +14,16 @@ export class LineStore {
 	public addChunks(chunks: SelectedLineChunk[]): number {
 		this.storedChunks.push(...chunks);
 		return this.storedChunks.length;
+	}
+
+	/** Removes a stored line chunk by its unique ID and returns whether a matching entry was removed. */
+	public removeChunk(chunkId: string): boolean {
+		const index = this.storedChunks.findIndex((chunk) => chunk.id === chunkId);
+		if (index === -1) {
+			return false;
+		}
+		this.storedChunks.splice(index, 1);
+		return true;
 	}
 
 	/** Returns a shallow copy of all stored line chunks to prevent external mutation. */

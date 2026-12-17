@@ -7,7 +7,7 @@ This document outlines the planned and implemented features for the VS Code plug
 - **Status**: In development (Chunk Selector + Plugin Launcher + Side Panel & Prompt Input Composer + Message Store + Dev Logger implemented)
 
 ## Core Features
-- **Chunk Selector — Store Selected Lines (Editor Context Menu)**: Right-click selected lines in any editor to save them into an array for later use in Zolari.
+- **Chunk Selector — Zolari Selection Submenu (Editor Context Menu)**: Right-click selected lines in any editor and open the **Zolari** submenu to choose **Add Selection to Chat** (attaches the selection as a code chip in the Zolari Chat composer) or **Add Selection to Bookmarks** (saves the selection into the Zolari Bookmarks view).
   - [package.json contributions](./package.md)
   - [src/extension.ts](./src/extension.md)
   - [src/chunkSelector/index.ts](./src/chunkSelector/index.md)

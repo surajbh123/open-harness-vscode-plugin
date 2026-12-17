@@ -95,7 +95,7 @@ declare global {
 		}
 	}
 
-	/** Marks the matching tab button active and clears active state on sibling tabs. */
+	/** Marks the matching tab button active, clears sibling tabs, and notifies view listeners. */
 	function setActiveTab(actionId: string): void {
 		if (!actionsEl) {
 			return;
@@ -111,6 +111,11 @@ declare global {
 			btn.classList.toggle('is-active', isSelected);
 			btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
 		});
+		window.dispatchEvent(
+			new CustomEvent<{ actionId: string }>('hk-topbar-tab-change', {
+				detail: { actionId },
+			})
+		);
 	}
 
 	/** Handles delegated clicks on top bar action buttons and notifies the extension host. */

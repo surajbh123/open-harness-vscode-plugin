@@ -1,3 +1,4 @@
+import type { SelectedLineChunk } from '../../../../stateStore/lineStore';
 import type { PromptOptionValue, UserMessage } from '../../../../stateStore/messageStore';
 import type {
 	ExtensionToWebviewMessage,
@@ -28,6 +29,13 @@ declare global {
 	const vscode = (window.__hkVsCodeApi ||
 		(window.__hkVsCodeApi = acquireVsCodeApi())) as VsCodeWebviewApi<WebviewToExtensionMessage>;
 	const bootstrap = window.__hkPromptInputBootstrap ?? {};
+	const chatViewEl = document.getElementById('chat-view');
+	const bookmarksViewEl = document.getElementById('bookmarks-view');
+	const bookmarksListEl = document.getElementById('bookmarks-list');
+	const bookmarksEmptyStateEl = document.getElementById('bookmarks-empty-state');
+	const bookmarksCountEl = document.getElementById('bookmarks-count');
+	const clearBookmarksBtn = document.getElementById('clear-bookmarks-btn') as HTMLButtonElement | null;
+	const chatSelectionChipsEl = document.getElementById('chat-selection-chips');
 	const messageList = document.getElementById('message-list');
 	const emptyState = document.getElementById('empty-state');
 	const promptForm = document.getElementById('prompt-form') as HTMLFormElement | null;
@@ -171,6 +179,175 @@ declare global {
 		promptInputEl.style.height = Math.min(promptInputEl.scrollHeight, 160) + 'px';
 	}
 
+	/** Extracts the filename portion from a full OS file path. */
+	function getFileBaseName(filePath: string): string {
+		const parts = filePath.split(/[/\\]/);
+		return parts[parts.length - 1] || filePath;
+	}
+
+	/** Formats a 1-based inclusive line range for display in chips and bookmark badges. */
+	function formatLineRange(startLine: number, endLine: number): string {
+		return startLine === endLine ? `L${startLine}` : `L${startLine}-${endLine}`;
+	}
+
+	/** Switches between the Chat view and Bookmarks view based on the active top bar tab. */
+	function setActivePanelView(actionId: string): void {
+		const showBookmarks = actionId === 'bookmarks';
+		chatViewEl?.classList.toggle('is-hidden', showBookmarks);
+		bookmarksViewEl?.classList.toggle('is-hidden', !showBookmarks);
+	}
+
+	/** Renders pending editor selection chips above the prompt composer controls. */
+	function renderChatSelections(selections: readonly SelectedLineChunk[] | undefined): void {
+		if (!chatSelectionChipsEl) {
+			return;
+		}
+		chatSelectionChipsEl.replaceChildren();
+		for (const chunk of selections ?? []) {
+			const chip = document.createElement('span');
+			chip.className = 'hk-selection-chip';
+			chip.dataset.chunkId = chunk.id;
+			chip.title = `${chunk.fileName} (${formatLineRange(chunk.startLine, chunk.endLine)})`;
+
+			const openBtn = document.createElement('button');
+			openBtn.type = 'button';
+			openBtn.className = 'hk-selection-chip-open';
+			openBtn.addEventListener('click', () => {
+				vscode.postMessage({
+					type: 'openSelection',
+					fileName: chunk.fileName,
+					startLine: chunk.startLine,
+					endLine: chunk.endLine,
+				});
+			});
+
+			const labelSpan = document.createElement('span');
+			labelSpan.className = 'hk-selection-chip-label';
+			labelSpan.textContent = `${getFileBaseName(chunk.fileName)}:${formatLineRange(chunk.startLine, chunk.endLine)}`;
+			openBtn.appendChild(labelSpan);
+
+			const removeBtn = document.createElement('button');
+			removeBtn.type = 'button';
+			removeBtn.className = 'hk-selection-chip-remove';
+			removeBtn.title = 'Remove selection';
+			removeBtn.setAttribute('aria-label', 'Remove selection');
+			removeBtn.textContent = '×';
+			removeBtn.addEventListener('click', () => {
+				vscode.postMessage({
+					type: 'removeChatSelection',
+					chunkId: chunk.id,
+				});
+			});
+
+			chip.appendChild(openBtn);
+			chip.appendChild(removeBtn);
+			chatSelectionChipsEl.appendChild(chip);
+		}
+	}
+
+	/** Renders bookmarked editor line chunks inside the Bookmarks view. */
+	function renderBookmarks(bookmarks: readonly SelectedLineChunk[] | undefined): void {
+		if (!bookmarksListEl) {
+			return;
+		}
+		const items = bookmarks ?? [];
+		const existingCards = bookmarksListEl.querySelectorAll('.hk-bookmark-card');
+		existingCards.forEach((node) => node.remove());
+
+		if (bookmarksCountEl) {
+			bookmarksCountEl.textContent = String(items.length);
+		}
+		if (clearBookmarksBtn) {
+			clearBookmarksBtn.classList.toggle('is-hidden', items.length === 0);
+		}
+
+		if (items.length === 0) {
+			if (bookmarksEmptyStateEl) {
+				bookmarksEmptyStateEl.style.display = '';
+			}
+			return;
+		}
+
+		if (bookmarksEmptyStateEl) {
+			bookmarksEmptyStateEl.style.display = 'none';
+		}
+
+		for (const chunk of items) {
+			const card = document.createElement('article');
+			card.className = 'hk-bookmark-card';
+			card.dataset.chunkId = chunk.id;
+
+			const header = document.createElement('div');
+			header.className = 'hk-bookmark-card-header';
+
+			const openBtn = document.createElement('button');
+			openBtn.type = 'button';
+			openBtn.className = 'hk-bookmark-open-btn';
+			openBtn.title = `Open ${chunk.fileName} (${formatLineRange(chunk.startLine, chunk.endLine)})`;
+			openBtn.addEventListener('click', () => {
+				vscode.postMessage({
+					type: 'openSelection',
+					fileName: chunk.fileName,
+					startLine: chunk.startLine,
+					endLine: chunk.endLine,
+				});
+			});
+
+			const fileSpan = document.createElement('span');
+			fileSpan.className = 'hk-bookmark-file';
+			fileSpan.textContent = getFileBaseName(chunk.fileName);
+
+			const rangeBadge = document.createElement('span');
+			rangeBadge.className = 'hk-bookmark-lines-badge';
+			rangeBadge.textContent = formatLineRange(chunk.startLine, chunk.endLine);
+
+			openBtn.appendChild(fileSpan);
+			openBtn.appendChild(rangeBadge);
+
+			const actions = document.createElement('div');
+			actions.className = 'hk-bookmark-actions';
+
+			const toChatBtn = document.createElement('button');
+			toChatBtn.type = 'button';
+			toChatBtn.className = 'hk-bookmark-action-btn';
+			toChatBtn.title = 'Add this bookmark to Chat';
+			toChatBtn.textContent = '+ Chat';
+			toChatBtn.addEventListener('click', () => {
+				vscode.postMessage({
+					type: 'addBookmarkToChat',
+					chunkId: chunk.id,
+				});
+			});
+
+			const removeBtn = document.createElement('button');
+			removeBtn.type = 'button';
+			removeBtn.className = 'hk-selection-chip-remove';
+			removeBtn.title = 'Remove bookmark';
+			removeBtn.setAttribute('aria-label', 'Remove bookmark');
+			removeBtn.textContent = '×';
+			removeBtn.addEventListener('click', () => {
+				vscode.postMessage({
+					type: 'removeBookmark',
+					chunkId: chunk.id,
+				});
+			});
+
+			actions.appendChild(toChatBtn);
+			actions.appendChild(removeBtn);
+
+			header.appendChild(openBtn);
+			header.appendChild(actions);
+
+			const codeEl = document.createElement('pre');
+			codeEl.className = 'hk-bookmark-code';
+			codeEl.textContent = chunk.lines.join('\n');
+
+			card.appendChild(header);
+			card.appendChild(codeEl);
+			bookmarksListEl.appendChild(card);
+		}
+	}
+
 	/** Appends a user message bubble safely via `textContent` and scrolls to the bottom. */
 	function appendMessageElement(message: UserMessage): void {
 		if (emptyState) {
@@ -179,7 +356,33 @@ declare global {
 		const item = document.createElement('div');
 		item.className = 'hk-message-item';
 		item.dataset.messageId = message.id;
-		item.textContent = message.text;
+
+		if (message.attachedSelections && message.attachedSelections.length > 0) {
+			const chipsRow = document.createElement('div');
+			chipsRow.className = 'hk-message-chips';
+			for (const chunk of message.attachedSelections) {
+				const chipBtn = document.createElement('button');
+				chipBtn.type = 'button';
+				chipBtn.className = 'hk-message-chip';
+				chipBtn.title = `${chunk.fileName} (${formatLineRange(chunk.startLine, chunk.endLine)})`;
+				chipBtn.textContent = `${getFileBaseName(chunk.fileName)}:${formatLineRange(chunk.startLine, chunk.endLine)}`;
+				chipBtn.addEventListener('click', () => {
+					vscode.postMessage({
+						type: 'openSelection',
+						fileName: chunk.fileName,
+						startLine: chunk.startLine,
+						endLine: chunk.endLine,
+					});
+				});
+				chipsRow.appendChild(chipBtn);
+			}
+			item.appendChild(chipsRow);
+		}
+
+		const textNode = document.createElement('div');
+		textNode.textContent = message.text;
+		item.appendChild(textNode);
+
 		messageListEl.appendChild(item);
 		messageListEl.scrollTop = messageListEl.scrollHeight;
 	}
@@ -278,6 +481,17 @@ declare global {
 		}
 	});
 
+	clearBookmarksBtn?.addEventListener('click', () => {
+		vscode.postMessage({ type: 'clearBookmarks' });
+	});
+
+	window.addEventListener('hk-topbar-tab-change', (event: Event) => {
+		const customEvent = event as CustomEvent<{ actionId?: string }>;
+		if (customEvent.detail?.actionId) {
+			setActivePanelView(customEvent.detail.actionId);
+		}
+	});
+
 	window.addEventListener('message', (event: MessageEvent<ExtensionToWebviewMessage>) => {
 		const data = event.data;
 		if (!data || typeof data.type !== 'string') {
@@ -289,6 +503,10 @@ declare global {
 			appendMessageElement(data.message);
 		} else if (data.type === 'updateConfig' && data.config) {
 			applyConfig(data.config);
+		} else if (data.type === 'syncChatSelections') {
+			renderChatSelections(data.selections);
+		} else if (data.type === 'syncBookmarks') {
+			renderBookmarks(data.bookmarks);
 		}
 	});
 

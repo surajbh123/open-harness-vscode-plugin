@@ -8,11 +8,13 @@ Feature entry point for the Zolari **Secondary Side Bar** panel. Registers the Z
 - `SIDE_PANEL_VIEW_ID = 'Zolari.sidePanelView'` — webview view ID under `contributes.views['zolari-side-panel']` in `package.json`.
 - `SIDE_PANEL_FOCUS_COMMAND = 'Zolari.sidePanelView.focus'` — VS Code's auto-generated focus command for `SIDE_PANEL_VIEW_ID`.
 - `SIDE_PANEL_CLOSE_COMMAND = 'workbench.action.closeAuxiliaryBar'` — VS Code's built-in command to close the Secondary Side Bar.
-- `registerSidePanel(context: vscode.ExtensionContext): ZolariSidePanelProvider` — instantiates a session-scoped `MessageStore` and `ZolariSidePanelProvider`, tracks the active provider instance for visibility checks, registers the provider via `vscode.window.registerWebviewViewProvider`, attaches cleanup disposables to `context.subscriptions`, and returns the provider instance.
+- `SidePanelOptions` — optional `{ chatSelectionStore?: LineStore; bookmarkStore?: LineStore }` passed to `registerSidePanel`.
+- `registerSidePanel(context: vscode.ExtensionContext, options?: SidePanelOptions): ZolariSidePanelProvider` — instantiates a session-scoped `MessageStore` and `ZolariSidePanelProvider` (passing optional `chatSelectionStore` and `bookmarkStore`), tracks the active provider instance for visibility checks, registers the provider via `vscode.window.registerWebviewViewProvider`, attaches cleanup disposables to `context.subscriptions`, and returns the provider instance.
 - `openSidePanel(): Promise<void>` — reveals the Secondary Side Bar (if collapsed) and switches focus to the Zolari view tab via `vscode.commands.executeCommand(SIDE_PANEL_FOCUS_COMMAND)`.
 - `closeSidePanel(): Promise<void>` — closes VS Code's Secondary Side Bar via `vscode.commands.executeCommand(SIDE_PANEL_CLOSE_COMMAND)`.
 - `toggleSidePanel(): Promise<void>` — closes the Secondary Side Bar via `closeSidePanel()` if the registered `ZolariSidePanelProvider` is currently visible (`isVisible() === true`); otherwise opens and focuses the Zolari view via `openSidePanel()`.
 - Re-exports `ZolariSidePanelProvider` from `src/ui/sidePanel/sidePanelProvider.ts`.
+- Re-exports `LineStore` and `SelectedLineChunk` from `src/stateStore/lineStore.ts`.
 - Re-exports `MessageStore`, `PromptOptionValue`, and `UserMessage` from `src/stateStore/messageStore.ts`.
 - Re-exports `DEFAULT_PROMPT_INPUT_CONFIG`, `PromptHeaderHint`, `PromptInputConfig`, `PromptOptionItem`, and `PromptOptionVariant` from `src/ui/sidePanel/components/promptInput/index.ts`.
 - Re-exports `DEFAULT_TOP_BAR_CONFIG`, `TopBarConfig`, `TopBarItem`, and `TopBarItemVariant` from `src/ui/sidePanel/components/topBar/index.ts`.
