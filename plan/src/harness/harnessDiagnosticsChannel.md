@@ -11,6 +11,7 @@ keywords: [diagnostics, output-channel, secret-redaction, stderr, logging, harne
 # --- Auto-managed by docs:sync (do not edit manually) ---
 exports:
   - redactSecrets
+  - redactPayload
   - HarnessDiagnosticsChannel
 depends_on:
   - src/constants.ts
@@ -26,7 +27,7 @@ used_by:
   - src/harness/arenaRunner.ts
   - src/harness/harnessRegistry.ts
   - src/harness/harnessSessionManager.ts
-doc_hash: 3cc4619b852f
+doc_hash: 905efd9e44f4
 ---
 
 # `src/harness/harnessDiagnosticsChannel.ts`
@@ -41,6 +42,7 @@ Provides an always-on VS Code `LogOutputChannel` (`"Zolari: Agent Harness"`) wit
 ## Public Contract & References
 ### Behaviour & Side Effects
 - `redactSecrets(input)`: Pure string sanitizer that scrubs Bearer tokens, known API/token prefixes (`sk-...`, `AIza...`, `ghp_`/`gho_`/`ghu_`, `github_pat_`, `xox[baprs]-`, `AKIA...`), JSON credential fields (`api_?key`, `access_?token`, `refresh_?token`, `auth_?token`, `authorization`, `password`, `secret`, `csrf_?token`), and `KEY=value` environment assignments (`API_KEY`, `ACCESS_TOKEN`, `REFRESH_TOKEN`, `AUTH_TOKEN`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GITHUB_TOKEN`, `ANTIGRAVITY_CSRF_TOKEN`).
+- `redactPayload(payload)`: Sanitizes arbitrary JSON-serializable payloads for dev-only wire/event logging by applying `redactSecrets()` and collapsing long inline `data:...;base64,...` strings into `[BASE64:<length> chars]` placeholders before parsing back to a loggable value (falling back to a redacted string on serialization errors).
 - `HarnessDiagnosticsChannel`: Creates a VS Code `LogOutputChannel` (`{ log: true }`) on construction (default name `HARNESS_CONFIG.DIAGNOSTICS_CHANNEL_NAME`). All level methods redact both `message` and serialized `details` (including `Error.stack` / `Error.message`) before writing to the channel and mirroring the redacted message to dev `logger` under `LOG_SCOPES.HARNESS`.
 - `HarnessDiagnosticsChannel.logStderr(harnessId, text)`: Trims whitespace, ignores blank lines, and writes redacted child-process `stderr` at `warn` level prefixed with `[<harnessId>:stderr]` (does not mirror to dev `logger`).
 
@@ -48,6 +50,7 @@ Provides an always-on VS Code `LogOutputChannel` (`"Zolari: Agent Harness"`) wit
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `redactSecrets` | `(input: string) -> string` | _entry point / internal_ |
+| `redactPayload` | `(payload: unknown) -> unknown` | `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter.handleStdoutLine()`, `AgyStreamJsonAdapter.sendTurn()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.handleStdoutLine()`, `ClaudeStreamJsonAdapter.writeJsonLine()`); `src/harness/adapters/cursorStreamJsonAdapter.ts` (`CursorStreamJsonAdapter.handleStdoutLine()`, `CursorStreamJsonAdapter.sendTurn()`); `src/harness/adapters/vscodeLmAdapter.ts` (`VsCodeLmAdapter.sendTurn()`, `VsCodeLmAdapter.streamResponse()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.handleAdapterEvent()`, `HarnessSessionManager.resolveInteraction()`); `src/harness/jsonRpcStdioTransport.ts` (`JsonRpcStdioTransport.handleStdoutLine()`, `JsonRpcStdioTransport.writeFrame()`) |
 | `HarnessDiagnosticsChannel` | class | `src/extension.ts` (`activate()`); `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter`, `AcpHarnessAdapter.constructor()`); `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter`, `AgyStreamJsonAdapter.constructor()`); `src/harness/adapters/antigravityMetadataSync.ts` (`AntigravityMetadataSync`, `AntigravityMetadataSync.constructor()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter`, `ClaudeStreamJsonAdapter.constructor()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter`, `CodexAppServerAdapter.constructor()`); *(+7 more files)* |
 | `.trace` | `(scope: string, message: string, details?: unknown) -> void` | `src/harness/jsonRpcStdioTransport.ts` (`JsonRpcStdioTransport.writeFrame()`) |
 | `.debug` | `(scope: string, message: string, details?: unknown) -> void` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.handleNotification()`, `AcpHarnessAdapter.setSessionOption()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.handleStdoutLine()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.sendPrompt()`); `src/harness/jsonRpcStdioTransport.ts` (`JsonRpcStdioTransport.handleStdoutLine()`) |

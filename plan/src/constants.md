@@ -35,14 +35,14 @@ depends_on: []
 used_by:
   - src/chunkSelector/storeSelectedLines.ts
   - src/extension.ts
+  - src/harness/adapters/agyStreamJsonAdapter.ts
+  - src/harness/adapters/claudeStreamJsonAdapter.ts
   - src/harness/adapters/codexAppServerAdapter.ts
+  - src/harness/adapters/cursorStreamJsonAdapter.ts
+  - src/harness/adapters/vscodeLmAdapter.ts
   - src/harness/harnessDiagnosticsChannel.ts
   - src/harness/harnessRegistry.ts
   - src/harness/harnessSessionManager.ts
-  - src/stateStore/bookmarkStore.ts
-  - src/stateStore/context/contextStore.ts
-  - src/stateStore/conversationStore.ts
-  - src/stateStore/messageStore.ts
 doc_hash: ad78b83c83ce
 ---
 
@@ -74,7 +74,7 @@ Provides a zero-dependency central registry of string constants, identifiers, la
 | `BOOKMARKS_FILTER_IDS` | const | `src/ui/sidePanel/components/bookmarks/client/listRenderer.ts`, `src/ui/sidePanel/components/bookmarks/client/state.ts`, `src/ui/sidePanel/components/bookmarks/client/toolbarController.ts`, `src/ui/sidePanel/components/bookmarks/markup.ts` |
 | `BOOKMARK_STORAGE` | const | `src/stateStore/bookmarkStore.ts` |
 | `UI_TEXT` | const | `src/extension.ts`, `src/ui/sidePanel/components/bookmarks/config.ts`, `src/ui/sidePanel/components/promptInput/client.ts`, `src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts`, `src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts`, `src/ui/sidePanel/components/promptInput/client/contextTray/compactChipsRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerView.ts`, `src/ui/sidePanel/components/promptInput/client/messages/referenceRowsRenderer.ts`, *(+2 more)* |
-| `LOG_SCOPES` | const | `src/chunkSelector/storeSelectedLines.ts`, `src/extension.ts`, `src/harness/harnessDiagnosticsChannel.ts`, `src/stateStore/bookmarkStore.ts`, `src/stateStore/context/contextStore.ts`, `src/stateStore/conversationStore.ts`, `src/stateStore/messageStore.ts`, `src/ui/launcher/index.ts`, *(+8 more)* |
+| `LOG_SCOPES` | const | `src/chunkSelector/storeSelectedLines.ts`, `src/extension.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/harnessDiagnosticsChannel.ts`, `src/harness/harnessSessionManager.ts`, *(+14 more)* |
 | `HARNESS_CONFIG` | const | `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/harnessDiagnosticsChannel.ts`, `src/harness/harnessRegistry.ts`, `src/harness/harnessSessionManager.ts`, `src/stateStore/conversationStore.ts` |
 <!-- AUTO:REFS:END -->
 

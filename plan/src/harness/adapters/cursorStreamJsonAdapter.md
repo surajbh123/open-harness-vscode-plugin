@@ -12,14 +12,16 @@ keywords: [cursor-agent, stream-json, ndjson, harness-adapter, per-turn-spawn, r
 exports:
   - CursorStreamJsonAdapter
 depends_on:
+  - src/constants.ts
   - src/harness/executableResolver.ts
   - src/harness/harnessDiagnosticsChannel.ts
   - src/harness/harnessTypes.ts
   - src/harness/promptContextTranslator.ts
+  - src/utils/logger/logger.ts
 used_by:
   - src/harness/harnessRegistry.ts
   - src/harness/index.ts
-doc_hash: fd85fb09b431
+doc_hash: 71f620bb32e5
 ---
 
 # `src/harness/adapters/cursorStreamJsonAdapter.ts`
@@ -73,10 +75,12 @@ Optional Cursor Agent CLI NDJSON adapter (`cursor-agent -p --output-format strea
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
 - **Internal dependencies:**
+  - `src/constants.ts` — `LOG_SCOPES`
   - `src/harness/executableResolver.ts` — `buildSpawnSpec`, `probeCommandVersion`, `resolveExecutable`
-  - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`
+  - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`, `redactPayload`
   - `src/harness/harnessTypes.ts` — `ApprovalResolution`, `createDefaultHarnessCapabilities`, `HarnessCapabilities`, `HarnessConnectOptions`, `HarnessId`, `HarnessProbeResult`, `HarnessProtocol`, `HarnessSessionConfig` *(+6 more)*
   - `src/harness/promptContextTranslator.ts` — `translateToXmlEnvelope`
+  - `src/utils/logger/logger.ts` — `logger`
 - **External packages:** `child_process`, `crypto`, `string_decoder`, `vscode`
 <!-- AUTO:DEPS:END -->
 
@@ -88,7 +92,7 @@ Optional Cursor Agent CLI NDJSON adapter (`cursor-agent -p --output-format strea
 ## Error Handling
 - **Throws:** `sendTurn()` throws if `cursor-agent` is not found on `PATH`.
 - **Surfaces to user:** Invalid JSON lines on `stdout` are ignored; `result` frames with `is_error === true` or `subtype === 'error'`, or non-zero exit codes (except `SIGINT`) without a prior `result` frame, emit `turn.completed` (`status: 'error'`).
-- **Logging:** Forwards `stderr` chunks as warnings to `HarnessDiagnosticsChannel`.
+- **Logging:** Forwards `stderr` chunks as warnings to `HarnessDiagnosticsChannel`. In `__DEV__` builds only (stripped in `--production`), also logs redacted outbound `Wire -> prompt` payloads (in `sendTurn`) and inbound `Wire <- <type>` NDJSON frames (in `handleStdoutLine`) via dev `logger` (`LOG_SCOPES.HARNESS`) + `redactPayload()`.
 
 ## Security
 - **Process / I/O hardening:** Resolves binary via `resolveExecutable()` + `buildSpawnSpec()` and spawns with `shell: false`, `windowsHide: true`, and `stdin: 'ignore'`. Prompt payload is passed as a single argv element, avoiding shell metacharacter interpretation.

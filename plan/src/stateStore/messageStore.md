@@ -83,7 +83,7 @@ Maintains the active conversation thread's in-memory `ChatMessage[]` list (both 
 | `AddMessageContextOptions` | interface | _local / re-exported_ |
 | `AssistantPlaceholderMeta` | interface | _local / re-exported_ |
 | `MessageTurnStatePatch` | type | _local / re-exported_ |
-| `MessageStore` | class | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.sendPrompt()`, `module`); `src/ui/sidePanel/harnessMessageHandler.ts`; `src/ui/sidePanel/index.ts` (`registerSidePanel()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider`, `ZolariSidePanelProvider.constructor()`, `ZolariSidePanelProvider.getMessageStore()`) |
+| `MessageStore` | class | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.handleAdapterEvent()`, `HarnessSessionManager.sendPrompt()`, `module`); `src/ui/sidePanel/harnessMessageHandler.ts`; `src/ui/sidePanel/index.ts` (`registerSidePanel()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider`, `ZolariSidePanelProvider.constructor()`, `ZolariSidePanelProvider.getMessageStore()`) |
 | `.setOnMessageFinalized` | `(listener?: (message: ChatMessage) => void) -> void` | _internal / unused_ |
 | `.addMessage` | `(4 params) -> ChatMessage` | `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.handleWebviewMessage()`) |
 | `.createAssistantPlaceholder` | `(meta: AssistantPlaceholderMeta) -> ChatMessage` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.sendPrompt()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleRunArenaCompare()`, `HarnessMessageHandler.recordErrorAssistantMessage()`) |

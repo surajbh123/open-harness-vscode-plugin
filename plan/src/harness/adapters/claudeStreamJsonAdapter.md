@@ -12,14 +12,16 @@ keywords: [claude-code, stream-json, ndjson, harness-adapter, control-protocol, 
 exports:
   - ClaudeStreamJsonAdapter
 depends_on:
+  - src/constants.ts
   - src/harness/executableResolver.ts
   - src/harness/harnessDiagnosticsChannel.ts
   - src/harness/harnessTypes.ts
   - src/harness/promptContextTranslator.ts
+  - src/utils/logger/logger.ts
 used_by:
   - src/harness/harnessRegistry.ts
   - src/harness/index.ts
-doc_hash: 6a132dd638f2
+doc_hash: 7ad23f166208
 ---
 
 # `src/harness/adapters/claudeStreamJsonAdapter.ts`
@@ -75,10 +77,12 @@ Native Anthropic Claude Code bidirectional NDJSON `stream-json` + control-protoc
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
 - **Internal dependencies:**
+  - `src/constants.ts` — `LOG_SCOPES`
   - `src/harness/executableResolver.ts` — `buildSpawnSpec`, `probeCommandVersion`, `resolveExecutable`
-  - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`
+  - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`, `redactPayload`
   - `src/harness/harnessTypes.ts` — `ApprovalResolution`, `createDefaultHarnessCapabilities`, `HarnessCapabilities`, `HarnessConnectOptions`, `HarnessId`, `HarnessOptionChoice`, `HarnessProbeResult`, `HarnessProtocol` *(+8 more)*
   - `src/harness/promptContextTranslator.ts` — `translateToXmlEnvelope`
+  - `src/utils/logger/logger.ts` — `logger`
 - **External packages:** `child_process`, `crypto`, `string_decoder`, `vscode`
 <!-- AUTO:DEPS:END -->
 
@@ -91,7 +95,7 @@ Native Anthropic Claude Code bidirectional NDJSON `stream-json` + control-protoc
 ## Error Handling
 - **Throws:** `spawnProcess()` throws if the `claude` binary cannot be resolved on `PATH`.
 - **Surfaces to user:** Child `error` events emit fatal `harness.error`; unexpected child `exit` during an active turn emits `turn.completed` (`status: 'error'` on non-zero exit code); `result` frames with `is_error === true` or `subtype.startsWith('error')` emit `turn.completed` (`status: 'error'`).
-- **Logging:** Forwards `stderr` chunks (`warn`), non-JSON `stdout` lines (`debug`), process errors (`error`), and exit status (`info`) to `HarnessDiagnosticsChannel`.
+- **Logging:** Forwards `stderr` chunks (`warn`), non-JSON `stdout` lines (`debug`), process errors (`error`), and exit status (`info`) to `HarnessDiagnosticsChannel`. In `__DEV__` builds only (stripped in `--production`), also logs redacted outbound `Wire -> <type>` (in `writeJsonLine`) and inbound `Wire <- <type>` (in `handleStdoutLine`) NDJSON frames via dev `logger` (`LOG_SCOPES.HARNESS`) + `redactPayload()`.
 
 ## Security
 - **Process / I/O hardening:** Uses `resolveExecutable()` + `buildSpawnSpec()` with `shell: false` and `windowsHide: true`; all CLI arguments are passed as array elements (never shell-interpolated).

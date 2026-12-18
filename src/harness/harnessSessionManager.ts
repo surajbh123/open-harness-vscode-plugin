@@ -1,10 +1,11 @@
 import * as vscode from 'vscode';
-import { HARNESS_CONFIG } from '../constants';
+import { HARNESS_CONFIG, LOG_SCOPES } from '../constants';
 import type { ConversationStore } from '../stateStore/conversationStore';
 import type {
 	MessageStore,
 	ToolCallRecord,
 } from '../stateStore/messageStore';
+import { logger } from '../utils/logger/logger';
 import {
 	ArenaRunner,
 	type ArenaProgressEvent,
@@ -12,7 +13,7 @@ import {
 	type ArenaRunResult,
 } from './arenaRunner';
 import { buildCrossHarnessHandoffDigest } from './crossHarnessHandoff';
-import type { HarnessDiagnosticsChannel } from './harnessDiagnosticsChannel';
+import { redactPayload, type HarnessDiagnosticsChannel } from './harnessDiagnosticsChannel';
 import type { HarnessRegistry } from './harnessRegistry';
 import type {
 	ApprovalResolution,
@@ -320,6 +321,25 @@ export class HarnessSessionManager {
 			this.pendingHandoffs.delete(conversationId);
 		}
 
+		if (typeof __DEV__ !== 'undefined' && __DEV__) {
+			logger.info(LOG_SCOPES.HARNESS, `[${pooled.harnessId}] Harness <- sendTurn`, {
+				conversationId,
+				sessionId: pooled.sessionInfo.sessionId,
+				hasHandoffDigest: Boolean(pendingDigest),
+				text: wireInput.text,
+				attachedContext: (wireInput.attachedContext ?? []).map((item) => ({
+					id: item.id,
+					kind: item.kind,
+					path: item.relativePath || item.path,
+					...(item.kind === 'lines'
+						? { startLine: item.startLine, endLine: item.endLine }
+						: {}),
+				})),
+				inlineMentionsCount: wireInput.inlineMentions?.length ?? 0,
+				selectedOptions: wireInput.selectedOptions,
+			});
+		}
+
 		const { turnId } = await pooled.adapter.sendTurn(pooled.sessionInfo.sessionId, wireInput);
 		let messageId: string | undefined;
 
@@ -349,6 +369,13 @@ export class HarnessSessionManager {
 		if (!pooled) {
 			return;
 		}
+		if (typeof __DEV__ !== 'undefined' && __DEV__) {
+			logger.debug(LOG_SCOPES.HARNESS, `[${pooled.harnessId}] Harness <- cancelTurn`, {
+				conversationId,
+				sessionId: pooled.sessionInfo.sessionId,
+				turnId: pooled.activeTurn?.turnId,
+			});
+		}
 		await pooled.adapter.cancelTurn(pooled.sessionInfo.sessionId, pooled.activeTurn?.turnId);
 	}
 
@@ -361,6 +388,13 @@ export class HarnessSessionManager {
 		const pooled = this.pool.get(conversationId);
 		if (!pooled) {
 			return;
+		}
+		if (typeof __DEV__ !== 'undefined' && __DEV__) {
+			logger.debug(
+				LOG_SCOPES.HARNESS,
+				`[${pooled.harnessId}] Harness <- resolveInteraction`,
+				redactPayload({ conversationId, requestId, resolution })
+			);
 		}
 		await pooled.adapter.resolveInteraction(requestId, resolution);
 	}
@@ -376,6 +410,14 @@ export class HarnessSessionManager {
 			throw new Error(`No active harness session for conversation "${conversationId}".`);
 		}
 		this.touchIdleTimer(pooled);
+		if (typeof __DEV__ !== 'undefined' && __DEV__) {
+			logger.debug(LOG_SCOPES.HARNESS, `[${pooled.harnessId}] Harness <- setSessionOption`, {
+				conversationId,
+				sessionId: pooled.sessionInfo.sessionId,
+				key,
+				value,
+			});
+		}
 		await pooled.adapter.setSessionOption(pooled.sessionInfo.sessionId, key, value);
 	}
 
@@ -473,6 +515,13 @@ export class HarnessSessionManager {
 
 		if (event.type === 'session.ready') {
 			pooled.sessionInfo = event.session;
+			if (typeof __DEV__ !== 'undefined' && __DEV__) {
+				logger.debug(
+					LOG_SCOPES.HARNESS,
+					`[${pooled.harnessId}] Harness -> session.ready`,
+					redactPayload(event.session)
+				);
+			}
 			this.eventEmitter.fire(event);
 			return;
 		}
@@ -551,6 +600,9 @@ export class HarnessSessionManager {
 		}
 
 		if (event.type === 'turn.completed') {
+			let finalizedMessage:
+				| ReturnType<MessageStore['finalizeMessage']>
+				| undefined;
 			if (activeTurn?.messageStore && activeTurn.messageId) {
 				const finalStatus =
 					event.status === 'success'
@@ -558,14 +610,37 @@ export class HarnessSessionManager {
 						: event.status === 'cancelled'
 							? 'cancelled'
 							: 'error';
-				const finalized = activeTurn.messageStore.finalizeMessage(
+				finalizedMessage = activeTurn.messageStore.finalizeMessage(
 					activeTurn.messageId,
 					finalStatus,
 					event.error
 				);
-				void this.conversationStore.upsertMessage(pooled.conversationId, finalized);
+				void this.conversationStore.upsertMessage(pooled.conversationId, finalizedMessage);
+			}
+			if (typeof __DEV__ !== 'undefined' && __DEV__) {
+				logger.info(
+					LOG_SCOPES.HARNESS,
+					`[${pooled.harnessId}] Harness -> turn.completed`,
+					redactPayload({
+						conversationId: pooled.conversationId,
+						sessionId: event.sessionId,
+						turnId: event.turnId,
+						status: event.status,
+						error: event.error,
+						finalText: finalizedMessage?.text ?? event.finalText,
+						thoughts: finalizedMessage?.thoughts,
+						toolCallCount: finalizedMessage?.toolCalls?.length ?? 0,
+						usage: finalizedMessage?.usage,
+					})
+				);
 			}
 			pooled.activeTurn = undefined;
+		} else if (typeof __DEV__ !== 'undefined' && __DEV__) {
+			logger.debug(
+				LOG_SCOPES.HARNESS,
+				`[${pooled.harnessId}] Harness -> ${event.type}`,
+				redactPayload(event)
+			);
 		}
 
 		this.eventEmitter.fire(event);
@@ -615,6 +690,17 @@ export class HarnessSessionManager {
 
 		const activeTurn = pooled.activeTurn;
 		if (buffer.thoughtDelta) {
+			if (typeof __DEV__ !== 'undefined' && __DEV__) {
+				logger.debug(
+					LOG_SCOPES.HARNESS,
+					`[${buffer.harnessId}] Harness -> assistant.thought.delta`,
+					{
+						sessionId: buffer.sessionId,
+						turnId: buffer.turnId,
+						delta: buffer.thoughtDelta,
+					}
+				);
+			}
 			if (activeTurn?.messageStore && activeTurn.messageId) {
 				activeTurn.messageStore.appendMessageDelta(
 					activeTurn.messageId,
@@ -632,6 +718,17 @@ export class HarnessSessionManager {
 		}
 
 		if (buffer.textDelta) {
+			if (typeof __DEV__ !== 'undefined' && __DEV__) {
+				logger.debug(
+					LOG_SCOPES.HARNESS,
+					`[${buffer.harnessId}] Harness -> assistant.text.delta`,
+					{
+						sessionId: buffer.sessionId,
+						turnId: buffer.turnId,
+						delta: buffer.textDelta,
+					}
+				);
+			}
 			if (activeTurn?.messageStore && activeTurn.messageId) {
 				activeTurn.messageStore.appendMessageDelta(
 					activeTurn.messageId,

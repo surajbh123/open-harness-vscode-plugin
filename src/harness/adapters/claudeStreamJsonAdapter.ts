@@ -2,8 +2,10 @@ import { ChildProcess, spawn } from 'child_process';
 import * as crypto from 'crypto';
 import { StringDecoder } from 'string_decoder';
 import * as vscode from 'vscode';
+import { LOG_SCOPES } from '../../constants';
+import { logger } from '../../utils/logger/logger';
 import { buildSpawnSpec, probeCommandVersion, resolveExecutable } from '../executableResolver';
-import type { HarnessDiagnosticsChannel } from '../harnessDiagnosticsChannel';
+import { redactPayload, type HarnessDiagnosticsChannel } from '../harnessDiagnosticsChannel';
 import {
 	createDefaultHarnessCapabilities,
 	type ApprovalResolution,
@@ -388,6 +390,13 @@ export class ClaudeStreamJsonAdapter implements IHarnessAdapter {
 		}
 
 		const type = typeof frame.type === 'string' ? frame.type : '';
+		if (typeof __DEV__ !== 'undefined' && __DEV__) {
+			logger.debug(
+				LOG_SCOPES.HARNESS,
+				`[${this.id}] Wire <- ${type || 'frame'}`,
+				redactPayload(frame)
+			);
+		}
 		const sessionId =
 			(typeof frame.session_id === 'string' && frame.session_id) ||
 			this.sessionInfo.sessionId;
@@ -590,6 +599,13 @@ export class ClaudeStreamJsonAdapter implements IHarnessAdapter {
 	private writeJsonLine(payload: Record<string, unknown>): void {
 		if (!this.child?.stdin || this.child.stdin.destroyed) {
 			return;
+		}
+		if (typeof __DEV__ !== 'undefined' && __DEV__) {
+			logger.debug(
+				LOG_SCOPES.HARNESS,
+				`[${this.id}] Wire -> ${typeof payload.type === 'string' ? payload.type : 'frame'}`,
+				redactPayload(payload)
+			);
 		}
 		this.child.stdin.write(`${JSON.stringify(payload)}\n`);
 	}

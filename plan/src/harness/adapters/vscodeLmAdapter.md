@@ -12,13 +12,15 @@ keywords: [vscode-lm, harness-adapter, fallback, language-model, streaming, canc
 exports:
   - VsCodeLmAdapter
 depends_on:
+  - src/constants.ts
   - src/harness/harnessDiagnosticsChannel.ts
   - src/harness/harnessTypes.ts
   - src/harness/promptContextTranslator.ts
+  - src/utils/logger/logger.ts
 used_by:
   - src/harness/harnessRegistry.ts
   - src/harness/index.ts
-doc_hash: f6936d26feea
+doc_hash: f349670163c2
 ---
 
 # `src/harness/adapters/vscodeLmAdapter.ts`
@@ -58,9 +60,11 @@ Zero-CLI fallback harness adapter implementing `IHarnessAdapter` via VS Code's b
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
 - **Internal dependencies:**
-  - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`
+  - `src/constants.ts` — `LOG_SCOPES`
+  - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`, `redactPayload`
   - `src/harness/harnessTypes.ts` — `ApprovalResolution`, `createDefaultHarnessCapabilities`, `HarnessCapabilities`, `HarnessConnectOptions`, `HarnessId`, `HarnessOptionChoice`, `HarnessProbeResult`, `HarnessProtocol` *(+7 more)*
   - `src/harness/promptContextTranslator.ts` — `translateToXmlEnvelope`
+  - `src/utils/logger/logger.ts` — `logger`
 - **External packages:** `crypto`, `vscode`
 <!-- AUTO:DEPS:END -->
 
@@ -71,7 +75,7 @@ Zero-CLI fallback harness adapter implementing `IHarnessAdapter` via VS Code's b
 ## Error Handling
 - **Throws:** `connect()` throws if `vscode.lm` is unavailable or returns zero models; `sendTurn()` throws via `resolveActiveModel()` if no model is connected.
 - **Surfaces to user:** Stream errors emit `turn.completed` with `status: 'error'` and the error message; `vscode.CancellationError` or `cts.token.isCancellationRequested` emits `status: 'cancelled'` (preserving partial text in `history` if non-empty).
-- **Logging:** Logs connection summary (`modelCount`, `selectedModelId`) to `HarnessDiagnosticsChannel`.
+- **Logging:** Logs connection summary (`modelCount`, `selectedModelId`) to `HarnessDiagnosticsChannel`. In `__DEV__` builds only (stripped in `--production`), also logs redacted outbound `Wire -> sendRequest` prompts and completed `Wire <- streamResponse` text via dev `logger` (`LOG_SCOPES.HARNESS`) + `redactPayload()`.
 
 ## Performance & Async Behaviour
 - `sendTurn()` returns `{ turnId }` immediately while `streamResponse()` iterates `for await (const chunk of response.text)` asynchronously.

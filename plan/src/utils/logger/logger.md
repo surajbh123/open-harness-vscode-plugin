@@ -17,15 +17,15 @@ depends_on:
 used_by:
   - src/chunkSelector/storeSelectedLines.ts
   - src/extension.ts
+  - src/harness/adapters/agyStreamJsonAdapter.ts
+  - src/harness/adapters/claudeStreamJsonAdapter.ts
+  - src/harness/adapters/cursorStreamJsonAdapter.ts
+  - src/harness/adapters/vscodeLmAdapter.ts
   - src/harness/harnessDiagnosticsChannel.ts
+  - src/harness/harnessSessionManager.ts
+  - src/harness/jsonRpcStdioTransport.ts
   - src/stateStore/bookmarkStore.ts
-  - src/stateStore/context/contextStore.ts
-  - src/stateStore/conversationStore.ts
-  - src/stateStore/messageStore.ts
-  - src/ui/launcher/index.ts
-  - src/ui/launcher/statusBar.ts
-  - src/ui/sidePanel/context/contextNavigator.ts
-doc_hash: 9a77a4d89c31
+doc_hash: 2c15eb53f7d5
 ---
 
 # `src/utils/logger/logger.ts`
@@ -43,7 +43,7 @@ Provides structured development logging (`debug`, `info`, `warn`, `error`) to th
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `initLogger` | `(context: vscode.ExtensionContext) -> void` | `src/extension.ts` (`activate()`) |
-| `logger` | const | `src/chunkSelector/storeSelectedLines.ts`, `src/extension.ts`, `src/harness/harnessDiagnosticsChannel.ts`, `src/stateStore/bookmarkStore.ts`, `src/stateStore/context/contextStore.ts`, `src/stateStore/conversationStore.ts`, `src/stateStore/messageStore.ts`, `src/ui/launcher/index.ts`, *(+7 more)* |
+| `logger` | const | `src/chunkSelector/storeSelectedLines.ts`, `src/extension.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/harnessDiagnosticsChannel.ts`, `src/harness/harnessSessionManager.ts`, *(+13 more)* |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
@@ -62,7 +62,7 @@ Provides structured development logging (`debug`, `info`, `warn`, `error`) to th
 - **Surfaces to user:** Silent in UI; outputs to VS Code Output Panel (`Zolari`) and Debug Console (`F5`) in dev builds only.
 
 ## Design Decisions (Why)
-- **Compile-time `__DEV__` guard on every entry point:** Checking `typeof __DEV__ === 'undefined' || !__DEV__` inside `initLogger`, `writeLog`, and all four `logger.*` methods ensures `esbuild` strips logging cleanly in `--production` builds without crashing in unit tests where `__DEV__` is undefined.
+- **Compile-time `__DEV__` guard on every entry point & global declaration:** Declares `const __DEV__: boolean | undefined` on `declare global` so extension-host modules can wrap dev-only logging and payload summarization in `if (typeof __DEV__ !== 'undefined' && __DEV__)`, letting `esbuild --production` dead-code eliminate both call sites and helper functions completely while remaining safe in unit tests where `__DEV__` is undefined.
 - **Per-session `context.logUri` directory:** Keeps dev log files out of the user's workspace and git working tree.
 
 ## Invariants & Gotchas

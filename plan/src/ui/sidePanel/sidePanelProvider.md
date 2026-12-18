@@ -31,7 +31,7 @@ depends_on:
   - src/utils/logger/logger.ts
 used_by:
   - src/ui/sidePanel/index.ts
-doc_hash: c38f7c17b588
+doc_hash: 142dec59ba8d
 ---
 
 # `src/ui/sidePanel/sidePanelProvider.ts`
@@ -89,7 +89,7 @@ Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI insid
   - `src/constants.ts` — `LOG_SCOPES`, `SIDE_PANEL`, `TOP_BAR_ITEM_IDS`
   - `src/harness/index.ts` — `HarnessRegistry`, `HarnessSessionManager`
   - `src/stateStore/bookmarkStore.ts` — `BookmarkStore`
-  - `src/stateStore/context/index.ts` — `ContextStore`
+  - `src/stateStore/context/index.ts` — `ContextReference`, `ContextStore`
   - `src/stateStore/conversationStore.ts` — `ConversationStore`
   - `src/stateStore/lineStore.ts` — `LineStore`, `SelectedLineChunk`
   - `src/stateStore/messageStore.ts` — `MessageStore`
@@ -130,7 +130,7 @@ Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI insid
 ## Error Handling
 - **Throws:** Never throws out of `handleWebviewMessage()`; malformed messages missing string `type` are dropped immediately.
 - **Surfaces to user:** Delegates error UI presentation to `HarnessMessageHandler`, `handleContextWebviewMessage`, and `handleBookmarksWebviewMessage`.
-- **Logging:** Uses dev `logger` under `LOG_SCOPES.SIDE_PANEL` (`info` on resolve & message storage, `debug` on disposal & toolbar/option actions).
+- **Logging:** Uses dev-only `logger` under `LOG_SCOPES.SIDE_PANEL` (compile-time guarded with `__DEV__` so payload loggers and summarizers are completely stripped in `--production` builds): logs `info` on view resolve and stored `sendMessage` submissions (including base64-free attached context summaries), and `debug` on disposal, toolbar/option actions, all inbound `Webview -> Host (<type>)` messages (with `attachImageData.base64Data` collapsed to `base64Length`), and all outbound `Host -> Webview (<type>)` messages (summarizing bulk sync snapshots while preserving live turn payloads).
 
 ## Security
 - **Webview hardening:**

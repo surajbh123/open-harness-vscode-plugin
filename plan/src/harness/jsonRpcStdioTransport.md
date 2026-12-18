@@ -17,13 +17,15 @@ exports:
   - JsonRpcStdioTransportOptions
   - JsonRpcStdioTransport
 depends_on:
+  - src/constants.ts
   - src/harness/executableResolver.ts
   - src/harness/harnessDiagnosticsChannel.ts
+  - src/utils/logger/logger.ts
 used_by:
   - src/harness/adapters/acpHarnessAdapter.ts
   - src/harness/adapters/codexAppServerAdapter.ts
   - src/harness/index.ts
-doc_hash: 8c1db0ca298c
+doc_hash: f3c8ad5fca74
 ---
 
 # `src/harness/jsonRpcStdioTransport.ts`
@@ -80,8 +82,10 @@ Stderr:   child.stderr --(StringDecoder utf8)--> drainStderrLines() --> HarnessD
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
 - **Internal dependencies:**
+  - `src/constants.ts` — `LOG_SCOPES`
   - `src/harness/executableResolver.ts` — `SpawnSpec`
-  - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`
+  - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`, `redactPayload`
+  - `src/utils/logger/logger.ts` — `logger`
 - **External packages:** `child_process`, `string_decoder`
 <!-- AUTO:DEPS:END -->
 
@@ -92,12 +96,12 @@ Stderr:   child.stderr --(StringDecoder utf8)--> drainStderrLines() --> HarnessD
 ## Error Handling
 - **Throws:** `sendRequest` rejects with `JsonRpcRemoteError` on remote JSON-RPC errors, or `Error` on timeout, dead process, closed `stdin`, child `'error'`, unexpected exit, or transport disposal.
 - **Surfaces to user:** Does not show VS Code notifications directly; errors propagate to the owning adapter.
-- **Logging:** Logs spawn info, process exit (`code`/`signal`), child errors, notification listener exceptions, ignored non-JSON stdout lines (`debug`), unknown response IDs (`debug`), outbound RPC frame `{ id, method }` (`trace`), and all `stderr` lines (`logStderr`) through `HarnessDiagnosticsChannel`.
+- **Logging:** Logs spawn info, process exit (`code`/`signal`), child errors, notification listener exceptions, ignored non-JSON stdout lines (`debug`), unknown response IDs (`debug`), outbound RPC frame `{ id, method }` (`trace`), and all `stderr` lines (`logStderr`) through `HarnessDiagnosticsChannel`. In `__DEV__` builds only (stripped in `--production`), also logs full redacted outbound (`Wire -> <method|response>`) and inbound (`Wire <- <request|notification|response>`) JSON-RPC frames to dev `logger` (`LOG_SCOPES.HARNESS`) via `redactPayload()`.
 
 ## Security
 - **Process / I/O hardening:** Always spawns with `shell: false` using a validated `SpawnSpec` from `executableResolver.ts` and `windowsHide: true`.
 - **Untrusted input:** External CLI `stdout` is parsed defensively inside `try/catch`; non-JSON lines (such as startup banners) and non-object JSON values are ignored rather than crashing the host, and notification listener exceptions are isolated per listener.
-- **Secrets:** Trace logging only logs `{ id, method }` (never full `params` payloads), and `stderr` flows through `HarnessDiagnosticsChannel.logStderr()` which applies `redactSecrets()`.
+- **Secrets:** Production `trace` logging only logs `{ id, method }` (never full `params` payloads), `stderr` flows through `HarnessDiagnosticsChannel.logStderr()` (`redactSecrets()`), and `__DEV__`-only `Wire ->` / `Wire <-` frame logs pass through `redactPayload()` before hitting dev `logger`.
 
 ## Performance & Async Behaviour
 - Uses `StringDecoder('utf8')` for both `stdout` and `stderr` so multi-byte UTF-8 characters split across `Buffer` chunks are decoded accurately without corruption.

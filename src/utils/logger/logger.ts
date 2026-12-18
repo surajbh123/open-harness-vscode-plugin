@@ -3,7 +3,10 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { APP_NAME, DEV_LOG_FILE_NAME, LOG_SCOPES } from '../../constants';
 
-declare const __DEV__: boolean | undefined;
+declare global {
+	/** Compile-time flag injected by esbuild (`true` in dev builds, `false` in `--production` builds). */
+	const __DEV__: boolean | undefined;
+}
 
 type LogLevel = 'DEBUG' | 'INFO' | 'WARN' | 'ERROR';
 

@@ -12,14 +12,16 @@ keywords: [antigravity, agy, stream-json, ndjson, harness-adapter, remote-agent,
 exports:
   - AgyStreamJsonAdapter
 depends_on:
+  - src/constants.ts
   - src/harness/executableResolver.ts
   - src/harness/harnessDiagnosticsChannel.ts
   - src/harness/harnessTypes.ts
   - src/harness/promptContextTranslator.ts
+  - src/utils/logger/logger.ts
 used_by:
   - src/harness/harnessRegistry.ts
   - src/harness/index.ts
-doc_hash: aea921efff1a
+doc_hash: 7d3e6430865a
 ---
 
 # `src/harness/adapters/agyStreamJsonAdapter.ts`
@@ -73,10 +75,12 @@ Native Antigravity headless / `--remote-agent` NDJSON stream adapter (`agy --inp
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
 - **Internal dependencies:**
+  - `src/constants.ts` — `LOG_SCOPES`
   - `src/harness/executableResolver.ts` — `buildSpawnSpec`, `probeCommandVersion`, `resolveExecutable`
-  - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`
+  - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`, `redactPayload`
   - `src/harness/harnessTypes.ts` — `ApprovalResolution`, `createDefaultHarnessCapabilities`, `HarnessCapabilities`, `HarnessConnectOptions`, `HarnessId`, `HarnessOptionChoice`, `HarnessProbeResult`, `HarnessProtocol` *(+7 more)*
   - `src/harness/promptContextTranslator.ts` — `translateToXmlEnvelope`
+  - `src/utils/logger/logger.ts` — `logger`
 - **External packages:** `child_process`, `crypto`, `string_decoder`, `vscode`
 <!-- AUTO:DEPS:END -->
 
@@ -89,7 +93,7 @@ Native Antigravity headless / `--remote-agent` NDJSON stream adapter (`agy --inp
 ## Error Handling
 - **Throws:** `spawnProcess()` throws if `agy` cannot be resolved on `PATH`.
 - **Surfaces to user:** Non-JSON stdout lines are silently ignored; non-zero exit (excluding `SIGINT`) during an active turn or non-`SUCCESS`/`CANCELLED` `result` status emits `turn.completed` with `status: 'error'`.
-- **Logging:** Forwards `stderr` lines (`warn`) and process exit codes/signals (`info`) to `HarnessDiagnosticsChannel`.
+- **Logging:** Forwards `stderr` lines (`warn`) and process exit codes/signals (`info`) to `HarnessDiagnosticsChannel`. In `__DEV__` builds only (stripped in `--production`), also logs redacted outbound `Wire -> user` and inbound `Wire <- <event>` NDJSON frames via dev `logger` (`LOG_SCOPES.HARNESS`) + `redactPayload()`.
 
 ## Security
 - **Process / I/O hardening:** Uses `resolveExecutable()` + `buildSpawnSpec()` with `shell: false` and `windowsHide: true`; all CLI flags and directories are passed as argv elements without shell interpolation.

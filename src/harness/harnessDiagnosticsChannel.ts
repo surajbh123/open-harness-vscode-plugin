@@ -22,6 +22,9 @@ const SECRET_PATTERNS: ReadonlyArray<{ pattern: RegExp; replacement: string }> =
 	},
 ];
 
+/** Regex pattern matching large inline base64 image data URIs so dev logs stay compact. */
+const BASE64_DATA_URI_PATTERN = /(data:[^;,\s"]+;base64,)([A-Za-z0-9+/=]{128,})/g;
+
 /** Redacts known bearer tokens, API keys, and credential assignments from a log string. */
 export function redactSecrets(input: string): string {
 	let output = input;
@@ -29,6 +32,31 @@ export function redactSecrets(input: string): string {
 		output = output.replace(pattern, replacement);
 	}
 	return output;
+}
+
+/**
+ * Redacts secrets and collapses large base64 data URIs inside an arbitrary JSON-serializable
+ * payload for safe dev-only logging. Falls back to a redacted string when serialization fails.
+ */
+export function redactPayload(payload: unknown): unknown {
+	if (payload === undefined || payload === null) {
+		return payload;
+	}
+	if (typeof payload === 'string') {
+		return redactSecrets(payload).replace(
+			BASE64_DATA_URI_PATTERN,
+			(_match, prefix: string, data: string) => `${prefix}[BASE64:${data.length} chars]`
+		);
+	}
+	try {
+		const sanitizedJson = redactSecrets(JSON.stringify(payload)).replace(
+			BASE64_DATA_URI_PATTERN,
+			(_match, prefix: string, data: string) => `${prefix}[BASE64:${data.length} chars]`
+		);
+		return JSON.parse(sanitizedJson) as unknown;
+	} catch {
+		return redactSecrets(String(payload));
+	}
 }
 
 /** Formats an optional structured payload into a compact, secret-redacted string. */

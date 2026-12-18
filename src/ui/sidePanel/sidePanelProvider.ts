@@ -3,7 +3,7 @@ import * as vscode from 'vscode';
 import { LOG_SCOPES, SIDE_PANEL, TOP_BAR_ITEM_IDS } from '../../constants';
 import type { HarnessRegistry, HarnessSessionManager } from '../../harness';
 import { BookmarkStore } from '../../stateStore/bookmarkStore';
-import { ContextStore } from '../../stateStore/context';
+import { ContextStore, type ContextReference } from '../../stateStore/context';
 import type { ConversationStore } from '../../stateStore/conversationStore';
 import { LineStore, SelectedLineChunk } from '../../stateStore/lineStore';
 import { MessageStore } from '../../stateStore/messageStore';
@@ -55,6 +55,132 @@ type SidePanelExtensionToWebviewMessage =
 	| ExtensionToWebviewMessage
 	| TopBarExtensionToWebviewMessage
 	| BookmarksExtensionToWebviewMessage;
+
+/** Builds a compact, base64-free summary of an attached context reference for dev logs. */
+function summarizeContextRefForDevLog(item: ContextReference): Record<string, unknown> {
+	if (item.kind === 'lines') {
+		return {
+			id: item.id,
+			kind: item.kind,
+			path: item.relativePath || item.path,
+			startLine: item.startLine,
+			endLine: item.endLine,
+			lineCount: item.lines.length,
+			...(item.note ? { note: item.note } : {}),
+		};
+	}
+	if (item.kind === 'image') {
+		return {
+			id: item.id,
+			kind: item.kind,
+			displayName: item.displayName,
+			mimeType: item.mimeType,
+			byteLength: item.byteLength,
+			path: item.path,
+		};
+	}
+	if (item.kind === 'folder') {
+		return {
+			id: item.id,
+			kind: item.kind,
+			path: item.relativePath || item.path,
+			fileCount: item.fileCount,
+		};
+	}
+	return {
+		id: item.id,
+		kind: item.kind,
+		path: item.relativePath || item.path,
+		lineCount: item.lineCount,
+	};
+}
+
+/** Summarizes an inbound webview-to-host message for dev logging without dumping raw base64 blobs. */
+function summarizeWebviewMessageForDevLog(message: SidePanelWebviewToExtensionMessage): unknown {
+	if (message.type === 'attachImageData') {
+		return {
+			type: message.type,
+			displayName: message.displayName,
+			mimeType: message.mimeType,
+			base64Length: message.base64Data.length,
+			width: message.width,
+			height: message.height,
+		};
+	}
+	return message;
+}
+
+/** Summarizes an outbound host-to-webview message for dev logging while preserving live turn payloads. */
+function summarizeHostMessageForDevLog(message: SidePanelExtensionToWebviewMessage): unknown {
+	switch (message.type) {
+		case 'syncMessages':
+			return { type: message.type, messageCount: message.messages.length };
+		case 'syncBookmarks':
+			return {
+				type: message.type,
+				bookmarkCount: message.bookmarks.length,
+				trashedCount: message.trashedBookmarks.length,
+				categoryCount: message.categories.length,
+				activeCategoryId: message.activeCategoryId,
+			};
+		case 'syncAttachedContext':
+			return {
+				type: message.type,
+				items: message.items.map(summarizeContextRefForDevLog),
+			};
+		case 'contextItemAttached':
+			return {
+				type: message.type,
+				item: summarizeContextRefForDevLog(message.item),
+				insertInline: message.insertInline,
+				pendingMentionId: message.pendingMentionId,
+			};
+		case 'syncHarnessState':
+			return {
+				type: message.type,
+				activeHarnessId: message.activeHarnessId,
+				connectionState: message.connectionState,
+				currentModelId: message.currentModelId,
+				currentModeId: message.currentModeId,
+				currentEffortId: message.currentEffortId,
+				modelCount: message.models.length,
+				modeCount: message.modes.length,
+				effortCount: message.effortLevels.length,
+				slashCommandCount: message.slashCommands.length,
+				activeTurn: message.activeTurn,
+				contextWindow: message.contextWindow,
+				errorMessage: message.errorMessage,
+				isRefreshingHarnesses: message.isRefreshingHarnesses,
+			};
+		case 'messageAdded':
+			return {
+				type: message.type,
+				id: message.message.id,
+				role: message.message.role,
+				harnessId: message.message.harnessId,
+				status: message.message.status,
+				text: message.message.text,
+				thoughts: message.message.thoughts,
+				attachedContextCount: message.message.attachedContext?.length ?? 0,
+				toolCallCount: message.message.toolCalls?.length ?? 0,
+				errorMessage: message.message.errorMessage,
+			};
+		case 'turnCompleted':
+			return {
+				type: message.type,
+				messageId: message.messageId,
+				turnId: message.turnId,
+				status: message.status,
+				errorMessage: message.errorMessage,
+				finalText: message.finalMessage?.text,
+				thoughts: message.finalMessage?.thoughts,
+				toolCallCount: message.finalMessage?.toolCalls?.length ?? 0,
+				usage: message.finalMessage?.usage,
+			};
+		default:
+			return message;
+	}
+}
 
 /** Optional agent harness services injected into {@link ZolariSidePanelProvider}. */
 export interface SidePanelHarnessServices {
@@ -302,6 +428,13 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 		if (!message || typeof message.type !== 'string') {
 			return;
 		}
+		if (typeof __DEV__ !== 'undefined' && __DEV__) {
+			logger.debug(
+				LOG_SCOPES.SIDE_PANEL,
+				`Webview -> Host (${message.type})`,
+				summarizeWebviewMessageForDevLog(message)
+			);
+		}
 
 		switch (message.type) {
 			case 'ready': {
@@ -350,14 +483,17 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 					this.postAttachedContextSync();
 					this.postChatSelectionsSync();
 				}
-				logger.info(LOG_SCOPES.SIDE_PANEL, 'Stored side panel message', {
-					id: storedMessage.id,
-					text: storedMessage.text,
-					totalMessages: this.messageStore.getMessages().length,
-					selectedOptions: storedMessage.selectedOptions,
-					attachedContextCount: attachedContext.length,
-					inlineMentionsCount: storedMessage.inlineMentions?.length ?? 0,
-				});
+				if (typeof __DEV__ !== 'undefined' && __DEV__) {
+					logger.info(LOG_SCOPES.SIDE_PANEL, 'Stored side panel message', {
+						id: storedMessage.id,
+						text: storedMessage.text,
+						totalMessages: this.messageStore.getMessages().length,
+						selectedOptions: storedMessage.selectedOptions,
+						attachedContextCount: attachedContext.length,
+						attachedContext: attachedContext.map(summarizeContextRefForDevLog),
+						inlineMentionsCount: storedMessage.inlineMentions?.length ?? 0,
+					});
+				}
 				this.postToWebview({ type: 'messageAdded', message: storedMessage });
 				if (this.harnessMessageHandler) {
 					void this.harnessMessageHandler.handlePromptSubmission(storedMessage);
@@ -502,6 +638,13 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 	private postToWebview(message: SidePanelExtensionToWebviewMessage): void {
 		if (!this.webviewView) {
 			return;
+		}
+		if (typeof __DEV__ !== 'undefined' && __DEV__) {
+			logger.debug(
+				LOG_SCOPES.SIDE_PANEL,
+				`Host -> Webview (${message.type})`,
+				summarizeHostMessageForDevLog(message)
+			);
 		}
 		void this.webviewView.webview.postMessage(message);
 	}

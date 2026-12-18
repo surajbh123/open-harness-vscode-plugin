@@ -1,6 +1,8 @@
 import { ChildProcess, spawn } from 'child_process';
 import { StringDecoder } from 'string_decoder';
-import type { HarnessDiagnosticsChannel } from './harnessDiagnosticsChannel';
+import { LOG_SCOPES } from '../constants';
+import { logger } from '../utils/logger/logger';
+import { redactPayload, type HarnessDiagnosticsChannel } from './harnessDiagnosticsChannel';
 import type { SpawnSpec } from './executableResolver';
 
 /** Incoming JSON-RPC 2.0 notification packet without an `id` field. */
@@ -329,6 +331,17 @@ export class JsonRpcStdioTransport {
 		const hasId = typeof message.id === 'string' || typeof message.id === 'number';
 		const hasMethod = typeof message.method === 'string';
 
+		if (typeof __DEV__ !== 'undefined' && __DEV__) {
+			const directionLabel = hasMethod
+				? `${hasId ? 'request' : 'notification'} ${String(message.method)}`
+				: `response #${String(message.id ?? '?')}`;
+			logger.debug(
+				LOG_SCOPES.HARNESS,
+				`[${this.harnessId}] Wire <- ${directionLabel}`,
+				redactPayload(message)
+			);
+		}
+
 		// Server-to-client request
 		if (hasId && hasMethod) {
 			void this.handleIncomingRequest({
@@ -428,6 +441,17 @@ export class JsonRpcStdioTransport {
 			id: frame.id,
 			method: frame.method,
 		});
+		if (typeof __DEV__ !== 'undefined' && __DEV__) {
+			const label =
+				typeof frame.method === 'string'
+					? frame.method
+					: `response #${String(frame.id ?? '?')}`;
+			logger.debug(
+				LOG_SCOPES.HARNESS,
+				`[${this.harnessId}] Wire -> ${label}`,
+				redactPayload(frame)
+			);
+		}
 		this.child.stdin.write(`${JSON.stringify(frame)}\n`, 'utf8');
 	}
 
