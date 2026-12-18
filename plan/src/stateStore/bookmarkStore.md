@@ -1,43 +1,124 @@
+---
+source: src/stateStore/bookmarkStore.ts
+runtime: extension-host
+layer: state
+domain: bookmarks
+tier: full
+status: active
+stability: public-api
+summary: Workspace-persisted store for code bookmarks, categories, active routing, tags, notes, and recoverable Trash.
+keywords: [bookmarks, state-store, persistence, categories, trash, tags, workspace-storage]
+# --- Auto-managed by docs:sync (do not edit manually) ---
+exports:
+  - BookmarkStore
+depends_on:
+  - src/constants.ts
+  - src/stateStore/bookmarkTypes.ts
+  - src/stateStore/lineStore.ts
+  - src/utils/logger/logger.ts
+used_by:
+  - src/chunkSelector/index.ts
+  - src/chunkSelector/storeSelectedLines.ts
+  - src/extension.ts
+  - src/harness/mcp/zolariIdeMcpServer.ts
+  - src/ui/sidePanel/bookmarksMessageHandler.ts
+  - src/ui/sidePanel/context/contextMessageHandler.ts
+  - src/ui/sidePanel/context/contextSearchService.ts
+  - src/ui/sidePanel/index.ts
+  - src/ui/sidePanel/sidePanelProvider.ts
+doc_hash: 5ce748742476
+---
+
 # `src/stateStore/bookmarkStore.ts`
 
 ## Purpose
-Workspace-persisted store in `stateStore` managing bookmarked editor line chunks, custom categories, active category routing (`New bookmarks save here`), `#tags`, editable notes, and soft-deleted Trash entries with recovery support. Persists snapshots to `ExtensionContext.storageUri/bookmarks.json` (with atomic temp-file rename and `workspaceState` fallback under `BOOKMARK_STORAGE.STATE_KEY` when no workspace storage URI is available, or purely in-memory when constructed without a context).
+Manages Zolari code bookmarks, custom categories, active destination routing (`New bookmarks save here`), normalized `#tags`, editable notes, and soft-deleted Trash recovery, persisting workspace snapshots to `ExtensionContext.storageUri/bookmarks.json` with `workspaceState` fallback.
+- **Out of scope:** Shared browser-safe bookmark interfaces (`src/stateStore/bookmarkTypes.ts`), extracting active editor selections (`src/chunkSelector/storeSelectedLines.ts`), and webview message handling (`src/ui/sidePanel/bookmarks/bookmarksMessageHandler.ts`).
 
-## Re-exported Types
-Re-exports `BookmarkCategory`, `BookmarkItem`, `TrashedBookmarkItem`, and `BookmarkStoreSnapshot` from `src/stateStore/bookmarkTypes.ts`.
+## State Machine & Lifecycle
+- **Initialization lifecycle:** `constructed (default 'general' category active)` -> `initialize()` (idempotent guard via `this.initialized`) -> `hydrated` -> `flush()` on extension deactivation.
+- **Bookmark item lifecycle:** `active (storedBookmarks)` --(`removeBookmark` / `clearBookmarks`)--> `trashed (trashedBookmarks, stamped with deletedAt)` --(`restoreBookmark` / `restoreAllFromTrash`)--> `active (storedBookmarks)`.
+- **Guards & fallbacks:**
+  - `initialize()` merges persisted records with any categories, bookmarks, or Trash entries created in memory before `initialize()` resolved, deduplicating by `id`.
+  - Built-in default category (`DEFAULT_BOOKMARK_CATEGORY.ID = 'general'`, `isDefault: true`) cannot be deleted; deleting any custom category reassigns its active bookmarks and resets `activeCategoryId` (if targeted) back to the default category.
+  - Restoring a trashed bookmark whose original category was deleted routes it back to the default category.
 
-## API — `export class BookmarkStore`
-- **Constructor:**
-  - `constructor(context?: vscode.ExtensionContext)` — initializes the built-in default category (`DEFAULT_BOOKMARK_CATEGORY.ID = 'general'`, `NAME = 'General'`, `isDefault: true`) as active and binds optional persistence context.
-- **State:**
-  - `private readonly context?: vscode.ExtensionContext` — optional extension context enabling disk and `workspaceState` persistence across IDE reloads.
-  - `private readonly categories: BookmarkCategory[]` — initialized with the built-in default category (`DEFAULT_BOOKMARK_CATEGORY.ID = 'general'`, `NAME = 'General'`, `isDefault: true`).
-  - `private activeCategoryId: string` — destination category for new editor bookmarks (defaults to `'general'`).
-  - `private readonly storedBookmarks: BookmarkItem[]` — active bookmarks in insertion order.
-  - `private readonly trashedBookmarks: TrashedBookmarkItem[]` — soft-deleted bookmarks available for later recovery.
-  - `private initialized: boolean` — guards idempotent `initialize()` loading.
-  - `private persistQueue: Promise<void>` — serializes async persistence writes so rapid mutations never race or corrupt storage.
-- **Persistence Lifecycle Methods:**
-  - `initialize(): Promise<void>` — idempotently loads persisted categories, `activeCategoryId`, active bookmarks, and Trash from `storageUri/bookmarks.json` (falling back to `workspaceState`), validates records, backfills missing `absolutePath`/`relativePath`, and merges with any items added before initialization completed.
-  - `flush(): Promise<void>` — awaits any queued persistence writes (invoked during extension deactivation).
-- **Category Methods (auto-persist on mutation):**
-  - `getCategories(): readonly BookmarkCategory[]` — returns cloned categories in insertion order.
-  - `getActiveCategoryId(): string` — returns the active destination category ID.
-  - `setActiveCategory(categoryId: string): boolean` — switches `activeCategoryId` if `categoryId` exists.
-  - `createCategory(name: string, setActive = true): BookmarkCategory | undefined` — trims name, returns existing category on case-insensitive match or creates a UUID-backed category, optionally activates it.
-  - `deleteCategory(categoryId: string): boolean` — deletes a non-default category, reassigns its active bookmarks to the default category, and resets `activeCategoryId` if needed.
-- **Bookmark & Trash Methods (auto-persist on mutation):**
-  - `addBookmarks(chunks: readonly SelectedLineChunk[], categoryId?: string): number` — clones chunks into `BookmarkItem` entries routed to `categoryId` (or `activeCategoryId`), resolves and stores both `absolutePath` (full filesystem path via `path.resolve`) and `relativePath` (workspace-relative POSIX path via `vscode.workspace.asRelativePath`, prefixing folder name in multi-root workspaces and falling back to a normalized path when outside a workspace), initializes `tags: []` and `note`, logs via `logger.info`, and returns total active count.
-  - `removeBookmark(bookmarkId: string): boolean` — soft-deletes a bookmark by moving it into `trashedBookmarks` stamped with `deletedAt: Date.now()`.
-  - `clearBookmarks(categoryId?: string): number` — soft-deletes all active bookmarks (or only those in `categoryId`) into `trashedBookmarks` and returns the moved count.
-  - `restoreBookmark(bookmarkId: string): boolean` — restores a single bookmark from Trash back to active bookmarks (falling back to the default category if its original category was deleted).
-  - `restoreAllFromTrash(): number` — restores all trashed bookmarks back into active bookmarks.
-  - `updateBookmarkNote(bookmarkId: string, note: string): boolean` — updates an active bookmark's editable note.
-  - `addBookmarkTag(bookmarkId: string, rawTag: string): boolean` — normalizes leading `#` and adds a deduplicated tag.
-  - `removeBookmarkTag(bookmarkId: string, rawTag: string): boolean` — removes a tag (case-insensitive).
-  - `moveBookmarkToCategory(bookmarkId: string, categoryId: string): boolean` — moves an active bookmark to another existing category.
-  - `getBookmark(bookmarkId: string): BookmarkItem | undefined` — returns a deep-cloned bookmark or `undefined`.
-  - `getBookmarksByIds(bookmarkIds: readonly string[]): BookmarkItem[]` — returns deep-cloned matching active bookmarks in requested order (used for batch Send Selected to Chat).
-  - `getBookmarks(): readonly BookmarkItem[]` — returns deep-cloned copies of all active bookmarks.
-  - `getTrashedBookmarks(): readonly TrashedBookmarkItem[]` — returns deep-cloned copies of all trashed bookmarks.
-  - `getSnapshot(): BookmarkStoreSnapshot` — returns an atomic cloned snapshot of active bookmarks, Trash, categories, and `activeCategoryId`.
+## Public Contract & References
+### Behaviour & Side Effects
+- `constructor(context?)`: Seeds the built-in default category (`general` / `General`, `isDefault: true`) as `activeCategoryId`; runs purely in-memory when `context` is omitted.
+- `initialize()`: Idempotently reads `storageUri/bookmarks.json` (falling back to `workspaceState`), validates and hydrates records via `hydrateCategory` / `hydrateBookmarkItem` / `hydrateTrashedBookmarkItem`, backfills missing `absolutePath`/`relativePath`, prepends hydrated bookmarks ahead of pre-init in-memory items, and logs summary counts.
+- `flush()`: Awaits `persistQueue` so pending async disk/state writes finish cleanly during extension deactivation.
+- `createCategory(name, setActive = true)`: Trims `name` (returns `undefined` if blank); on case-insensitive match returns the existing category (optionally activating it), otherwise creates a UUID-backed category and schedules persistence.
+- `deleteCategory(categoryId)`: Refuses unknown or `isDefault` categories; splices out the category, migrates its active bookmarks to the default category, resets `activeCategoryId` if needed, and schedules persistence.
+- `addBookmarks(chunks, categoryId?)`: Resolves `absolutePath` and POSIX `relativePath` via `resolveBookmarkPaths`, stamps a shared `createdAt = Date.now()`, routes to `categoryId` (if valid) or `activeCategoryId`, initializes `tags: []` and `note: chunk.note ?? ''`, schedules persistence, and logs via `logger.info`.
+- `removeBookmark(bookmarkId)` / `clearBookmarks(categoryId?)`: Soft-deletes into `trashedBookmarks` (unshifted newest-first with `deletedAt: Date.now()`) and schedules persistence.
+- `restoreBookmark(bookmarkId)` / `restoreAllFromTrash()`: Strips `deletedAt`, restores items back to `storedBookmarks` (falling back to the default category if the original category no longer exists), and schedules persistence.
+- `addBookmarkTag(bookmarkId, rawTag)` / `removeBookmarkTag(bookmarkId, rawTag)`: Normalizes tags to a single leading `#` (`normalizeTag`), deduplicates/matches case-insensitively, and schedules persistence.
+- `getBookmark`, `getBookmarksByIds`, `getBookmarks`, `getTrashedBookmarks`, `getCategories`, `getSnapshot`: Always return deep-cloned copies (`lines`, `tags`, category objects) to prevent external mutation of store internals.
+
+<!-- AUTO:REFS:START -->
+| Symbol | Signature / Kind | Callers / Usage |
+| --- | --- | --- |
+| `BookmarkStore` | class | `src/chunkSelector/index.ts` (`module`, `registerChunkSelector()`); `src/chunkSelector/storeSelectedLines.ts` (`appendChunksToStore()`, `createAddSelectionToBookmarksHandler()`, `module`); `src/extension.ts` (`activate()`, `module`); `src/harness/mcp/zolariIdeMcpServer.ts`; `src/ui/sidePanel/bookmarksMessageHandler.ts`; `src/ui/sidePanel/context/contextMessageHandler.ts`; *(+3 more files)* |
+| `.initialize` | `() -> Promise<void>` | `src/extension.ts` (`activate()`) |
+| `.flush` | `() -> Promise<void>` | `src/extension.ts` (`deactivate()`) |
+| `.getCategories` | `() -> readonly BookmarkCategory[]` | _internal / unused_ |
+| `.getActiveCategoryId` | `() -> string` | _internal / unused_ |
+| `.setActiveCategory` | `(categoryId: string) -> boolean` | `src/ui/sidePanel/bookmarksMessageHandler.ts` (`handleBookmarksWebviewMessage()`) |
+| `.createCategory` | `(name: string, setActive?) -> BookmarkCategory \| undefined` | `src/ui/sidePanel/bookmarksMessageHandler.ts` (`handleBookmarksWebviewMessage()`) |
+| `.deleteCategory` | `(categoryId: string) -> boolean` | `src/ui/sidePanel/bookmarksMessageHandler.ts` (`handleBookmarksWebviewMessage()`) |
+| `.addBookmarks` | `(chunks: readonly SelectedLineChunk[], categoryId?: string) -> number` | `src/chunkSelector/storeSelectedLines.ts` (`appendChunksToStore()`); `src/harness/mcp/zolariIdeMcpServer.ts` (`ZolariIdeMcpServer.executeTool()`) |
+| `.removeBookmark` | `(bookmarkId: string) -> boolean` | `src/ui/sidePanel/bookmarksMessageHandler.ts` (`handleBookmarksWebviewMessage()`) |
+| `.clearBookmarks` | `(categoryId?: string) -> number` | `src/ui/sidePanel/bookmarksMessageHandler.ts` (`handleBookmarksWebviewMessage()`) |
+| `.restoreBookmark` | `(bookmarkId: string) -> boolean` | `src/ui/sidePanel/bookmarksMessageHandler.ts` (`handleBookmarksWebviewMessage()`) |
+| `.restoreAllFromTrash` | `() -> number` | `src/ui/sidePanel/bookmarksMessageHandler.ts` (`handleBookmarksWebviewMessage()`) |
+| `.updateBookmarkNote` | `(bookmarkId: string, note: string) -> boolean` | `src/ui/sidePanel/bookmarksMessageHandler.ts` (`handleBookmarksWebviewMessage()`) |
+| `.addBookmarkTag` | `(bookmarkId: string, rawTag: string) -> boolean` | `src/ui/sidePanel/bookmarksMessageHandler.ts` (`handleBookmarksWebviewMessage()`) |
+| `.removeBookmarkTag` | `(bookmarkId: string, rawTag: string) -> boolean` | `src/ui/sidePanel/bookmarksMessageHandler.ts` (`handleBookmarksWebviewMessage()`) |
+| `.moveBookmarkToCategory` | `(bookmarkId: string, categoryId: string) -> boolean` | `src/ui/sidePanel/bookmarksMessageHandler.ts` (`handleBookmarksWebviewMessage()`) |
+| `.getBookmark` | `(bookmarkId: string) -> BookmarkItem \| undefined` | `src/ui/sidePanel/bookmarksMessageHandler.ts` (`handleBookmarksWebviewMessage()`) |
+| `.getBookmarksByIds` | `(bookmarkIds: readonly string[]) -> BookmarkItem[]` | `src/ui/sidePanel/bookmarksMessageHandler.ts` (`handleBookmarksWebviewMessage()`) |
+| `.getBookmarks` | `() -> readonly BookmarkItem[]` | `src/ui/sidePanel/context/contextSearchService.ts` (`searchContext()`) |
+| `.getTrashedBookmarks` | `() -> readonly TrashedBookmarkItem[]` | _internal / unused_ |
+| `.getSnapshot` | `() -> BookmarkStoreSnapshot` | `src/harness/mcp/zolariIdeMcpServer.ts` (`ZolariIdeMcpServer.executeTool()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.postBookmarksSync()`) |
+<!-- AUTO:REFS:END -->
+
+## Dependencies & Boundaries
+<!-- AUTO:DEPS:START -->
+- **Internal dependencies:**
+  - `src/constants.ts` — `BOOKMARK_STORAGE`, `DEFAULT_BOOKMARK_CATEGORY`, `LOG_SCOPES`
+  - `src/stateStore/bookmarkTypes.ts` — `BookmarkCategory`, `BookmarkItem`, `BookmarkStoreSnapshot`, `TrashedBookmarkItem`
+  - `src/stateStore/lineStore.ts` — `SelectedLineChunk`
+  - `src/utils/logger/logger.ts` — `logger`
+- **External packages:** `crypto`, `fs/promises`, `path`, `vscode`
+<!-- AUTO:DEPS:END -->
+
+- **VS Code APIs & Contributions:** `vscode.workspace.workspaceFolders`, `vscode.workspace.asRelativePath`, `vscode.Uri.file`, `ExtensionContext.storageUri`, `ExtensionContext.workspaceState`.
+- **Subprocesses & External I/O:** Reads and writes JSON on disk at `<context.storageUri.fsPath>/bookmarks.json` using `fs/promises` (`mkdir`, `readFile`, `writeFile`, `rename`).
+- **State & Storage:** Primary storage is `ExtensionContext.storageUri/bookmarks.json` (`BOOKMARK_STORAGE.FILE_NAME`, schema `BOOKMARK_STORAGE.SCHEMA_VERSION = 1`); falls back to `context.workspaceState` under `BOOKMARK_STORAGE.STATE_KEY` (`zolari.bookmarks.snapshot`) when `storageUri` is unavailable (e.g., no workspace folder open), or remains in-memory when no `context` is supplied.
+- **Lifecycle & Disposables:** Callers must invoke `await bookmarkStore.initialize()` at activation and `await bookmarkStore.flush()` during `deactivate()` to prevent truncated or lost trailing writes.
+
+## Error Handling
+- **Throws:** Public methods do not throw on missing IDs, invalid inputs, or persistence I/O errors (returning `false`, `0`, or `undefined` on invalid lookups).
+- **Surfaces to user:** Silent — persistence read/write failures are logged without showing modal notifications.
+- **Logging:** Dev `logger` under `LOG_SCOPES.BOOKMARK_STORE` (`debug` for fresh start, active category updates, single trash/restore; `info` for hydration summary, category create/delete, batch add/clear/restore; `warn` for non-`ENOENT` disk read failures and persistence write failures).
+
+## Performance & Async Behaviour
+- **Serialized write queue (`persistQueue`):** Every mutating method calls `schedulePersist()`, chaining `persistNow()` onto a single promise queue so rapid UI edits (typing notes, toggling tags) never race or corrupt the JSON file while keeping mutations synchronous in memory.
+- **Atomic file writes with fallback:** Writes pretty-printed JSON to `<filePath>.tmp` and renames to `<filePath>`; falls back to direct `fs.writeFile(filePath, ...)` if `fs.rename` fails (e.g., transient Windows file lock).
+
+## Design Decisions (Why)
+- **Soft-delete Trash instead of hard delete:** Moving removed or cleared bookmarks into `trashedBookmarks` lets users recover accidentally cleared categories without confirmation modal friction.
+- **Store both `absolutePath` and `relativePath`:** Keeps editor navigation reliable via `absolutePath` while rendering concise, multi-root-aware POSIX paths in the UI; `hydrateBookmarkItem` backfills missing path fields for older persisted records.
+- **External disk file over `workspaceState` when available:** Avoids bloating VS Code's `workspaceState` database with multi-line code snippets while still working in untitled/folderless windows via `workspaceState` fallback.
+
+## Invariants & Gotchas
+- **Multi-root relative paths:** `resolveBookmarkPaths` sets `includeWorkspaceFolder = folders.length > 1` so `relativePath` prefixes the workspace folder name only in multi-root workspaces and always normalizes `\` to `/`.
+- **Default category invariant:** `this.categories[0]` is always the built-in default category (`isDefault: true`); `hydrateCategory` preserves its persisted `createdAt` without duplicating it.
+- **Defensive cloning:** Never return raw references from `storedBookmarks`, `trashedBookmarks`, or `categories`; every getter clones arrays (`lines`, `tags`) and objects.
+- **Tag normalization:** `normalizeTag` strips whitespace and any number of leading `#` characters, then prepends a single `#` (returning `''` for empty/hash-only input).
+- **Platform quirks:** Windows AV/indexer file locks can cause `fs.rename(tempPath, filePath)` to fail; the `catch` fallback to direct `fs.writeFile` preserves data durability.
+
+## Change Coupling
+- **Code siblings:** Re-exports all types from `src/stateStore/bookmarkTypes.ts`; consumes `BOOKMARK_STORAGE`, `DEFAULT_BOOKMARK_CATEGORY`, and `LOG_SCOPES.BOOKMARK_STORE` from `src/constants.ts`; wired in `src/extension.ts` (`initialize()` / `flush()`), `src/chunkSelector/storeSelectedLines.ts`, and `src/ui/sidePanel/bookmarks/bookmarksMessageHandler.ts`.
+- **Migration:** Changing `PersistedBookmarkStoreState` or `BookmarkItem` fields requires updating `hydrateCategory` / `hydrateBookmarkItem` / `hydrateTrashedBookmarkItem` and bumping `BOOKMARK_STORAGE.SCHEMA_VERSION` in `src/constants.ts` if breaking.

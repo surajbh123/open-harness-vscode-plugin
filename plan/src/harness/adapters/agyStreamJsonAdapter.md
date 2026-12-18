@@ -1,14 +1,111 @@
+---
+source: src/harness/adapters/agyStreamJsonAdapter.ts
+runtime: extension-host
+layer: adapter
+domain: harness
+tier: full
+status: active
+stability: internal
+summary: Headless and remote-agent Antigravity NDJSON `stream-json` harness adapter complementing `agy acp` with persistent stdin/stdout framing and conversation resume.
+keywords: [antigravity, agy, stream-json, ndjson, harness-adapter, remote-agent, headless]
+# --- Auto-managed by docs:sync (do not edit manually) ---
+exports:
+  - AgyStreamJsonAdapter
+depends_on:
+  - src/harness/executableResolver.ts
+  - src/harness/harnessDiagnosticsChannel.ts
+  - src/harness/harnessTypes.ts
+  - src/harness/promptContextTranslator.ts
+used_by:
+  - src/harness/harnessRegistry.ts
+  - src/harness/index.ts
+doc_hash: aea921efff1a
+---
+
 # `src/harness/adapters/agyStreamJsonAdapter.ts`
 
 ## Purpose
-Headless / `--remote-agent` Antigravity NDJSON stream adapter (`agy --input-format stream-json --output-format stream-json`) implementing `IHarnessAdapter` alongside the primary interactive `agy acp` driver.
+Native Antigravity headless / `--remote-agent` NDJSON stream adapter (`agy --input-format stream-json --output-format stream-json`) implementing `IHarnessAdapter`. Complements `agy acp` (primary for interactive local IDE approvals) by supporting cloud `--remote-agent` sessions and headless batch pipelines.
+- **Out of scope:** Interactive local ACP sessions with IDE file/permission callbacks (`src/harness/adapters/acpHarnessAdapter.ts`), Antigravity conversation metadata sync over Connect HTTP (`src/harness/adapters/antigravityMetadataSync.ts`), and executable resolution (`src/harness/executableResolver.ts`).
 
-## Exports
-- `AgyStreamJsonAdapter` (`protocol: 'agy-stream-json'`)
+## Data Flow
+`HarnessSessionManager` --> `AgyStreamJsonAdapter` --(NDJSON `stdin`: `{"event":"user","message":{"content":...}}`)--> `agy` CLI subprocess --(NDJSON `stdout`: `init`, `step_update`, `result`)--> `NormalizedHarnessEvent` --> `HarnessSessionManager`
 
-## Key Behavior
-- `probe()`: checks `agy` availability and version via `probeCommandVersion()`.
-- `connect()`: reports `{ streamingText, streamingThoughts, midTurnCancel, sessionResume, dynamicModes, dynamicEffortLevels, multiRootDirs, contextWindowUsage, remoteExecution }`.
-- `startSession()` / `resumeSession()`: spawns `agy --input-format stream-json --output-format stream-json` (`shell: false`) with `--model`, `--mode`, `--effort`, `--conversation <id>`, and `--add-dir`.
-- `sendTurn()`: writes `{"event":"user","message":{"content": ...}}` on `stdin` and parses `init`, `step_update` (`text_delta`, `thought_delta`), and `result` (usage + final response/status) frames.
-- `cancelTurn()` / `dispose()`: sends `SIGINT` or terminates the child process cleanly.
+## State Machine & Lifecycle
+- **States:** `idle` -> `connected` (cwd/env recorded) -> `process_running` (spawned on `startSession`/`resumeSession`) -> `turn_active` (`activeTurnId` set) -> `disposed`.
+- **Transitions & Guards:**
+  - `connect()` stores `cwd` and `env` without spawning `agy`; `startSession()` and `resumeSession()` spawn the persistent NDJSON child process.
+  - `sendTurn()` respawns the child process if `!this.child || this.child.killed`.
+  - `cancelTurn()` sends `SIGINT` to the running child; if the process exits with `signal === 'SIGINT'` while `activeTurnId` is set, emits `turn.completed` with `status: 'cancelled'`.
+  - `dispose()` calls `killChild()` (ends `stdin` + kills process) and disposes `eventEmitter`.
+
+## Public Contract & References
+### Behaviour & Side Effects
+- `AgyStreamJsonAdapter.probe()`: Checks `agy` binary availability and version via `probeCommandVersion(config.command)`.
+- `AgyStreamJsonAdapter.connect(options)`: Stores `cwd`/`env` and returns `{ streamingText, streamingThoughts, midTurnCancel, sessionResume, dynamicModes, dynamicEffortLevels, multiRootDirs, contextWindowUsage, remoteExecution }`.
+- `AgyStreamJsonAdapter.startSession(config)` / `resumeSession(sessionId, config)`: Spawns `agy` with default args `['--input-format', 'stream-json', '--output-format', 'stream-json']` (unless overridden by `config.args`), appending `--model`, `--mode`, `--effort`, `--conversation <id>`, and `--add-dir <dir>` flags when not already present, and emits `session.ready`.
+- `AgyStreamJsonAdapter.setSessionOption(_sessionId, key, value)`: Updates `currentModelId`, `currentModeId`, or `currentEffortId` in `sessionInfo` and re-emits `session.ready` (takes effect on the next spawned process).
+- `AgyStreamJsonAdapter.sendTurn(sessionId, input)`: Wraps prompt and context via `translateToXmlEnvelope()`, emits `turn.started`, writes `{"event":"user","message":{"content":textPayload}}\n` to `stdin`, and returns `{ turnId }`.
+- `AgyStreamJsonAdapter.cancelTurn()`: Sends `SIGINT` to the active child process.
+- `AgyStreamJsonAdapter.resolveInteraction()`: No-op because headless `agy stream-json` evaluates permissions statically via `--mode` / `--settings`.
+- **Inbound NDJSON parsing (`handleStdoutLine`):**
+  - `init`: Adopts authoritative `conversation_id` as `sessionInfo.sessionId` and emits `session.ready`.
+  - `step_update`: Extracts `text_delta` -> `assistant.text.delta` and `thought_delta` / `thinking_delta` -> `assistant.thought.delta`.
+  - `result`: Emits `usage.updated` (`input_tokens`, `cache_read_tokens`, `output_tokens`) and `turn.completed` (`SUCCESS` -> `'success'`, `CANCELLED` -> `'cancelled'`, else `'error'`).
+- **Canonical option lists:** Exposes execution modes (`plan`, `accept-edits` default, `auto`) and effort tiers (`low`, `medium` default, `high`, `xhigh`, `max`).
+
+<!-- AUTO:REFS:START -->
+| Symbol | Signature / Kind | Callers / Usage |
+| --- | --- | --- |
+| `AgyStreamJsonAdapter` | class | `src/harness/harnessRegistry.ts` (`HarnessRegistry.instantiateAdapter()`) |
+| `.onEvent` | `(listener: (event: NormalizedHarnessEvent) => void) -> vscode.Disposable` | _internal / unused_ |
+| `.probe` | `() -> Promise<HarnessProbeResult>` | _internal / unused_ |
+| `.connect` | `(options: HarnessConnectOptions) -> Promise<HarnessCapabilities>` | _internal / unused_ |
+| `.startSession` | `(config: HarnessSessionConfig) -> Promise<HarnessSessionInfo>` | _internal / unused_ |
+| `.resumeSession` | `(sessionId: string, config: HarnessSessionConfig) -> Promise<HarnessSessionInfo>` | _internal / unused_ |
+| `.setSessionOption` | `(_sessionId: string, key: 'model' \| 'mode' \| 'effort' \| string, value: string \| boolean) -> Promise<void>` | _internal / unused_ |
+| `.sendTurn` | `(sessionId: string, input: NormalizedTurnInput) -> Promise<{ turnId: string }>` | _internal / unused_ |
+| `.cancelTurn` | `(_sessionId: string, _turnId?: string) -> Promise<void>` | _internal / unused_ |
+| `.resolveInteraction` | `(_requestId: string, _resolution: ApprovalResolution \| UserQuestionResolution) -> Promise<void>` | _internal / unused_ |
+| `.dispose` | `() -> Promise<void>` | _internal / unused_ |
+<!-- AUTO:REFS:END -->
+
+## Dependencies & Boundaries
+<!-- AUTO:DEPS:START -->
+- **Internal dependencies:**
+  - `src/harness/executableResolver.ts` — `buildSpawnSpec`, `probeCommandVersion`, `resolveExecutable`
+  - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`
+  - `src/harness/harnessTypes.ts` — `ApprovalResolution`, `createDefaultHarnessCapabilities`, `HarnessCapabilities`, `HarnessConnectOptions`, `HarnessId`, `HarnessOptionChoice`, `HarnessProbeResult`, `HarnessProtocol` *(+7 more)*
+  - `src/harness/promptContextTranslator.ts` — `translateToXmlEnvelope`
+- **External packages:** `child_process`, `crypto`, `string_decoder`, `vscode`
+<!-- AUTO:DEPS:END -->
+
+- **VS Code APIs & Contributions:** `vscode.EventEmitter`.
+- **Subprocesses & External I/O:** Spawns persistent `agy` process via `child_process.spawn` (`stdio: ['pipe', 'pipe', 'pipe']`, `shell: false`, `windowsHide: true`) with UTF-8 `StringDecoder` NDJSON framing.
+- **State & Storage:** In-memory only (`child`, `stdoutBuffer`, `cwd`, `env`, `activeTurnId`, `sessionInfo`).
+- **Workspace Trust & Approvals:** Non-interactive (`interactiveApprovals: false`); relies on static CLI `--mode` (`plan`, `accept-edits`, `auto`) rather than per-tool prompts.
+- **Lifecycle & Disposables:** `dispose()` ends `stdin`, kills child process, and disposes `eventEmitter`.
+
+## Error Handling
+- **Throws:** `spawnProcess()` throws if `agy` cannot be resolved on `PATH`.
+- **Surfaces to user:** Non-JSON stdout lines are silently ignored; non-zero exit (excluding `SIGINT`) during an active turn or non-`SUCCESS`/`CANCELLED` `result` status emits `turn.completed` with `status: 'error'`.
+- **Logging:** Forwards `stderr` lines (`warn`) and process exit codes/signals (`info`) to `HarnessDiagnosticsChannel`.
+
+## Security
+- **Process / I/O hardening:** Uses `resolveExecutable()` + `buildSpawnSpec()` with `shell: false` and `windowsHide: true`; all CLI flags and directories are passed as argv elements without shell interpolation.
+- **Untrusted input:** Parses stdout NDJSON inside `try/catch` and validates primitive types on every frame field before firing events.
+
+## Performance & Async Behaviour
+- Uses `StringDecoder('utf8')` over streamed stdout chunks so multibyte UTF-8 characters crossing chunk boundaries remain intact.
+- `sendTurn()` writes immediately to `stdin` and returns `{ turnId }` without awaiting turn completion.
+
+## Design Decisions (Why)
+- **Dedicated stream-json adapter alongside `agy acp`:** Keeps local interactive IDE workflows on ACP (`AcpHarnessAdapter`) while enabling `--remote-agent` cloud execution and static headless runs (`remoteExecution: true`) through `agy`'s NDJSON mode.
+
+## Invariants & Gotchas
+- **Option changes do not restart a live child:** `setSessionOption()` updates `this.sessionInfo` and fires `session.ready`, but does not kill an already-running child; the new `--model`/`--mode`/`--effort` flags apply when a new process is spawned (e.g., after cancel/exit or on `startSession`/`resumeSession`).
+- **Flag deduplication:** `--model`, `--mode`, `--effort`, and `--conversation` are skipped if already present in `this.config.args`.
+- **Platform quirks (Windows `SIGINT`):** `cancelTurn()` sends `this.child.kill('SIGINT')`; on Windows Node child processes, `SIGINT` may terminate the process rather than interrupting a single turn, which the `exit` handler maps to `status: 'cancelled'` when `signal === 'SIGINT'`.
+
+## Change Coupling
+- **Code siblings:** Implements `IHarnessAdapter` (`src/harness/harnessTypes.ts`); instantiated by `HarnessRegistry` (`src/harness/harnessRegistry.ts`) for `protocol: 'agy-stream-json'`.

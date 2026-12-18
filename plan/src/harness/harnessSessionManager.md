@@ -1,24 +1,138 @@
+---
+source: src/harness/harnessSessionManager.ts
+runtime: extension-host
+layer: service
+domain: harness
+tier: full
+status: active
+stability: public-api
+summary: Orchestrates pooled persistent harness sessions per conversation with idle eviction, 40 ms delta coalescing, session resume/respawn, MCP injection, and cross-harness handoffs.
+keywords: [session-manager, process-pool, delta-coalescing, idle-eviction, session-resume, cross-harness-handoff, mcp-injection]
+# --- Auto-managed by docs:sync (do not edit manually) ---
+exports:
+  - ActiveSessionSnapshot
+  - HarnessSessionManager
+depends_on:
+  - src/constants.ts
+  - src/harness/arenaRunner.ts
+  - src/harness/crossHarnessHandoff.ts
+  - src/harness/harnessDiagnosticsChannel.ts
+  - src/harness/harnessRegistry.ts
+  - src/harness/harnessTypes.ts
+  - src/harness/promptContextTranslator.ts
+  - src/stateStore/conversationStore.ts
+  - src/stateStore/messageStore.ts
+used_by:
+  - src/harness/index.ts
+doc_hash: 60cd6764dce4
+---
+
 # `src/harness/harnessSessionManager.ts`
 
 ## Purpose
-Orchestrates persistent agent harness sessions across conversations, enforcing at most one live child process per open conversation with idle eviction, ~40 ms streaming delta coalescing, crash/reload recovery via `resumeSession`, startup-flag respawn + `session/load`, and clean child-process teardown.
+Orchestrates persistent agent harness sessions across conversation threads, enforcing at most one live child process per conversation with idle eviction, ~40 ms streaming delta coalescing, crash/reload recovery via `resumeSession`, startup-flag respawn + `session/load`, automatic IDE MCP server injection, cross-harness handoff synthesis, and Arena Mode delegation.
+- **Out of scope:** Harness configuration, Workspace Trust gating, and adapter instantiation (`src/harness/harnessRegistry.ts`), cross-harness digest formatting (`src/harness/crossHarnessHandoff.ts`), parallel Arena execution (`src/harness/arenaRunner.ts`), and webview UI dispatch (`src/ui/sidePanel/harnessMessageHandler.ts`).
 
-## Data Structures
-- `ActiveSessionSnapshot`: `{ conversationId, harnessId, externalSessionId, capabilities, sessionInfo }`
+## Data Flow
+```text
+SidePanel / HarnessController
+  --(ensureSession / sendPrompt)--> HarnessSessionManager
+    ├── pool.get(conversationId) | registry.createAdapter() --> adapter.connect() --> resumeSession() | startSession(mcpServers)
+    ├── (on mid-thread switch) buildCrossHarnessHandoffDigest() --> pendingHandoffs --> prepended on wire turn only
+    ├── adapter.sendTurn() --> creates MessageStore placeholder + activeTurn
+    └── adapter.onEvent() --> bufferDelta (40 ms) / flushDeltaBuffer()
+          ├── MessageStore (appendMessageDelta, updateMessageTurnState, finalizeMessage)
+          ├── ConversationStore (updateThreadMetadata, upsertMessage on turn.completed)
+          └── eventEmitter.fire(NormalizedHarnessEvent) --> UI subscribers
+```
 
-## API — `export class HarnessSessionManager`
-- `constructor(registry: HarnessRegistry, conversationStore: ConversationStore, diagnostics: HarnessDiagnosticsChannel)`
-- `setMcpServerProvider(provider?: () => HarnessMcpServerConfig | undefined): void` — registers a local IDE MCP server provider auto-injected into `startSession` / `resumeSession` when `capabilities.mcpServerInjection === true`.
-- `onEvent(listener): vscode.Disposable` — subscribes to coalesced `NormalizedHarnessEvent` emissions across all active sessions.
-- `onArenaEvent(listener): vscode.Disposable` — subscribes to live `ArenaProgressEvent` emissions from `ArenaRunner`.
-- `runArenaCompare(options: ArenaRunOptions): Promise<ArenaRunResult>` — runs a parallel read-only 2-harness comparison via `ArenaRunner`.
-- `getActiveSession(conversationId): ActiveSessionSnapshot | undefined`
-- `ensureSession(conversationId, requestedHarnessId?): Promise<ActiveSessionSnapshot>` — reuses a matching pooled session, rejects mid-turn harness switches, synthesizes a bounded (~16 KB) `<handoff_context>` digest via `buildCrossHarnessHandoffDigest` when switching harnesses mid-thread, injects the local IDE MCP server when supported, attempts `resumeSession(externalSessionId)` when recovering a persisted session on the same harness, persists `{ harnessId, externalSessionId }` to `ConversationStore`, and applies configured default model/mode/effort options.
-- `sendPrompt(conversationId, input, options?): Promise<{ turnId: string; messageId?: string }>` — ensures a session, prepends any pending cross-harness `<handoff_context>` digest on the wire turn without polluting UI message history, optionally creates a streaming assistant placeholder in `MessageStore`, sends the turn, coalesces `assistant.text.delta` / `assistant.thought.delta` chunks on a `40ms` timer (flushing immediately before structured tool/approval/completion events), and finalizes + persists the completed message into `ConversationStore`.
-- `cancelActiveTurn(conversationId): Promise<void>`
-- `resolveInteraction(conversationId, requestId, resolution): Promise<void>`
-- `setSessionOption(conversationId, key, value): Promise<void>`
-- `respawnConversationSession(conversationId): Promise<ActiveSessionSnapshot>` — disposes the current process, reloads `HarnessRegistry` settings, respawns with updated startup flags, and reloads the session via `session/load` when supported.
-- `restartAllSessions(): Promise<void>` — disposes all pooled sessions and re-runs `registry.discoverAll()`.
-- `disposeConversationSession(conversationId): Promise<void>` — flushes delta buffers, clears idle timer, unsubscribes, and disposes the adapter.
-- `dispose(): Promise<void>` — disposes every active session, `ArenaRunner`, pending handoffs, and the event emitter on extension shutdown.
+## State Machine & Lifecycle
+- **States (per `conversationId` in `pool`):** `disconnected` -> `connecting` -> `idle` (pooled, `activeTurn === undefined`, `idleTimer` armed) -> `streaming` (`activeTurn` set, deltas coalesced every `40 ms`) -> `idle` (on `turn.completed`) -> `disposed` (on idle eviction, harness switch, respawn, or shutdown).
+- **Transitions & Guards:**
+  - **Same-harness reuse:** `ensureSession` returns the existing pooled session and resets `idleTimer` when `existing.harnessId === targetHarnessId`.
+  - **Mid-turn switch guard:** Throws if `ensureSession` requests a different harness while `existing.activeTurn` is defined (`"Cannot switch agent harness while a turn is in progress. Cancel the active turn first."`).
+  - **Concurrent turn guard:** `sendPrompt` throws if `pooled.activeTurn` is already set for that conversation.
+  - **Mid-thread handoff:** Switching from `previousHarnessId` to a different `targetHarnessId` on a thread with existing messages stores a bounded (~16 KB) digest in `pendingHandoffs`, consumed and prepended once on the next `sendPrompt` wire call.
+  - **Session resume fallback:** When `thread.externalSessionId` exists on the same harness and `capabilities.sessionResume` + `adapter.resumeSession` are available, tries `resumeSession`; if that fails, logs a warning and transparently starts a fresh `startSession`.
+  - **Active-turn idle deferral:** When `idleTimer` fires during an active turn (`pooled.activeTurn` is truthy), it re-arms the timer instead of evicting the process.
+
+## Public Contract & References
+### Behaviour & Side Effects
+- `setMcpServerProvider(provider?)`: Registers a callback queried during `ensureSession` whenever `capabilities.mcpServerInjection === true` so Zolari's local HTTP MCP server is injected into `startSession` / `resumeSession`.
+- `ensureSession(conversationId, requestedHarnessId?)`: Resolves target harness (explicit arg -> persisted thread `harnessId` -> first `'available'` cached probe -> first enabled config), connects/resumes/starts session, persists `{ harnessId, externalSessionId }` to `ConversationStore`, and applies configured `defaults` (`model`, `mode`, `effort`) via `setSessionOption`. Disposes subscription and adapter if setup fails partway.
+- `sendPrompt(conversationId, input, options?)`: Ensures a session, logs external attached folders via `extractAdditionalDirectories`, prepends and clears any pending cross-harness handoff digest on the wire turn (without altering UI message text), calls `adapter.sendTurn`, optionally creates a streaming assistant placeholder in `options.messageStore`, and tracks `activeTurn`.
+- `respawnConversationSession(conversationId)`: Disposes the conversation's pooled process, calls `registry.reloadConfigs()`, and calls `ensureSession(conversationId, previousHarnessId)` so updated startup flags take effect and `resumeSession` reloads prior history when supported.
+- `restartAllSessions()`: Sequentially disposes every pooled session and re-runs `registry.discoverAll()`.
+- `runArenaCompare(options)` / `onArenaEvent(listener)`: Delegates parallel read-only 2-harness comparison runs and progress events to its owned `ArenaRunner`.
+- `dispose()`: Concurrently disposes all pooled sessions, disposes `ArenaRunner`, clears `pendingHandoffs`, and disposes `eventEmitter`.
+
+<!-- AUTO:REFS:START -->
+| Symbol | Signature / Kind | Callers / Usage |
+| --- | --- | --- |
+| `ActiveSessionSnapshot` | interface | `src/ui/sidePanel/harnessMessageHandler.ts` |
+| `HarnessSessionManager` | class | `src/extension.ts` (`activate()`, `module`); `src/ui/sidePanel/harnessMessageHandler.ts`; `src/ui/sidePanel/index.ts`; `src/ui/sidePanel/sidePanelProvider.ts` |
+| `.setMcpServerProvider` | `(provider?: () => HarnessMcpServerConfig \| undefined) -> void` | `src/extension.ts` (`activate()`) |
+| `.onEvent` | `(listener: (event: NormalizedHarnessEvent) => void) -> vscode.Disposable` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.constructor()`) |
+| `.onArenaEvent` | `(listener: (event: ArenaProgressEvent) => void) -> vscode.Disposable` | _internal / unused_ |
+| `.runArenaCompare` | `(options: ArenaRunOptions) -> Promise<ArenaRunResult>` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleRunArenaCompare()`) |
+| `.getActiveSession` | `(conversationId: string) -> ActiveSessionSnapshot \| undefined` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.buildHarnessSummaryList()`, `HarnessMessageHandler.handlePromptSubmission()`, `HarnessMessageHandler.handleSetHarnessOption()`, `HarnessMessageHandler.postHarnessStateSync()`, `HarnessMessageHandler.resolveTargetHarnessId()`) |
+| `.ensureSession` | `(conversationId: string, requestedHarnessId?: HarnessId) -> Promise<ActiveSessionSnapshot>` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleSelectHarness()`, `HarnessMessageHandler.handleSetHarnessOption()`, `HarnessMessageHandler.handleTestHarnessConnection()`) |
+| `.sendPrompt` | `(conversationId: string, input: NormalizedTurnInput, options?: ...) -> Promise<{ turnId: string; messageId?: string }>` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handlePromptSubmission()`) |
+| `.cancelActiveTurn` | `(conversationId: string) -> Promise<void>` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleCancelActiveTurn()`) |
+| `.resolveInteraction` | `(3 params) -> Promise<void>` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleResolveAgentQuestion()`, `HarnessMessageHandler.handleResolveToolApproval()`) |
+| `.setSessionOption` | `(conversationId: string, key: 'model' \| 'mode' \| 'effort' \| string, value: string \| boolean) -> Promise<void>` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleSetHarnessOption()`) |
+| `.respawnConversationSession` | `(conversationId: string) -> Promise<ActiveSessionSnapshot>` | _internal / unused_ |
+| `.restartAllSessions` | `() -> Promise<void>` | `src/extension.ts` (`activate()`) |
+| `.disposeConversationSession` | `(conversationId: string) -> Promise<void>` | _internal / unused_ |
+| `.dispose` | `() -> Promise<void>` | `src/extension.ts` (`activate()`, `deactivate()`) |
+<!-- AUTO:REFS:END -->
+
+## Dependencies & Boundaries
+<!-- AUTO:DEPS:START -->
+- **Internal dependencies:**
+  - `src/constants.ts` — `HARNESS_CONFIG`
+  - `src/harness/arenaRunner.ts` — `ArenaProgressEvent`, `ArenaRunner`, `ArenaRunOptions`, `ArenaRunResult`
+  - `src/harness/crossHarnessHandoff.ts` — `buildCrossHarnessHandoffDigest`
+  - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`
+  - `src/harness/harnessRegistry.ts` — `HarnessRegistry`
+  - `src/harness/harnessTypes.ts` — `ApprovalResolution`, `HarnessCapabilities`, `HarnessId`, `HarnessMcpServerConfig`, `HarnessSessionInfo`, `IHarnessAdapter`, `NormalizedHarnessEvent`, `NormalizedTurnInput` *(+1 more)*
+  - `src/harness/promptContextTranslator.ts` — `extractAdditionalDirectories`
+  - `src/stateStore/conversationStore.ts` — `ConversationStore`
+  - `src/stateStore/messageStore.ts` — `MessageStore`, `ToolCallRecord`
+- **External packages:** `vscode`
+<!-- AUTO:DEPS:END -->
+
+- **VS Code APIs & Contributions:** `vscode.EventEmitter`, `vscode.Disposable`, `vscode.workspace.workspaceFolders`.
+- **Subprocesses & External I/O:** Indirectly owns child processes via pooled `IHarnessAdapter` instances and `ArenaRunner`; enforces a strict 1-process-per-conversation ceiling.
+- **State & Storage:** Reads/updates `ConversationStore` (`getThread`, `updateThreadMetadata`, `upsertMessage`) and optionally mutates a caller-provided `MessageStore` (`createAssistantPlaceholder`, `appendMessageDelta`, `updateMessageTurnState`, `finalizeMessage`); keeps `pool` and `pendingHandoffs` in memory.
+- **Workspace Trust & Approvals:** Inherits Workspace Trust command approval from `HarnessRegistry.createAdapter()`; forwards interactive tool-approval and agent-question responses via `resolveInteraction()`.
+- **Lifecycle & Disposables:** Must be awaited via `await sessionManager.dispose()` in `deactivate()` (`src/extension.ts`) to cleanly terminate all pooled and Arena child processes.
+
+## Error Handling
+- **Throws:**
+  - `ensureSession` throws if no available/enabled harness exists, if switching harnesses mid-turn, or if adapter creation/connection/session start fails (cleaning up partial adapter/subscription resources before rethrowing).
+  - `sendPrompt` throws if a turn is already active or if `ensureSession` / `adapter.sendTurn` fails.
+  - `setSessionOption` throws if no active pooled session exists for `conversationId`.
+- **Surfaces to user:** Propagates errors to callers (`src/ui/sidePanel/harnessMessageHandler.ts`) and emits `NormalizedHarnessEvent` (`turn.completed` with `status: 'error'`, `harness.auth_required`, `harness.error`).
+- **Logging:** Logs handoff digest sizes, session resume/fallback warnings, external directory references, idle evictions, and restart counts via `HarnessDiagnosticsChannel`.
+
+## Performance & Async Behaviour
+- **~40 ms delta coalescing:** Accumulates high-frequency `assistant.text.delta` and `assistant.thought.delta` events per conversation into `PendingDeltaBuffer` and flushes on `HARNESS_CONFIG.DELTA_FLUSH_INTERVAL_MS` (`40 ms`) to prevent overwhelming webview `postMessage` and `MessageStore` writes.
+- **Ordering barrier on flush:** Any non-delta event (`plan.updated`, `tool.*`, `diff.*`, `interaction.*`, `usage.updated`, `turn.completed`, or session disposal) immediately flushes buffered deltas before dispatching so event ordering remains exact.
+- **Idle eviction:** Automatically tears down idle pooled processes after `config.idleTimeoutMs` (default `30 min` from `HARNESS_CONFIG.DEFAULT_IDLE_TIMEOUT_MS`), reclaiming RAM/child processes without losing persisted `externalSessionId`.
+
+## Design Decisions (Why)
+- **Prepend handoff digest on the wire turn only:** Keeps the user's visible chat bubble clean in `MessageStore` / `ConversationStore` while giving the newly selected harness full prior context.
+- **Attach `pooled.activeTurn` after `sendTurn` returns:** Ensures `activeTurn` always holds the authoritative `turnId` returned by the adapter; adapters emitting synchronous events inside `sendTurn` still pass through `eventEmitter`, while streaming deltas/structured updates sync once `activeTurn` is bound.
+- **Flush `thoughtDelta` before `textDelta` in `flushDeltaBuffer`:** Preserves natural reasoning-before-answer presentation when both thought and text chunks arrive within the same 40 ms window.
+
+## Invariants & Gotchas
+- **One pooled process per `conversationId`:** Switching harnesses always disposes the previous pooled session before creating the new one.
+- **Pending handoff is single-use:** `pendingHandoffs.delete(conversationId)` executes before `await pooled.adapter.sendTurn(...)`; if `sendTurn` throws, the pending digest has already been consumed.
+- **Fire-and-forget persistence on `turn.completed`:** `void this.conversationStore.upsertMessage(...)` runs asynchronously inside the synchronous `handleAdapterEvent` callback.
+- **Tool update/diff correlation:** `tool.updated`, `tool.completed`, `diff.proposed`, and `diff.applied` only update `MessageStore` if a matching `toolCallId` was previously registered via `tool.started`.
+- **`cancelActiveTurn` and `resolveInteraction` silently no-op** if no pooled session exists for `conversationId`.
+
+## Change Coupling
+- **Code siblings:** Tightly coupled to `NormalizedHarnessEvent` and `IHarnessAdapter` (`src/harness/harnessTypes.ts`), `HarnessRegistry` (`src/harness/harnessRegistry.ts`), `ConversationStore` (`src/stateStore/conversationStore.ts`), `MessageStore` (`src/stateStore/messageStore.ts`), `ZolariIdeMcpServer` (`src/harness/mcp/zolariIdeMcpServer.ts`), and side panel harness controllers (`src/ui/sidePanel/*`).
+- **Constants:** Idle timeout (`DEFAULT_IDLE_TIMEOUT_MS`) and delta coalescing cadence (`DELTA_FLUSH_INTERVAL_MS`) live in `src/constants.ts` (`HARNESS_CONFIG`).

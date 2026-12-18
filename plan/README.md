@@ -1,6 +1,6 @@
 # Project Features
 
-This document outlines the planned and implemented features for the VS Code plugin.
+This document outlines the planned and implemented features for the VS Code plugin. For a fast domain/keyword lookup across all 95 mirrored source specs, start with the auto-generated [Plan Index (`plan/INDEX.md`)](./INDEX.md).
 
 ## Overview
 - **Project**: VS Code Plugin (`ai-plugin`)
@@ -115,6 +115,9 @@ This document outlines the planned and implemented features for the VS Code plug
 - **Development Logger (Stripped in Production)**: Structured dev-only logger for tracing execution and errors, automatically removed in final production builds via `esbuild`.
   - [src/utils/logger/logger.ts](./src/utils/logger/logger.md)
   - [esbuild.js](./esbuild.md)
+- **Plan Documentation AST Sync (`docs:sync` / `docs:check`)**: TypeScript Compiler API script synchronizing `AUTO:REFS`, `AUTO:DEPS`, frontmatter `exports`/`depends_on`/`used_by`/`doc_hash`, and generating `plan/INDEX.md` across all mirrored plan files.
+  - [scripts/sync-plan-docs.mjs](./scripts/sync-plan-docs.md)
+  - [plan/INDEX.md](./INDEX.md)
 
 ## Planned / Future Features
 - _TBD — list upcoming or nice-to-have features here._

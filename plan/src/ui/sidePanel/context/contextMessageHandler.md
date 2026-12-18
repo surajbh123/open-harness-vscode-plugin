@@ -1,12 +1,102 @@
+---
+source: src/ui/sidePanel/context/contextMessageHandler.ts
+runtime: extension-host
+layer: messaging
+domain: context
+tier: standard
+status: active
+stability: public-api
+summary: Routes context-related webview messages on the extension host to workspace search, metadata resolution, clipboard image staging, QuickPick attachment, ContextStore, and IDE navigation.
+keywords: [context, webview-messaging, image-staging, quick-pick, drag-and-drop, mention-picker]
+# --- Auto-managed by docs:sync (do not edit manually) ---
+exports:
+  - ContextMessageHandlerDeps
+  - handleContextWebviewMessage
+depends_on:
+  - src/chunkSelector/storeSelectedLines.ts
+  - src/stateStore/bookmarkStore.ts
+  - src/stateStore/context/index.ts
+  - src/ui/sidePanel/components/promptInput/config.ts
+  - src/ui/sidePanel/context/contextNavigator.ts
+  - src/ui/sidePanel/context/contextSearchService.ts
+  - src/ui/sidePanel/context/metadataResolver.ts
+  - src/ui/sidePanel/context/workspaceIndex.ts
+used_by:
+  - src/ui/sidePanel/context/index.ts
+doc_hash: 08239b77387a
+---
+
 # `src/ui/sidePanel/context/contextMessageHandler.ts`
 
 ## Purpose
-Routes context-related webview messages (`searchContext`, `attachContextItem`, `attachDroppedUris`, `attachImageData`, `openAddContextPicker`, `removeContextItem`, `clearContextItems`, `openContextItem`) on the extension host.
+Routes all context-related webview messages (`searchContext`, `attachContextItem`, `attachDroppedUris`, `attachImageData`, `openAddContextPicker`, `removeContextItem`, `clearContextItems`, `openContextItem`) on the extension host, coordinating workspace search, metadata resolution, clipboard/dropped image staging on disk, native QuickPick attachment, `ContextStore` mutations, and IDE navigation.
+- **Out of scope:** Non-context side panel messages (`src/ui/sidePanel/sidePanelProvider.ts`, `src/ui/sidePanel/bookmarksMessageHandler.ts`), search scoring (`src/ui/sidePanel/context/contextSearchService.ts`), file/URI metadata inspection (`src/ui/sidePanel/context/metadataResolver.ts`), and editor navigation primitives (`src/ui/sidePanel/context/contextNavigator.ts`).
 
-## Exports
-- `ContextMessageHandlerDeps` — `{ contextStore, workspaceIndex, bookmarkStore, storageUri?, syncAttachedContext, postToWebview }`.
-- `handleContextWebviewMessage(message, deps): boolean`.
+## Data Flow
+`Prompt Input Webview UI` --(msg: `WebviewToExtensionMessage`)--> `handleContextWebviewMessage()` --> `searchContext()` / `resolveContextAttachment()` / `resolveDroppedUri()` / `handleAttachImageData()` / `handleOpenAddContextPicker()` / `ContextStore` / `openContextItem()` --(msg: `contextSearchResults` / `contextItemAttached` / `syncAttachedContext()`)--> `Webview UI`
 
-## Behavior
-- `attachImageData`: decodes base64 dropped/pasted images, computes SHA-256, writes the staged file to `storageUri/clipboard-images/<sha256>.<ext>` (falling back to OS tmpdir), creates a `dataUrlPreview` (≤ 256 KB), attaches an `ImageContextReference` into `ContextStore`, and syncs the webview.
-- Handles workspace search (`searchContext`), QuickPick attachment (`openAddContextPicker`), drag-and-drop URIs (`attachDroppedUris`), removal/clearing, and editor navigation (`openContextItem`).
+## Public Contract & References
+### Behaviour & Side Effects
+- `handleContextWebviewMessage(message, deps)`: Synchronously returns `true` for the 8 context message types and `false` otherwise; asynchronous operations (`searchContext`, `attachContextItem`, `attachDroppedUris`, `attachImageData`, `openAddContextPicker`, `openContextItem`) are launched with `void` and post back via `deps.postToWebview` / `deps.syncAttachedContext`.
+- `attachImageData` (`handleAttachImageData`): Strips any `data:image/...;base64,` prefix, decodes base64 to a `Buffer` (ignoring empty buffers), hashes with SHA-256, writes `<stageDir>/<sha256[0..15]>.<ext>` via `fs/promises`, attaches an `image` item (including a `dataUrlPreview` only when `buffer.length <= 256 * 1024`), syncs attached context, and posts `contextItemAttached`.
+- `openAddContextPicker` (`handleOpenAddContextPicker`): Displays a two-step native `vscode.window.showQuickPick` flow for attaching a workspace file, workspace folder, or active editor selection (`extractSelectedLineChunks`), mutates `ContextStore`, syncs attached context, and emits `contextItemAttached`.
+- `removeContextItem` / `clearContextItems`: Call `deps.syncAttachedContext()` only when `ContextStore` reports an actual removal.
+
+<!-- AUTO:REFS:START -->
+| Symbol | Signature / Kind | Callers / Usage |
+| --- | --- | --- |
+| `ContextMessageHandlerDeps` | interface | _local / re-exported_ |
+| `handleContextWebviewMessage` | `(message: WebviewToExtensionMessage, deps: ContextMessageHandlerDeps) -> boolean` | `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.handleWebviewMessage()`) |
+<!-- AUTO:REFS:END -->
+
+## Dependencies & Boundaries
+<!-- AUTO:DEPS:START -->
+- **Internal dependencies:**
+  - `src/chunkSelector/storeSelectedLines.ts` — `extractSelectedLineChunks`
+  - `src/stateStore/bookmarkStore.ts` — `BookmarkStore`
+  - `src/stateStore/context/index.ts` — `ContextReference`, `ContextStore`, `ImageContextMimeType`
+  - `src/ui/sidePanel/components/promptInput/config.ts` — `ExtensionToWebviewMessage`, `WebviewToExtensionMessage`
+  - `src/ui/sidePanel/context/contextNavigator.ts` — `openContextItem`
+  - `src/ui/sidePanel/context/contextSearchService.ts` — `searchContext`
+  - `src/ui/sidePanel/context/metadataResolver.ts` — `resolveContextAttachment`, `resolveDroppedUri`
+  - `src/ui/sidePanel/context/workspaceIndex.ts` — `toWorkspaceRelativePath`, `WorkspaceIndex`
+- **External packages:** `crypto`, `fs/promises`, `os`, `path`, `vscode`
+<!-- AUTO:DEPS:END -->
+
+- **VS Code APIs & Contributions:** `vscode.window.showQuickPick`, `vscode.window.activeTextEditor`, `vscode.window.showInformationMessage`.
+- **Subprocesses & External I/O:** Creates directory and writes staged clipboard/dropped image files via `fs/promises` (`mkdir`, `writeFile`) into `<deps.storageUri.fsPath>/clipboard-images/` (or `<os.tmpdir()>/zolari-clipboard-images/` when `storageUri` is absent).
+- **State & Storage:** Mutates injected `ContextStore`; reads `WorkspaceIndex` and `BookmarkStore`.
+
+### Webview Messaging
+| Direction | Message Type | Payload | Handler / Emitter |
+|---|---|---|---|
+| `webview -> host` | `searchContext` | `{ requestId, trigger, query }` | `handleContextWebviewMessage()` |
+| `webview -> host` | `attachContextItem` | `{ item, insertInline?, pendingMentionId? }` | `handleContextWebviewMessage()` |
+| `webview -> host` | `attachDroppedUris` | `{ uris }` | `handleContextWebviewMessage()` |
+| `webview -> host` | `attachImageData` | `{ displayName, mimeType, base64Data, width?, height? }` | `handleAttachImageData()` |
+| `webview -> host` | `openAddContextPicker` | `{}` | `handleOpenAddContextPicker()` |
+| `webview -> host` | `removeContextItem` | `{ itemId }` | `handleContextWebviewMessage()` |
+| `webview -> host` | `clearContextItems` | `{}` | `handleContextWebviewMessage()` |
+| `webview -> host` | `openContextItem` | `{ kind, path, startLine?, endLine? }` | `handleContextWebviewMessage()` |
+| `host -> webview` | `contextSearchResults` | `{ requestId, trigger, folders, files, lines }` | `deps.postToWebview()` |
+| `host -> webview` | `contextItemAttached` | `{ item, insertInline, pendingMentionId? }` | `deps.postToWebview()` |
+
+*(Also triggers `syncAttachedContext` outbound updates via the injected `deps.syncAttachedContext()` callback.)*
+
+## Error Handling
+- **Throws:** Does not throw synchronously from `handleContextWebviewMessage()`. Note that async branches are dispatched via `void` without an outer `.catch()`, so unexpected I/O failures (e.g., `fs.mkdir`/`fs.writeFile` in `handleAttachImageData`) will reject unobserved.
+- **Surfaces to user:** `handleOpenAddContextPicker` calls `vscode.window.showInformationMessage` if the user chooses "Add Active Editor Selection" with no active editor or no selected lines.
+
+## Security
+- **Untrusted input:** All webview message payloads are treated as untrusted.
+- **Process / I/O hardening:** `handleAttachImageData` maps `mimeType` through an allowlisted `mimeToExt` switch (`png`, `jpg`, `webp`, `gif`, defaulting to `png`) and derives the staged filename solely from the first 16 hex chars of the content's SHA-256 hash—preventing path traversal from user-supplied `displayName`. Inline `dataUrlPreview` is capped at `256 KiB` to avoid bloating webview messages/DOM.
+- **URI filtering:** `attachDroppedUris` delegates every URI to `resolveDroppedUri`, which rejects non-`file:` schemes and `#` comment lines.
+
+## Invariants & Gotchas
+- **Out-of-order search protection:** `searchContext` echoes `message.requestId` and `message.trigger` in `contextSearchResults` so the webview can discard stale responses.
+- **Pending inline mention reconciliation:** `attachContextItem` forwards `pendingMentionId` and `insertInline: message.insertInline ?? false` in `contextItemAttached` so the composer can replace a provisional inline mention token with the resolved item.
+- **Multi-cursor QuickPick emission:** In `handleOpenAddContextPicker`'s `'selection'` branch, all extracted chunks are added to `ContextStore` and synced via `deps.syncAttachedContext()`, while `contextItemAttached` is emitted only for `added[0]`.
+- **Content-addressed image staging:** Re-attaching an identical image overwrites the same `<sha256-16>.<ext>` path idempotently without creating duplicate staged files.
+
+## Change Coupling
+- **Code siblings:** Message shapes are defined in `src/ui/sidePanel/components/promptInput/config.ts` (`WebviewToExtensionMessage`, `ExtensionToWebviewMessage`) and handled on the webview side by `src/ui/sidePanel/components/promptInput/*`. Re-exported via `src/ui/sidePanel/context/index.ts` and wired by `src/ui/sidePanel/sidePanelProvider.ts`.

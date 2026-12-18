@@ -1,22 +1,120 @@
+---
+source: src/harness/adapters/acpHarnessAdapter.ts
+runtime: extension-host
+layer: adapter
+domain: harness
+tier: full
+status: active
+stability: internal
+summary: Universal Agent Client Protocol (ACP v1) harness adapter over persistent JSON-RPC 2.0 stdio supporting native ACP CLIs, live session options, streaming updates, and IDE file/permission callbacks.
+keywords: [acp, harness-adapter, json-rpc, stdio, streaming, permissions, fs-callbacks]
+# --- Auto-managed by docs:sync (do not edit manually) ---
+exports:
+  - AcpHarnessAdapter
+depends_on:
+  - src/harness/executableResolver.ts
+  - src/harness/harnessDiagnosticsChannel.ts
+  - src/harness/harnessTypes.ts
+  - src/harness/jsonRpcStdioTransport.ts
+  - src/harness/promptContextTranslator.ts
+  - src/stateStore/messageStore.ts
+used_by:
+  - src/harness/harnessRegistry.ts
+  - src/harness/index.ts
+doc_hash: db31c84f3297
+---
+
 # `src/harness/adapters/acpHarnessAdapter.ts`
 
 ## Purpose
-Universal Agent Client Protocol (ACP v1) driver implementing `IHarnessAdapter` over `JsonRpcStdioTransport`. Connects Zolari to any native ACP server (`agy acp`, `copilot --acp`, `gemini --acp`, `opencode acp`) or ACP bridge/custom binary using `import type` from `@agentclientprotocol/sdk` (zero runtime bundle bloat).
+Universal Agent Client Protocol (ACP v1) driver implementing `IHarnessAdapter` over persistent bidirectional JSON-RPC 2.0 stdio (`JsonRpcStdioTransport`). Connects Zolari to native ACP servers (`agy acp`, `copilot --acp`, `gemini --acp`, `opencode acp`), official ACP bridges, and custom user-configured ACP binaries using type-only imports from `@agentclientprotocol/sdk`.
+- **Out of scope:** Low-level JSON-RPC line framing and subprocess management (`src/harness/jsonRpcStdioTransport.ts`), cross-platform executable resolution (`src/harness/executableResolver.ts`), prompt/context serialization (`src/harness/promptContextTranslator.ts`), and multi-conversation lifecycle orchestration (`src/harness/harnessSessionManager.ts`).
 
-## API — `export class AcpHarnessAdapter implements IHarnessAdapter`
-- `readonly id: HarnessId`, `readonly displayName: string`, `readonly protocol = 'acp'`
-- `probe(): Promise<HarnessProbeResult>` — runs `probeCommandVersion(config.command)` without calling any LLM.
-- `connect(options: HarnessConnectOptions): Promise<HarnessCapabilities>` — resolves executable via `resolveExecutable` + `buildSpawnSpec`, spawns `JsonRpcStdioTransport`, sends ACP `initialize` (`protocolVersion: 1`, `fs.readTextFile: true`), parses `InitializeResponse` into `HarnessCapabilities`, and stores advertised `authMethods` (including `_meta["terminal-auth"]`).
-- `startSession(config: HarnessSessionConfig): Promise<HarnessSessionInfo>` — calls `session/new`, parses `models`, `modes`, and orthogonal `configOptions` (`model`, `mode`, `thought_level`/`effort`), emits `session.ready`, and emits `harness.auth_required` on auth errors.
-- `resumeSession(sessionId, config): Promise<HarnessSessionInfo>` — calls `session/load` and emits `session.ready`.
-- `setSessionOption(sessionId, key, value): Promise<void>` — prefers `session/set_config_option` using discovered `configOptionIds`, falling back to `session/set_mode` or `session/set_model`.
-- `sendTurn(sessionId, input): Promise<{ turnId: string }>` — translates prompt/context via `translateToAcpContentBlocks` (or `translateToXmlEnvelope` when `embeddedContextBlocks` is false), emits `turn.started`, dispatches `session/prompt` (`timeoutMs: 0`), and emits `turn.completed` (`success` | `cancelled` | `error`) when the RPC settles.
-- `cancelTurn(sessionId): Promise<void>` — sends `session/cancel` notification.
-- `resolveInteraction(requestId, resolution): Promise<void>` — resolves pending `session/request_permission` requests (`selected` or `cancelled`, plus `session/cancel` on `cancel_turn`).
-- `onEvent(listener): vscode.Disposable` — subscribes to normalized streaming events.
-- `dispose(): Promise<void>` — rejects pending permission prompts, disposes `JsonRpcStdioTransport`, and disposes the event emitter.
+## Data Flow
+`HarnessSessionManager` --> `AcpHarnessAdapter.connect()/startSession()/sendTurn()` --> `JsonRpcStdioTransport` (JSON-RPC 2.0 stdio) <--> `ACP CLI subprocess`
+- **Outbound RPCs:** `initialize` -> `session/new` / `session/load` -> `session/set_config_option` (`session/set_mode` / `session/set_model` fallback) -> `session/prompt` (`timeoutMs: 0`) -> `session/cancel` (notification).
+- **Inbound notifications & requests:** `session/update` notifications -> normalized `NormalizedHarnessEvent` stream; `session/request_permission` -> deferred `Promise` resolved by `resolveInteraction()`; `fs/read_text_file` -> open VS Code editor buffer or disk read.
 
-## Inbound ACP Handlers
-- **`session/update` notifications**: translates `agent_message_chunk`, `agent_thought_chunk`, `plan`, `tool_call`, `tool_call_update` (including `diff` content blocks), `available_commands_update`, `current_mode_update`, `config_option_update`, and `usage_update`; unknown update types are safely ignored for forward compatibility.
-- **`session/request_permission` requests**: emits `interaction.approval_requested` and suspends until `resolveInteraction()` answers.
-- **`fs/read_text_file` requests**: reads live content from open VS Code `vscode.workspace.textDocuments` first (exposing unsaved buffer edits), falling back to `fs.readFile` with optional 1-based `line` and `limit` slicing.
+## State Machine & Lifecycle
+- **States:** `disconnected` -> `connected` (transport alive, `initialize` negotiated) -> `session_active` (tracked in `sessions` map) -> `turn_in_flight` (tracked per session in `activeTurns`) -> `awaiting_permission` (`pendingPermissions` holds deferred RPC resolvers) -> `disposed`.
+- **Transitions & Guards:**
+  - `connect()` is idempotent when `this.transport?.isAlive()` is true, returning cached `capabilities`.
+  - All session/turn methods call `requireTransport()` and throw if the process is not alive.
+  - Unexpected process exit (`handleProcessExit`) rejects all `pendingPermissions`, emits `turn.completed` (`status: 'error'`) for every entry in `activeTurns`, and clears both maps.
+  - `dispose()` rejects pending permission prompts, clears `sessions`/`activeTurns`/`pendingPermissions`, disposes `JsonRpcStdioTransport`, and disposes `eventEmitter`.
+
+## Public Contract & References
+### Behaviour & Side Effects
+- `AcpHarnessAdapter.probe()`: Runs `probeCommandVersion(config.command, ['--version'], 5_000, env)` with merged `process.env` + `config.env` without invoking any LLM.
+- `AcpHarnessAdapter.connect(options)`: Resolves binary via `resolveExecutable` + `buildSpawnSpec`, spawns `JsonRpcStdioTransport`, sends ACP `initialize` (`protocolVersion: 1`, `clientCapabilities: { fs: { readTextFile: true, writeTextFile: false }, terminal: false }`, `clientInfo: { name: 'zolari', title: 'Zolari', version: '0.0.1' }`), parses `agentCapabilities` into `HarnessCapabilities`, and stores advertised `authMethods` (including `_meta["terminal-auth"]`).
+- `AcpHarnessAdapter.startSession(config)` / `resumeSession(sessionId, config)`: Calls `session/new` (passing `cwd`, serialized HTTP/stdio `mcpServers`, and optional `additionalDirectories`) or `session/load`. Parses legacy `models`/`modes` plus orthogonal `configOptions` (`model`, `mode`, `thought_level`/`effort`/`reasoning_effort`, supporting flat and grouped option lists), caches `HarnessSessionInfo` (including `configOptionIds`), emits `session.ready`, and emits `harness.auth_required` on auth RPC errors.
+- `AcpHarnessAdapter.setSessionOption(sessionId, key, value)`: Prefers `session/set_config_option` using discovered `configOptionIds`; if that fails for `mode` or `model` (or no `configId` exists), falls back to legacy `session/set_mode` or `session/set_model`, then updates local cached session state and re-emits `session.ready`.
+- `AcpHarnessAdapter.sendTurn(sessionId, input)`: Generates a UUID `turnId`, translates input via `translateToAcpContentBlocks` when `capabilities.embeddedContextBlocks` is true (else wraps via `translateToXmlEnvelope`), emits `turn.started`, and dispatches `session/prompt` asynchronously with `timeoutMs: 0` so `sendTurn()` returns `{ turnId }` immediately while streaming notifications flow; emits `turn.completed` (`success` | `cancelled` | `error`) when the RPC settles.
+- `AcpHarnessAdapter.cancelTurn(sessionId)`: Sends cooperative `session/cancel` JSON-RPC notification if transport is alive.
+- `AcpHarnessAdapter.resolveInteraction(requestId, resolution)`: Resolves the pending `session/request_permission` Promise with `{ outcome: { outcome: 'selected', optionId } }` or `{ outcome: { outcome: 'cancelled' } }`; on `cancel_turn`, also triggers `cancelTurn(sessionId)`.
+- **Inbound `session/update` translation:** Handles `agent_message_chunk` -> `assistant.text.delta`, `agent_thought_chunk` -> `assistant.thought.delta`, `plan` -> `plan.updated`, `tool_call` -> `tool.started` (+ `diff.proposed`), `tool_call_update` -> `tool.updated` (+ `diff.proposed`) or `tool.completed` (+ `diff.applied`), `available_commands_update` -> `session.ready` with `slashCommands`, `current_mode_update` -> `session.ready`, `config_option_update` -> `session.ready`, and `usage_update` -> `usage.updated` (`contextWindow` + `costUsd`). Unknown `sessionUpdate` types are logged at debug level and ignored.
+- **Inbound server requests:** Handles `session/request_permission` (emits `interaction.approval_requested` with `canModifyInput: false`) and `fs/read_text_file` (serves unsaved VS Code editor buffers first, falling back to `fs.readFile` with 1-based `line` and `limit` slicing); throws JSON-RPC `-32601` for unsupported methods.
+
+<!-- AUTO:REFS:START -->
+| Symbol | Signature / Kind | Callers / Usage |
+| --- | --- | --- |
+| `AcpHarnessAdapter` | class | `src/harness/harnessRegistry.ts` (`HarnessRegistry.instantiateAdapter()`) |
+| `.onEvent` | `(listener: (event: NormalizedHarnessEvent) => void) -> vscode.Disposable` | _internal / unused_ |
+| `.probe` | `() -> Promise<HarnessProbeResult>` | _internal / unused_ |
+| `.connect` | `(options: HarnessConnectOptions) -> Promise<HarnessCapabilities>` | _internal / unused_ |
+| `.startSession` | `(config: HarnessSessionConfig) -> Promise<HarnessSessionInfo>` | _internal / unused_ |
+| `.resumeSession` | `(sessionId: string, config: HarnessSessionConfig) -> Promise<HarnessSessionInfo>` | _internal / unused_ |
+| `.setSessionOption` | `(sessionId: string, key: 'model' \| 'mode' \| 'effort' \| string, value: string \| boolean) -> Promise<void>` | _internal / unused_ |
+| `.sendTurn` | `(sessionId: string, input: NormalizedTurnInput) -> Promise<{ turnId: string }>` | _internal / unused_ |
+| `.cancelTurn` | `(sessionId: string) -> Promise<void>` | _internal / unused_ |
+| `.resolveInteraction` | `(requestId: string, resolution: ApprovalResolution \| UserQuestionResolution) -> Promise<void>` | _internal / unused_ |
+| `.dispose` | `() -> Promise<void>` | _internal / unused_ |
+<!-- AUTO:REFS:END -->
+
+## Dependencies & Boundaries
+<!-- AUTO:DEPS:START -->
+- **Internal dependencies:**
+  - `src/harness/executableResolver.ts` — `buildSpawnSpec`, `probeCommandVersion`, `resolveExecutable`
+  - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`
+  - `src/harness/harnessTypes.ts` — `ApprovalDecision`, `ApprovalPromptOption`, `ApprovalResolution`, `createDefaultHarnessCapabilities`, `HarnessAuthMethod`, `HarnessCapabilities`, `HarnessConnectOptions`, `HarnessId` *(+11 more)*
+  - `src/harness/jsonRpcStdioTransport.ts` — `JsonRpcIncomingRequest`, `JsonRpcRemoteError`, `JsonRpcStdioTransport`
+  - `src/harness/promptContextTranslator.ts` — `translateToAcpContentBlocks`, `translateToXmlEnvelope`
+  - `src/stateStore/messageStore.ts` — `ToolCallKind`, `ToolCallLocation`, `ToolCallStatus`
+- **External packages:** `@agentclientprotocol/sdk`, `crypto`, `fs/promises`, `path`, `vscode`
+<!-- AUTO:DEPS:END -->
+
+- **VS Code APIs & Contributions:** `vscode.EventEmitter`, `vscode.workspace.textDocuments` (for live unsaved buffer reads in `fs/read_text_file`).
+- **Subprocesses & External I/O:** Spawns persistent ACP CLI binary over stdio JSON-RPC 2.0 via `JsonRpcStdioTransport` (`buildSpawnSpec` -> `shell: false`); reads workspace files via `fs/promises.readFile` on agent `fs/read_text_file` callbacks.
+- **State & Storage:** In-memory only (`capabilities`, `authMethods`, `sessions`, `activeTurns`, `pendingPermissions`).
+- **Workspace Trust & Approvals:** Advertises `fs.writeTextFile: false` and `terminal: false` in `initialize`; routes all agent `session/request_permission` requests to user approval cards before resolving the RPC.
+- **Lifecycle & Disposables:** `dispose()` must be called to tear down the child process transport, reject hanging permission Promises, and dispose `vscode.EventEmitter`.
+
+## Error Handling
+- **Throws:** Throws `Error` when executable is missing on `PATH`, transport is disconnected (`requireTransport()`), or JSON-RPC calls (`initialize`, `session/new`, `session/load`, `session/set_*`) fail. Throws `JsonRpcRemoteError(-32601)` for unknown server-to-client methods.
+- **Surfaces to user:** Converts `session/prompt` rejections and unexpected process exits into `turn.completed` (`status: 'error'`); detects JSON-RPC code `-32000` or `/auth|login|unauthenticated|sign in/i` error messages via `maybeEmitAuthRequired()` and emits `harness.auth_required` with terminal login command hints.
+- **Logging:** Writes structured diagnostics to the injected `HarnessDiagnosticsChannel` (`info`, `debug`).
+
+## Security
+- **Untrusted input:** All inbound JSON-RPC notifications, server requests, and vendor extensions are narrowed defensively with `asRecord()` / `asString()` helpers; unknown update types are ignored.
+- **Process / I/O hardening:** Uses `resolveExecutable()` + `buildSpawnSpec()` (`shell: false`). Declares `fs.writeTextFile: false` and `terminal: false` so agents cannot write arbitrary files or spawn host terminals through ACP client callbacks; `fs/read_text_file` resolves paths with `path.resolve()` and prefers open VS Code `file:` documents.
+- **Secrets:** Auth flows delegate to terminal login commands (`_meta["terminal-auth"]` or `config.loginCommand`); no credentials are stored by the adapter.
+
+## Performance & Async Behaviour
+- `sendTurn()` fires `session/prompt` with `timeoutMs: 0` (no RPC timeout) and returns `{ turnId }` immediately so long-running agent turns stream incrementally without blocking the caller.
+- Uses `import type ... with { 'resolution-mode': 'import' }` from `@agentclientprotocol/sdk` for zero runtime bundle overhead.
+- `fs/read_text_file` matches open documents case-insensitively (`toLowerCase()`) for Windows path consistency before touching disk.
+
+## Design Decisions (Why)
+- **Type-only `@agentclientprotocol/sdk` import:** Keeps esbuild output lean and avoids ESM/CJS runtime issues while retaining strict ACP v1 wire typing.
+- **Read-only client capabilities (`readTextFile: true`, `writeTextFile: false`, `terminal: false`):** Gives ACP agents accurate visibility into unsaved VS Code editor buffers while preventing unmediated host writes/shell callbacks outside the agent's own permission model.
+- **Dual option-setter path (`session/set_config_option` -> legacy fallback):** Supports modern ACP `configOptions` while remaining compatible with older ACP servers that only implement `session/set_mode` / `session/set_model`.
+
+## Invariants & Gotchas
+- **Multiple sessions per process:** `sessions` and `activeTurns` are keyed by `sessionId`, allowing a single persistent ACP process to track concurrent or sequential sessions cleanly.
+- **1-based line slicing in `fs/read_text_file`:** ACP `line` is 1-based (`startIdx = Math.max(0, (params.line ?? 1) - 1)`); passing `line` and `limit` both `undefined`/`null` returns the raw text without line-ending normalization.
+- **Auth detection heuristic:** `maybeEmitAuthRequired()` matches both ACP error code `-32000` and regex `/auth|login|unauthenticated|sign in/i`; `terminalLoginCommand` prefers `_meta["terminal-auth"]` from `InitializeResponse` over `config.loginCommand`.
+- **Platform quirks:** Case-insensitive `path.resolve(...).toLowerCase()` matching against `vscode.workspace.textDocuments` prevents drive-letter casing mismatches on Windows.
+
+## Change Coupling
+- **Code siblings:** Changes to `IHarnessAdapter` or `NormalizedHarnessEvent` in `src/harness/harnessTypes.ts` require matching updates here and across all other adapters in `src/harness/adapters/*`.
+- **Protocol/Transport:** Relies on `JsonRpcStdioTransport` request/notification contracts in `src/harness/jsonRpcStdioTransport.ts` and content-block translation in `src/harness/promptContextTranslator.ts`.

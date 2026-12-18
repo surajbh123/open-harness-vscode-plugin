@@ -1,76 +1,82 @@
-# `package.json` Contributions
+---
+source: package.json
+runtime: manifest
+layer: build
+domain: core
+tier: full
+status: active
+stability: public-api
+summary: Extension manifest defining activation events, Workspace Trust boundaries, settings, commands, menus, Secondary Side Bar views, and npm scripts.
+keywords: [manifest, contributions, commands, menus, views, workspace-trust, settings, scripts]
+manifest_refs:
+  - contributes.configuration: zolari.harnesses
+  - contributes.commands: Zolari.helloWorld, Zolari.addSelectionToChat, Zolari.addSelectionToBookmarks, Zolari.openWindow, zolari.harness.login, zolari.harness.restart
+  - contributes.submenus: Zolari.selectionMenu
+  - contributes.viewsContainers: secondarySidebar:zolari-side-panel
+  - contributes.views: Zolari.sidePanelView
+activation_events:
+  - onStartupFinished
+# --- Auto-managed by docs:sync (do not edit manually) ---
+exports: []
+depends_on: []
+used_by: []
+doc_hash: 47b7f2867206
+---
+
+# `package.json`
 
 ## Purpose
-Define VS Code activation events, Workspace Trust capabilities, settings, commands, and menu entries for Zolari features (Chunk Selector, Plugin Launcher, Side Panel, and Universal Agent Harness Runtime).
+Declares the **Zolari** (`zolari`) VS Code extension manifest: activation lifecycle, Workspace Trust restrictions, configuration schema, commands, context/title menus, Secondary Side Bar webview view container, and build/verification npm scripts.
+- **Out of scope:** Runtime command registration (`src/extension.ts`, `src/chunkSelector/index.ts`, `src/ui/launcher/index.ts`) and build bundling logic (`esbuild.js`).
 
-## Package Metadata
-- **`name`**: `zolari`
-- **`displayName`**: `Zolari`
+## Contributions & Runtime Contract
 
-## `activationEvents`
-- **`onStartupFinished`** — activates the extension after VS Code startup finishes so the bottom status bar launcher (`Zolari`) appears immediately and local agent harness auto-discovery runs in the background without slowing down startup.
-
-## `capabilities`
-- **`untrustedWorkspaces`**:
+### Activation & Capabilities
+- **`activationEvents`**: `["onStartupFinished"]` — activates after VS Code startup completes so the bottom status bar launcher (`Zolari`) appears immediately and background harness CLI discovery runs without delaying IDE startup.
+- **`capabilities.untrustedWorkspaces`**:
   - `supported: "limited"`
   - `restrictedConfigurations: ["zolari.harnesses"]`
-  - Disables custom harness overrides and workspace `.zolari/harnesses.json` loading when a workspace is untrusted.
+  - Disables custom harness overrides and workspace `.zolari/harnesses.json` execution in untrusted workspaces.
 
-## Contributions
+### Commands, Menus & Views
+- **Commands (`contributes.commands`):**
+  - `Zolari.helloWorld` (`Hello World`)
+  - `Zolari.addSelectionToChat` (`Zolari: Add Selection to Chat`)
+  - `Zolari.addSelectionToBookmarks` (`Zolari: Add Selection to Bookmarks`)
+  - `Zolari.openWindow` (`Zolari: Toggle Zolari`, icon `resources/icon.svg`)
+  - `zolari.harness.login` (`Zolari: Sign In to Agent Harness`)
+  - `zolari.harness.restart` (`Zolari: Restart Active Agent Harness`)
+- **Submenus & Menus (`contributes.submenus`, `contributes.menus`):**
+  - `editor/context` -> `Zolari.selectionMenu` (`when: "editorHasSelection"`, `group: "Zolari@1"`), exposing `Zolari.addSelectionToChat` (`1_selection@1`) and `Zolari.addSelectionToBookmarks` (`1_selection@2`).
+  - `editor/title` -> `Zolari.openWindow` (`group: "navigation@1"`), rendering the top-right Zolari SVG logo when an editor is open.
+- **Views (`contributes.viewsContainers`, `contributes.views`):**
+  - `secondarySidebar` container `zolari-side-panel` (`Zolari`, `resources/icon.svg`) containing webview `Zolari.sidePanelView` (implicitly exposes VS Code's `Zolari.sidePanelView.focus` command).
 
-### `contributes.configuration`
-- **`zolari.harnesses`** (`type: "object"`, `scope: "machine"`, `default: {}`) — per-harness overrides and custom ACP agent definitions (`enabled`, `displayName`, `protocol`, `command`, `args`, `extraArgs`, `env`, `cwd`, `connectTimeoutMs`, `idleTimeoutMs`, `defaults`). Scoped to `machine` so untrusted workspace settings cannot execute arbitrary commands.
+### Scripts & Dependencies
+- `compile`: `npm run check-types && npm run lint && node esbuild.js`
+- `package` / `vscode:prepublish`: `npm run check-types && npm run lint && node esbuild.js --production`
+- `check-types`: `tsc --noEmit && tsc -p tsconfig.webview.json --noEmit` (type-checks both Node extension host and browser webview client code)
+- `lint`: `eslint src`
+- `docs:sync` / `docs:check`: runs `node scripts/sync-plan-docs.mjs` (and `--check` for staleness verification)
+- `devDependencies`: includes `@agentclientprotocol/sdk` (used strictly with `import type` so zero runtime bundle bloat is added to `dist/extension.js`).
 
-### `contributes.commands`
-- **`Zolari.helloWorld`**
-  - **Title**: `Hello World`
-- **`Zolari.addSelectionToChat`**
-  - **Title**: `Add Selection to Chat`
-  - **Category**: `Zolari`
-- **`Zolari.addSelectionToBookmarks`**
-  - **Title**: `Add Selection to Bookmarks`
-  - **Category**: `Zolari`
-- **`Zolari.openWindow`**
-  - **Title**: `Toggle Zolari`
-  - **Category**: `Zolari`
-  - **Icon**: `{ "light": "resources/icon.svg", "dark": "resources/icon.svg" }` (uses `resources/icon.svg` for the editor title bar logo)
-- **`zolari.harness.login`**
-  - **Title**: `Sign In to Agent Harness`
-  - **Category**: `Zolari`
-- **`zolari.harness.restart`**
-  - **Title**: `Restart Active Agent Harness`
-  - **Category**: `Zolari`
+## Configuration
+| Setting | Type | Default | Read by |
+|---|---|---|---|
+| `zolari.harnesses` | `object` (`scope: "machine"`) | `{}` | `src/harness/harnessRegistry.ts` |
 
-### `contributes.submenus`
-- **`Zolari.selectionMenu`**
-  - **Label**: `Zolari`
+- Supports per-harness keys: `enabled`, `displayName`, `protocol` (`acp | codex-app-server | claude-stream-json | agy-stream-json | cursor-stream-json | vscode-lm`), `command`, `args`, `extraArgs`, `env`, `cwd`, `connectTimeoutMs` (min `1000`), `idleTimeoutMs` (min `10000`), `defaults` (`model`, `mode`, `effort`).
+- **Reacts to `onDidChangeConfiguration`:** yes (handled in `src/harness/harnessRegistry.ts`)
+- **Requires reload:** no
 
-### `contributes.menus`
-- **`editor/context`**
-  - **Submenu**: `Zolari.selectionMenu`
-  - **When**: `editorHasSelection` (only shown when the user has selected text/lines in the active editor)
-  - **Group**: `Zolari@1`
-- **`Zolari.selectionMenu`**
-  - `Zolari.addSelectionToChat` (`group: "1_selection@1"`)
-  - `Zolari.addSelectionToBookmarks` (`group: "1_selection@2"`)
-- **`editor/title`**
-  - **Command**: `Zolari.openWindow`
-  - **Group**: `navigation@1` (displays the Zolari logo inline in the top-right editor title bar whenever an editor is open; clicking it triggers `Zolari.openWindow`)
+## Security
+- **`scope: "machine"` + `restrictedConfigurations: ["zolari.harnesses"]`:** Prevents untrusted workspace settings from injecting arbitrary CLI binaries/arguments into harness child processes.
 
-### `contributes.viewsContainers`
-- **`secondarySidebar`**
-  - **ID**: `zolari-side-panel` (must match VS Code's `/^[a-z0-9_-]+$/i` container ID rule — dots are rejected)
-  - **Title**: `Zolari`
-  - **Icon**: `resources/icon.svg`
-  - Docks the Zolari tab directly in VS Code's right-hand Secondary Side Bar alongside built-in tabs such as `Chat`.
+## Invariants & Gotchas
+- **View container ID syntax:** `zolari-side-panel` must match VS Code's `/^[a-z0-9_-]+$/i` rule — dots are rejected by VS Code.
+- **Static literal mirroring:** VS Code requires literal strings in `package.json`; every command ID, view ID, and setting key must remain byte-for-byte identical to `src/constants.ts`.
+- **Entry point:** `main` is `./dist/extension.js` (emitted by `esbuild.js`).
 
-### `contributes.views`
-- **`zolari-side-panel`**
-  - **Type**: `webview`
-  - **ID**: `Zolari.sidePanelView`
-  - **Name**: `Zolari`
-  - Automatically exposes VS Code's `Zolari.sidePanelView.focus` command used by `Zolari.openWindow` to reveal and focus the side panel.
-
-## Dependencies & Scripts
-- **`devDependencies`**: includes `@agentclientprotocol/sdk` (used strictly with `import type` so zero runtime bundle bloat is added to `dist/extension.js`).
-- **`check-types`**: runs `tsc --noEmit && tsc -p tsconfig.webview.json --noEmit` to type-check both the Node extension host and browser-targeted webview `client.ts` files.
+## Change Coupling
+- **Code siblings:** Command IDs, view IDs, and setting keys must match `src/constants.ts` (`COMMANDS`, `SIDE_PANEL`, `HARNESS_CONFIG`).
+- **Build & docs:** Updating `scripts` or `devDependencies` affects `esbuild.js`, `scripts/sync-plan-docs.mjs`, and `plan/README.md`.

@@ -1,15 +1,92 @@
+---
+source: src/harness/promptContextTranslator.ts
+runtime: extension-host
+layer: service
+domain: harness
+tier: standard
+status: active
+stability: public-api
+summary: Translates NormalizedTurnInput and attached workspace context into native ACP v1 ContentBlock arrays or deterministic XML envelopes, plus external directory extraction.
+keywords: [prompt-translator, acp-content-blocks, xml-envelope, dirty-buffers, context-reference, additional-directories]
+# --- Auto-managed by docs:sync (do not edit manually) ---
+exports:
+  - translateToAcpContentBlocks
+  - translateToXmlEnvelope
+  - extractAdditionalDirectories
+depends_on:
+  - src/harness/harnessTypes.ts
+  - src/stateStore/context/index.ts
+used_by:
+  - src/harness/adapters/acpHarnessAdapter.ts
+  - src/harness/adapters/agyStreamJsonAdapter.ts
+  - src/harness/adapters/claudeStreamJsonAdapter.ts
+  - src/harness/adapters/codexAppServerAdapter.ts
+  - src/harness/adapters/cursorStreamJsonAdapter.ts
+  - src/harness/adapters/vscodeLmAdapter.ts
+  - src/harness/harnessSessionManager.ts
+  - src/harness/index.ts
+doc_hash: c80b5ddc07a2
+---
+
 # `src/harness/promptContextTranslator.ts`
 
 ## Purpose
-Translates Zolari's `NormalizedTurnInput` (prompt text + unified `ContextReference[]` items: `file`, `folder`, `lines`) into either native ACP v1 `ContentBlock[]` items or a deterministic `<attached_context>` XML envelope fallback.
+Translates Zolari's `NormalizedTurnInput` (prompt text plus `file`, `folder`, and `lines` `ContextReference` items) into either native ACP v1 `ContentBlock[]` items or a deterministic `<attached_context>` XML envelope fallback, and detects attached folders outside workspace roots for adapter directory whitelisting.
+- **Out of scope:** Context collection/search (`src/ui/sidePanel/context/*`), store persistence (`src/stateStore/context/*`), cross-harness conversation handoffs (`src/harness/crossHarnessHandoff.ts`), and wire transmission (`src/harness/adapters/*`).
 
-## Exports
-- `translateToAcpContentBlocks(input: NormalizedTurnInput): Promise<ContentBlock[]>` (uses `import type { ContentBlock } from '@agentclientprotocol/sdk'`):
-  - Emits `{ type: 'text', text: input.text }` first.
-  - `FileContextReference`: emits an embedded `resource` block when an open VS Code editor buffer has unsaved dirty edits (≤ 32 KB), otherwise emits a lightweight `resource_link` block with `file://` URI and inferred MIME type.
-  - `LinesContextReference`: always emits an embedded `resource` block with `#L<start>-L<end>` fragment, optional bookmark `note` header, and exact line text.
-  - `FolderContextReference`: collects a bounded directory listing (depth ≤ 3, max 100 entries, skipping `.git`/`node_modules`/`dist`/`out`/etc.) and emits an embedded `resource` block.
-- `translateToXmlEnvelope(input: NormalizedTurnInput): Promise<string>`:
-  - Prepends a deterministic `<attached_context>` block containing `<folder>`, `<file>` (inlining dirty buffers ≤ 32 KB), and `<selection>` (with `lines` and optional `note`) elements before the user's prompt text.
-- `extractAdditionalDirectories(context: readonly ContextReference[], workspaceRoots: readonly string[]): string[]`:
-  - Identifies attached `folder` references located outside the active workspace root folders so adapters can register them via `additionalDirectories` / `--add-dir`.
+## Data Flow
+`NormalizedTurnInput` + `vscode.workspace.textDocuments` + `fs.readdir`
+  - ACP path: `translateToAcpContentBlocks()` --> `[text, ...resource | resource_link]` (`@agentclientprotocol/sdk` `ContentBlock[]`)
+  - Fallback path: `translateToXmlEnvelope()` --> `"<attached_context>...</attached_context>\n\n<prompt>"`
+  - Multi-root path: `extractAdditionalDirectories(context, workspaceRoots)` --> `string[]` (deduplicated external folder paths)
+
+## Public Contract & References
+### Behaviour & Side Effects
+- `translateToAcpContentBlocks(input)`: Emits `{ type: 'text', text: input.text }` first, followed by one ACP `ContentBlock` per `attachedContext` item:
+  - `file`: If the file is currently open in VS Code with unsaved edits (`doc.isDirty`) and UTF-8 byte length `<= 32 KB` (`MAX_INLINE_FILE_BYTES`), embeds a `{ type: 'resource' }` block with live buffer text; otherwise emits a lightweight `{ type: 'resource_link' }` block with `file://` URI, display name, and inferred MIME type.
+  - `lines`: Always embeds a `{ type: 'resource' }` block with `#L<start>` or `#L<start>-L<end>` URI fragment, header comment (including optional bookmark `note`), and exact line contents.
+  - `folder`: Walks the directory (up to depth 3, max 100 entries, skipping ignored build/VCS folders) and emits a `{ type: 'resource', mimeType: 'text/plain' }` block containing the bounded listing.
+- `translateToXmlEnvelope(input)`: Returns `input.text` unchanged when `attachedContext` is empty; otherwise prepends a deterministic `<attached_context>` wrapper containing `<folder>`, `<file>` (inlining dirty open buffers `<= 32 KB` with `dirty="true"`), and `<selection>` elements (with `lines`, optional `language`, and optional `note`).
+- `extractAdditionalDirectories(context, workspaceRoots)`: Pure helper returning deduplicated `path.resolve`-normalized paths for `folder` references that lie outside all provided `workspaceRoots`.
+
+<!-- AUTO:REFS:START -->
+| Symbol | Signature / Kind | Callers / Usage |
+| --- | --- | --- |
+| `translateToAcpContentBlocks` | `(input: NormalizedTurnInput) -> Promise<ContentBlock[]>` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.sendTurn()`) |
+| `translateToXmlEnvelope` | `(input: NormalizedTurnInput) -> Promise<string>` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.sendTurn()`); `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter.sendTurn()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.sendTurn()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter.sendTurn()`); `src/harness/adapters/cursorStreamJsonAdapter.ts` (`CursorStreamJsonAdapter.sendTurn()`); `src/harness/adapters/vscodeLmAdapter.ts` (`VsCodeLmAdapter.sendTurn()`) |
+| `extractAdditionalDirectories` | `(context: readonly ContextReference[], workspaceRoots: readonly string[]) -> string[]` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.sendPrompt()`) |
+<!-- AUTO:REFS:END -->
+
+## Dependencies & Boundaries
+<!-- AUTO:DEPS:START -->
+- **Internal dependencies:**
+  - `src/harness/harnessTypes.ts` — `NormalizedTurnInput`
+  - `src/stateStore/context/index.ts` — `ContextReference`, `FileContextReference`, `FolderContextReference`, `LinesContextReference`
+- **External packages:** `@agentclientprotocol/sdk`, `fs/promises`, `path`, `vscode`
+<!-- AUTO:DEPS:END -->
+
+- **VS Code APIs & Contributions:** `vscode.workspace.textDocuments` (to detect unsaved dirty buffers), `vscode.Uri.file()` (to build `file://` URIs for ACP blocks).
+- **Subprocesses & External I/O:** Performs bounded read-only filesystem traversal via `fs/promises.readdir` when translating `folder` context items.
+- **State & Storage:** Stateless; reads live editor buffers and filesystem without mutating any store.
+
+## Error Handling
+- **Throws:** Does not throw on unreadable directories during folder walking (`fs.readdir` errors are caught and skipped so partial listings still succeed).
+- **Surfaces to user:** None; returns translated payloads to calling adapters.
+
+## Performance & Async Behaviour
+- **Bounded inline size:** Dirty file embedding is capped at `MAX_INLINE_FILE_BYTES = 32 * 1024` (32 KB) to prevent blowing up prompt token budgets or JSON-RPC frames; larger dirty files fall back to `resource_link` / self-closing `<file />`.
+- **Bounded directory traversal:** `collectBoundedFolderListing` caps recursion at `MAX_FOLDER_DEPTH = 3` and `MAX_FOLDER_ENTRIES = 100`, sorts entries deterministically via `localeCompare`, and skips `.git`, `node_modules`, `dist`, `out`, `.next`, `.nuxt`, `build`, `target`, `__pycache__`, and `.venv`.
+
+## Design Decisions (Why)
+- **Inline only dirty open buffers for `file` references:** Saved files can be read on demand by agent CLIs via filesystem tools or ACP `fs/read_text_file`, keeping prompts lean, while dirty unsaved edits exist only in VS Code memory and must be embedded so the agent sees live changes.
+- **Deterministic XML formatting & sorted directory listings:** Preserves prompt prefix caching across turns by emitting stable tag ordering and alphabetically sorted folder trees.
+- **Type-only `@agentclientprotocol/sdk` import:** Uses `import type { ContentBlock } from '@agentclientprotocol/sdk' with { 'resolution-mode': 'import' }` so the SDK's types validate ACP block shapes with zero runtime bundle weight.
+
+## Invariants & Gotchas
+- **XML attribute escaping vs. element body:** `escapeXmlAttr` escapes `&`, `"`, `<`, and `>` in XML attribute values (`path`, `language`, `note`), while `<file>` and `<selection>` element bodies intentionally embed raw source code verbatim so code syntax is not corrupted.
+- **Case-insensitive path comparison:** `findOpenDocument` and `extractAdditionalDirectories` lowercase `path.resolve(...)` results for Windows compatibility; on case-sensitive POSIX filesystems this assumes no two distinct open files differ solely by case.
+- **Workspace prefix boundary check:** `extractAdditionalDirectories` checks `lower === root || lower.startsWith(\`${root}${path.sep}\`)` to avoid false positives on sibling directories sharing a name prefix (e.g., `/repo` vs `/repo-2`).
+
+## Change Coupling
+- **Code siblings:** Consumed by `src/harness/harnessSessionManager.ts` (`extractAdditionalDirectories`) and adapters under `src/harness/adapters/` (`translateToAcpContentBlocks` in `acpHarnessAdapter.ts`, `translateToXmlEnvelope` in non-ACP adapters).
+- **Context model:** Tightly coupled to `ContextReference` discriminated union (`file`, `folder`, `lines`) in `src/stateStore/context/`.

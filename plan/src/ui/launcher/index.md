@@ -1,18 +1,74 @@
+---
+source: src/ui/launcher/index.ts
+runtime: extension-host
+layer: command
+domain: launcher
+tier: standard
+status: active
+stability: public-api
+summary: Registers the Zolari.openWindow toggle command and displays the bottom status bar launcher item.
+keywords: [launcher, open-window, status-bar, editor-title, toggle-side-panel]
+manifest_refs:
+  - contributes.commands: Zolari.openWindow
+  - contributes.menus: editor/title
+# --- Auto-managed by docs:sync (do not edit manually) ---
+exports:
+  - OPEN_WINDOW_COMMAND
+  - registerLauncher
+  - STATUS_BAR_ITEM_ID
+  - STATUS_BAR_PRIORITY
+  - createLauncherStatusBarItem
+depends_on:
+  - src/constants.ts
+  - src/ui/launcher/statusBar.ts
+  - src/ui/sidePanel/index.ts
+  - src/utils/logger/logger.ts
+used_by:
+  - src/extension.ts
+doc_hash: bdddefd83f32
+---
+
 # `src/ui/launcher/index.ts`
 
 ## Purpose
-Feature entry point for the Zolari plugin launcher UI. Wires together the editor title bar logo button and the bottom status bar name item so clicking either triggers `Zolari.openWindow`.
+Entry point for the Zolari launcher UI, binding `Zolari.openWindow` (triggered by both the editor title bar SVG logo and the bottom status bar `Zolari` link) to toggle the Secondary Side Bar panel and managing disposable registration.
+- **Out of scope:** Status bar item creation details (`src/ui/launcher/statusBar.ts`) and side panel toggle mechanics (`src/ui/sidePanel/index.ts`).
 
-## Exports
-- `OPEN_WINDOW_COMMAND` — sourced from `COMMANDS.OPEN_WINDOW` (`'Zolari.openWindow'`, `src/constants.ts`, must match `package.json`), bound to both the editor title bar logo button and the status bar item.
-- `registerLauncher(context: vscode.ExtensionContext): vscode.StatusBarItem` — registers the `Zolari.openWindow` command handler, creates and shows the status bar launcher item, and attaches all disposables to `context.subscriptions`.
-- Re-exports `STATUS_BAR_ITEM_ID`, `STATUS_BAR_PRIORITY`, and `createLauncherStatusBarItem` from `src/ui/launcher/statusBar.ts`.
+## Data Flow
+`Editor Title Logo / Status Bar Click` --(cmd: `Zolari.openWindow`)--> `registerLauncher() handler` --> `toggleSidePanel()` --> `Secondary Side Bar open/close`
 
-## Responsibilities
-1. Register the `OPEN_WINDOW_COMMAND` (`Zolari.openWindow`) command handler via `vscode.commands.registerCommand`.
-   - Logs command invocation via `logger.info(LOG_SCOPES.LAUNCHER, 'Zolari launcher triggered')` (`src/utils/logger/logger.ts`).
-   - Calls `await toggleSidePanel()` (`src/ui/sidePanel/index.ts`) so clicking either the editor title bar logo icon or the bottom status bar `Zolari` link toggles the Zolari panel in VS Code's Secondary Side Bar (opening and focusing it if hidden, or closing the Secondary Side Bar if Zolari is currently visible).
-   - Wraps execution in `try/catch`, logging unexpected errors via `logger.error(LOG_SCOPES.LAUNCHER, ...)` and showing `vscode.window.showErrorMessage(STATUS_BAR.TOGGLE_ERROR_MESSAGE)`.
-2. Create and display the bottom status bar launcher item via `createLauncherStatusBarItem(OPEN_WINDOW_COMMAND)` (`src/ui/launcher/statusBar.ts`).
-3. Push both the command disposable and the status bar item onto `context.subscriptions` for automatic cleanup on deactivation.
-4. Return the created `vscode.StatusBarItem` so other modules can update its text/tooltip later if needed.
+## Public Contract & References
+### Behaviour & Side Effects
+- `registerLauncher(context)`: Registers `OPEN_WINDOW_COMMAND` (`Zolari.openWindow`) calling `await toggleSidePanel()`, instantiates and shows the status bar item via `createLauncherStatusBarItem(OPEN_WINDOW_COMMAND)`, pushes both disposables onto `context.subscriptions`, and returns the `vscode.StatusBarItem`.
+
+<!-- AUTO:REFS:START -->
+| Symbol | Signature / Kind | Callers / Usage |
+| --- | --- | --- |
+| `OPEN_WINDOW_COMMAND` | const | _local / re-exported_ |
+| `registerLauncher` | `(context: vscode.ExtensionContext) -> vscode.StatusBarItem` | `src/extension.ts` (`activate()`) |
+
+**Re-exports:**
+- From `src/ui/launcher/statusBar.ts`: `STATUS_BAR_ITEM_ID`, `STATUS_BAR_PRIORITY`, `createLauncherStatusBarItem`
+<!-- AUTO:REFS:END -->
+
+## Dependencies & Boundaries
+<!-- AUTO:DEPS:START -->
+- **Internal dependencies:**
+  - `src/constants.ts` — `COMMANDS`, `LOG_SCOPES`, `STATUS_BAR`
+  - `src/ui/launcher/statusBar.ts` — `createLauncherStatusBarItem`, `STATUS_BAR_ITEM_ID`, `STATUS_BAR_PRIORITY`
+  - `src/ui/sidePanel/index.ts` — `toggleSidePanel`
+  - `src/utils/logger/logger.ts` — `logger`
+- **External packages:** `vscode`
+<!-- AUTO:DEPS:END -->
+
+- **VS Code APIs & Contributions:** `vscode.commands.registerCommand(OPEN_WINDOW_COMMAND, ...)`, `vscode.window.showErrorMessage`; bound to `editor/title` menu entry in `package.json`.
+- **Lifecycle & Disposables:** Pushes both the command disposable and `statusBarItem` onto `context.subscriptions`.
+
+## Error Handling
+- **Throws:** Command handler catches all errors internally.
+- **Surfaces to user:** Calls `vscode.window.showErrorMessage(STATUS_BAR.TOGGLE_ERROR_MESSAGE)` on failure.
+- **Logging:** Dev `logger` under `LOG_SCOPES.LAUNCHER` (`info` on trigger, `error` on failure).
+
+## Change Coupling
+- **Manifest (`package.json`):** `Zolari.openWindow` command ID and `editor/title` contribution must match `COMMANDS.OPEN_WINDOW` in `src/constants.ts`.
+- **Code siblings:** Calls `toggleSidePanel` from `src/ui/sidePanel/index.ts` and `createLauncherStatusBarItem` from `src/ui/launcher/statusBar.ts`.

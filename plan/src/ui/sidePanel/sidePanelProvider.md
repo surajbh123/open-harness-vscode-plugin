@@ -1,27 +1,155 @@
+---
+source: src/ui/sidePanel/sidePanelProvider.ts
+runtime: extension-host
+layer: webview-host
+domain: side-panel
+tier: full
+status: active
+stability: public-api
+summary: Implements `vscode.WebviewViewProvider` for the Zolari Secondary Side Bar, composing top bar, bookmarks, and prompt composer with nonce CSP and host-to-webview message routing.
+keywords: [side-panel, webview-provider, csp, nonce, message-routing, stores, secondary-sidebar]
+manifest_refs:
+  - contributes.views: Zolari.sidePanelView
+# --- Auto-managed by docs:sync (do not edit manually) ---
+exports:
+  - SidePanelHarnessServices
+  - ZolariSidePanelProvider
+depends_on:
+  - src/constants.ts
+  - src/harness/index.ts
+  - src/stateStore/bookmarkStore.ts
+  - src/stateStore/context/index.ts
+  - src/stateStore/conversationStore.ts
+  - src/stateStore/lineStore.ts
+  - src/stateStore/messageStore.ts
+  - src/ui/sidePanel/bookmarksMessageHandler.ts
+  - src/ui/sidePanel/components/bookmarks/index.ts
+  - src/ui/sidePanel/components/promptInput/index.ts
+  - src/ui/sidePanel/components/topBar/index.ts
+  - src/ui/sidePanel/context/index.ts
+  - src/ui/sidePanel/harnessMessageHandler.ts
+  - src/utils/logger/logger.ts
+used_by:
+  - src/ui/sidePanel/index.ts
+doc_hash: c38f7c17b588
+---
+
 # `src/ui/sidePanel/sidePanelProvider.ts`
 
 ## Purpose
-Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI inside the Secondary Side Bar webview, composing `topBar`, `bookmarks`, and `promptInput` components and wiring `MessageStore`, `ContextStore`, `WorkspaceIndex`, `LineStore`, `BookmarkStore`, and optional `HarnessMessageHandler`.
+Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI inside VS Code's Secondary Side Bar webview. Composes the `topBar`, `bookmarks`, and `promptInput` components under a strict nonce-based Content Security Policy, coordinates `MessageStore`, `ContextStore`, `WorkspaceIndex`, `LineStore`, and `BookmarkStore`, and routes inbound webview messages to core handlers, `HarnessMessageHandler`, `handleContextWebviewMessage`, and `handleBookmarksWebviewMessage`.
+- **Out of scope:** Provider registration and open/close commands (`src/ui/sidePanel/index.ts`), agent harness session/streaming translation (`src/ui/sidePanel/harnessMessageHandler.ts`), context search/navigation (`src/ui/sidePanel/context/*`), bookmark mutations (`src/ui/sidePanel/bookmarksMessageHandler.ts`), and webview DOM rendering (`src/ui/sidePanel/components/*`).
 
-## Exports
-- `SidePanelHarnessServices` — `{ conversationStore, harnessRegistry, harnessSessionManager, storageUri? }`
-- `ZolariSidePanelProvider` (implements `vscode.WebviewViewProvider`, plus `dispose(): void`)
+## Data Flow
+`Webview (topBar / bookmarks / promptInput)` --(`postMessage`)--> `ZolariSidePanelProvider.handleWebviewMessage()` --> `[Core Store Handlers | HarnessMessageHandler | handleContextWebviewMessage | handleBookmarksWebviewMessage]` --> `ZolariSidePanelProvider.postToWebview()` --> `Webview`
 
-## Key Members & Methods
-- Stores & engine: `messageStore: MessageStore`, `chatSelectionStore: LineStore`, `contextStore: ContextStore`, `workspaceIndex: WorkspaceIndex`, `bookmarkStore: BookmarkStore`, `harnessMessageHandler?: HarnessMessageHandler`.
-- `dispose(): void` — disposes `harnessMessageHandler` subscriptions and `workspaceIndex` file-system watchers.
-- `notifyHarnessDiscoveryReady(): void` — forwards startup CLI discovery completion to `harnessMessageHandler` so the webview receives refreshed harnesses and persisted messages.
-- `getMessageStore()`, `getChatSelectionStore()`, `getContextStore()`, `getBookmarkStore()`, `getTopBarConfig()`, `isVisible()`.
-- `addLineChunksToContext(chunks: readonly SelectedLineChunk[], focusChatTab = true): void` — adds editor/bookmark line chunks into `ContextStore` (with workspace-relative paths and `snippetPreview`), optionally switches to Chat, and syncs both `syncAttachedContext` and `syncChatSelections`.
-- `syncChatSelections(focusChatTab = true): void` — bridges any pending legacy `chatSelectionStore` chunks into `ContextStore`, optionally focuses Chat, and posts `syncAttachedContext` + `syncChatSelections`.
-- `syncBookmarks(focusBookmarksTab = true): void` — opens Bookmarks (`split` or preserving `full`) and posts `syncBookmarks`.
-- `updatePromptInputConfig`, `updateTopBarConfig`, `updateBookmarksConfig`, `setTopBarActiveItem`.
-- `resolveWebviewView(...)` — configures webview options, strict nonce-CSP HTML shell (allowing `img-src ${webview.cspSource} data:` for image context thumbnails), message listener, and disposal cleanup.
+## State Machine & Lifecycle
+- **States:** `constructed` (stores + `WorkspaceIndex` + optional `HarnessMessageHandler` active, `webviewView === undefined`) -> `resolved` (`resolveWebviewView` attaches HTML shell & `onDidReceiveMessage`) -> `view_disposed` (`webviewView.onDidDispose` unsubscribes message listener and clears `webviewView`, while stores remain alive for re-resolve) -> `provider_disposed` (`dispose()` tears down `HarnessMessageHandler` and `WorkspaceIndex`).
+- **Transitions & Guards:**
+  - `postToWebview()` safely no-ops when `this.webviewView` is `undefined`.
+  - `bookmarksViewMode` transitions between `'hidden'`, `'split'`, and `'full'`; `syncBookmarks(true)` preserves `'full'` if already full, otherwise enters `'split'`.
+  - `sendMessage` ignores empty/whitespace-only submissions, snapshots and clears attached context/selections atomically, posts `messageAdded`, and forwards to `harnessMessageHandler.handlePromptSubmission()`.
 
-## Message Routing (`handleWebviewMessage`)
-- `ready`: when `harnessMessageHandler` is present, calls `harnessMessageHandler.syncToWebview()` (which re-hydrates persisted messages, any active streaming turn, and `syncHarnessState`), otherwise posts `syncMessages`; also posts `syncAttachedContext`, `syncChatSelections`, `syncBookmarks`, and active top bar tab state.
-- `sendMessage`: snapshots `contextStore.getItems()` (`attachedContext`), `contextStore.toLineChunks()` (`attachedSelections`), and `message.inlineMentions`, persists via `messageStore.addMessage(...)`, clears both `contextStore` and `chatSelectionStore`, syncs empty context to the webview, posts `messageAdded`, and delegates live agent execution to `harnessMessageHandler.handlePromptSubmission(storedMessage)`.
-- `removeChatSelection`: removes matching ID from both `chatSelectionStore` and `contextStore` and syncs.
-- `openSelection`: delegates to `openSelectionInEditor` (`src/ui/sidePanel/context/contextNavigator.ts`).
-- `optionAction` / `topBarAction`: logs / syncs top bar state.
-- Default: delegates harness messages (`selectHarness`, `setHarnessOption`, `cancelActiveTurn`, `triggerHarnessLogin`) to `harnessMessageHandler.handleWebviewMessage(...)`, then context messages to `handleContextWebviewMessage(...)`, then bookmarks messages to `handleBookmarksWebviewMessage(...)`.
+## Public Contract & References
+### Behaviour & Side Effects
+- `ZolariSidePanelProvider.constructor(...)`: Initializes all session stores (with sensible default instances), creates `WorkspaceIndex`, and conditionally constructs `HarnessMessageHandler` when `harnessServices` is supplied.
+- `ZolariSidePanelProvider.resolveWebviewView(webviewView)`: Sets `enableScripts: true` and `localResourceRoots: [this.extensionUri]`, assigns the nonce-CSP HTML shell embedding `topBar`, `bookmarks`, and `promptInput` styles/markup/scripts, subscribes `onDidReceiveMessage`, and registers `onDidDispose` cleanup.
+- `ZolariSidePanelProvider.addLineChunksToContext(chunks, focusChatTab = true)` / `syncChatSelections(focusChatTab = true)`: Bridges editor or bookmark `SelectedLineChunk` items into `ContextStore` (converting paths via `toWorkspaceRelativePath`), optionally switches top bar to Chat (`bookmarksMode: 'hidden'`), and posts both `syncAttachedContext` and `syncChatSelections`.
+- `ZolariSidePanelProvider.syncBookmarks(focusBookmarksTab = true)`: Opens Bookmarks (`'split'` unless already `'full'`) and posts `syncBookmarks` with active bookmarks, trash, categories, and `activeCategoryId`.
+- `ZolariSidePanelProvider.updatePromptInputConfig` / `updateTopBarConfig` / `updateBookmarksConfig` / `setTopBarActiveItem`: Mutate host declarative config state and immediately sync the change to the active webview.
+- `ZolariSidePanelProvider.notifyHarnessDiscoveryReady()`: Forwards startup CLI discovery completion to `harnessMessageHandler?.notifyDiscoveryReady()`.
+- `ZolariSidePanelProvider.dispose()`: Disposes `harnessMessageHandler` subscriptions and `workspaceIndex` file watchers.
+
+<!-- AUTO:REFS:START -->
+| Symbol | Signature / Kind | Callers / Usage |
+| --- | --- | --- |
+| `SidePanelHarnessServices` | interface | `src/ui/sidePanel/index.ts` |
+| `ZolariSidePanelProvider` | class | `src/ui/sidePanel/index.ts` (`module`, `registerSidePanel()`) |
+| `.dispose` | `() -> void` | _internal / unused_ |
+| `.notifyHarnessDiscoveryReady` | `() -> void` | `src/extension.ts` (`activate()`) |
+| `.getMessageStore` | `() -> MessageStore` | _internal / unused_ |
+| `.getChatSelectionStore` | `() -> LineStore` | `src/extension.ts` (`activate()`) |
+| `.getContextStore` | `() -> ContextStore` | _internal / unused_ |
+| `.getBookmarkStore` | `() -> BookmarkStore` | `src/extension.ts` (`activate()`) |
+| `.addLineChunksToContext` | `(chunks: readonly SelectedLineChunk[], focusChatTab?) -> void` | `src/extension.ts` (`activate()`) |
+| `.syncChatSelections` | `(focusChatTab?) -> void` | _internal / unused_ |
+| `.syncBookmarks` | `(focusBookmarksTab?) -> void` | `src/extension.ts` (`activate()`) |
+| `.getTopBarConfig` | `() -> TopBarConfig` | _internal / unused_ |
+| `.isVisible` | `() -> boolean` | `src/ui/sidePanel/index.ts` (`toggleSidePanel()`) |
+| `.updatePromptInputConfig` | `(config: PromptInputConfig) -> void` | _internal / unused_ |
+| `.updateTopBarConfig` | `(config: TopBarConfig) -> void` | _internal / unused_ |
+| `.updateBookmarksConfig` | `(config: BookmarksConfig) -> void` | _internal / unused_ |
+| `.setTopBarActiveItem` | `(actionId: string, bookmarksMode?: BookmarksViewMode) -> void` | _internal / unused_ |
+| `.resolveWebviewView` | `(3 params) -> void` | _internal / unused_ |
+<!-- AUTO:REFS:END -->
+
+## Dependencies & Boundaries
+<!-- AUTO:DEPS:START -->
+- **Internal dependencies:**
+  - `src/constants.ts` — `LOG_SCOPES`, `SIDE_PANEL`, `TOP_BAR_ITEM_IDS`
+  - `src/harness/index.ts` — `HarnessRegistry`, `HarnessSessionManager`
+  - `src/stateStore/bookmarkStore.ts` — `BookmarkStore`
+  - `src/stateStore/context/index.ts` — `ContextStore`
+  - `src/stateStore/conversationStore.ts` — `ConversationStore`
+  - `src/stateStore/lineStore.ts` — `LineStore`, `SelectedLineChunk`
+  - `src/stateStore/messageStore.ts` — `MessageStore`
+  - `src/ui/sidePanel/bookmarksMessageHandler.ts` — `handleBookmarksWebviewMessage`
+  - `src/ui/sidePanel/components/bookmarks/index.ts` — `BookmarksConfig`, `BookmarksExtensionToWebviewMessage`, `BookmarksViewMode`, `BookmarksWebviewToExtensionMessage`, `DEFAULT_BOOKMARKS_CONFIG`, `getBookmarksMarkup`, `getBookmarksScript`, `getBookmarksStyles`
+  - `src/ui/sidePanel/components/promptInput/index.ts` — `DEFAULT_PROMPT_INPUT_CONFIG`, `ExtensionToWebviewMessage`, `getPromptInputMarkup`, `getPromptInputScript`, `getPromptInputStyles`, `PromptInputConfig`, `WebviewToExtensionMessage`
+  - `src/ui/sidePanel/components/topBar/index.ts` — `DEFAULT_TOP_BAR_CONFIG`, `getTopBarMarkup`, `getTopBarScript`, `getTopBarStyles`, `TopBarConfig`, `TopBarExtensionToWebviewMessage`, `TopBarWebviewToExtensionMessage`
+  - `src/ui/sidePanel/context/index.ts` — `handleContextWebviewMessage`, `openFileInEditor`, `openSelectionInEditor`, `toWorkspaceRelativePath`, `WorkspaceIndex`
+  - `src/ui/sidePanel/harnessMessageHandler.ts` — `HarnessMessageHandler`
+  - `src/utils/logger/logger.ts` — `logger`
+- **External packages:** `crypto`, `vscode`
+<!-- AUTO:DEPS:END -->
+
+- **VS Code APIs & Contributions:** `vscode.WebviewViewProvider`, `vscode.WebviewView`, `vscode.Uri`; hosts view `Zolari.sidePanelView`.
+- **State & Storage:** Coordinates in-memory/persisted stores (`MessageStore`, `ContextStore`, `LineStore`, `BookmarkStore`), `WorkspaceIndex` FS cache, declarative UI configs (`PromptInputConfig`, `TopBarConfig`, `BookmarksConfig`), and optional `storageUri` for image attachment staging.
+- **Lifecycle & Disposables:** `resolveWebviewView()` disposes `messageSubscription` on `webviewView.onDidDispose`; `dispose()` disposes `harnessMessageHandler` and `workspaceIndex`.
+
+### Webview Messaging
+| Direction | Message Type | Payload | Handler / Emitter |
+|---|---|---|---|
+| `webview -> host` | `ready` | `{}` | `handleWebviewMessage()` -> hydrates messages/harness, context, selections, bookmarks, active tab |
+| `webview -> host` | `sendMessage` | `{ text, selectedOptions?, inlineMentions? }` | `handleWebviewMessage()` -> `MessageStore.addMessage()` + `harnessMessageHandler.handlePromptSubmission()` |
+| `webview -> host` | `removeChatSelection` | `{ chunkId }` | `handleWebviewMessage()` -> removes from `LineStore` & `ContextStore` |
+| `webview -> host` | `openSelection` | `{ fileName, startLine, endLine }` | `handleWebviewMessage()` -> `openSelectionInEditor()` |
+| `webview -> host` | `optionAction` | `{ optionId, value }` | `handleWebviewMessage()` -> debug log |
+| `webview -> host` | `topBarAction` | `{ actionId, active?, bookmarksMode? }` | `handleWebviewMessage()` -> `syncTopBarItemState()` |
+| `webview -> host` | *(delegated)* | Harness, Context, and Bookmarks messages | `default` branch -> `harnessMessageHandler` -> `handleContextWebviewMessage` -> `handleBookmarksWebviewMessage` |
+| `host -> webview` | `updateConfig` | `{ config: PromptInputConfig }` | `updatePromptInputConfig()` |
+| `host -> webview` | `updateTopBarConfig` | `{ config: TopBarConfig }` | `updateTopBarConfig()` |
+| `host -> webview` | `updateBookmarksConfig` | `{ config: BookmarksConfig }` | `updateBookmarksConfig()` |
+| `host -> webview` | `setTopBarActiveItem` | `{ actionId, bookmarksMode }` | `setTopBarActiveItem()`, `ready` handler |
+| `host -> webview` | `syncMessages` | `{ messages }` | `postMessagesSync()` (standalone mode without harness) |
+| `host -> webview` | `syncAttachedContext` | `{ items }` | `postAttachedContextSync()` |
+| `host -> webview` | `syncChatSelections` | `{ selections }` | `postChatSelectionsSync()` |
+| `host -> webview` | `syncBookmarks` | `{ bookmarks, trashedBookmarks, categories, activeCategoryId }` | `postBookmarksSync()` |
+| `host -> webview` | `messageAdded` | `{ message }` | `handleWebviewMessage('sendMessage')` |
+
+## Error Handling
+- **Throws:** Never throws out of `handleWebviewMessage()`; malformed messages missing string `type` are dropped immediately.
+- **Surfaces to user:** Delegates error UI presentation to `HarnessMessageHandler`, `handleContextWebviewMessage`, and `handleBookmarksWebviewMessage`.
+- **Logging:** Uses dev `logger` under `LOG_SCOPES.SIDE_PANEL` (`info` on resolve & message storage, `debug` on disposal & toolbar/option actions).
+
+## Security
+- **Webview hardening:**
+  - Enforces strict Content Security Policy: `default-src 'none'; img-src ${webview.cspSource} data:; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';`.
+  - Generates a fresh 128-bit cryptographic hex nonce (`crypto.randomBytes(16).toString('hex')`) on every `getHtmlForWebview()` call.
+  - Restricts `localResourceRoots` strictly to `[this.extensionUri]`.
+- **Untrusted input:** Validates message envelope (`message && typeof message.type === 'string'`) and trims `sendMessage.text` before persistence.
+
+## Design Decisions (Why)
+- **`img-src ${webview.cspSource} data:` in CSP:** Allows inline base64 data URLs for clipboard-pasted and drag-dropped image thumbnails in the prompt composer while keeping `default-src 'none'` and nonce-gated scripts.
+- **Chain-of-responsibility fallback in `handleWebviewMessage`:** Keeps `ZolariSidePanelProvider` focused on shell composition and core chat state while isolating harness, context, and bookmark protocols into dedicated handler modules.
+- **Dual sync (`syncAttachedContext` + `syncChatSelections`):** Preserves backward compatibility with legacy `LineStore` selection chips while migrating attachments to unified `ContextStore`.
+
+## Invariants & Gotchas
+- **Handshake ordering:** The extension host waits for the webview's `ready` message before pushing initial messages, harness state, context items, bookmarks, and active tab state so early `postMessage` calls are never lost during script bootstrap.
+- **Script injection order in HTML shell:** `getTopBarScript` -> `getBookmarksScript` -> `getPromptInputScript` are emitted in order with the same per-render `nonce` so shared webview DOM hooks initialize consistently.
+- **Disposal vs. re-resolve:** `webviewView.onDidDispose` only clears `this.webviewView` and the message subscription; `WorkspaceIndex` and `HarnessMessageHandler` stay alive until `ZolariSidePanelProvider.dispose()` is called on extension deactivation.
+- **Bookmark add focus rule:** Adding a bookmark to chat focuses the Chat tab automatically only when `this.bookmarksViewMode === 'full'` (`shouldFocusChatOnAdd`), preserving split-view workflows.
+
+## Change Coupling
+- **Manifest (`package.json`):** View ID `Zolari.sidePanelView` and Secondary Side Bar container `zolari-side-panel`.
+- **Code siblings:** Message union types in `src/ui/sidePanel/components/promptInput/config.ts`, `src/ui/sidePanel/components/topBar/config.ts`, and `src/ui/sidePanel/components/bookmarks/config.ts`; delegated handlers in `src/ui/sidePanel/harnessMessageHandler.ts`, `src/ui/sidePanel/context/contextMessageHandler.ts`, and `src/ui/sidePanel/bookmarksMessageHandler.ts`.

@@ -1,32 +1,89 @@
+---
+source: src/chunkSelector/storeSelectedLines.ts
+runtime: extension-host
+layer: command
+domain: chunk-selector
+tier: standard
+status: active
+stability: public-api
+summary: Extracts 1-based selected line chunks from the active editor and provides command handler factories for sending selections to Chat or Bookmarks.
+keywords: [chunk-selector, text-editor, selections, line-chunks, uuid, bookmarks, chat]
+manifest_refs:
+  - contributes.commands: Zolari.addSelectionToChat, Zolari.addSelectionToBookmarks
+# --- Auto-managed by docs:sync (do not edit manually) ---
+exports:
+  - ADD_SELECTION_TO_CHAT_COMMAND
+  - ADD_SELECTION_TO_BOOKMARKS_COMMAND
+  - OnChunksAddedCallback
+  - extractSelectedLineChunks
+  - SelectionStore
+  - createSelectionActionHandler
+  - createAddSelectionToChatHandler
+  - createAddSelectionToBookmarksHandler
+depends_on:
+  - src/constants.ts
+  - src/stateStore/bookmarkStore.ts
+  - src/stateStore/lineStore.ts
+  - src/utils/logger/logger.ts
+used_by:
+  - src/chunkSelector/index.ts
+  - src/ui/sidePanel/context/contextMessageHandler.ts
+  - src/ui/sidePanel/context/contextSearchService.ts
+doc_hash: 47eae3d833af
+---
+
 # `src/chunkSelector/storeSelectedLines.ts`
 
 ## Purpose
-Selection extraction and command handlers for `Zolari.addSelectionToChat` and `Zolari.addSelectionToBookmarks`, triggered from the **Zolari** submenu in the editor right-click context menu when lines are selected.
+Extracts non-empty selections from the active VS Code text editor as 1-based `SelectedLineChunk` entries and builds the async command handlers for `Zolari.addSelectionToChat` and `Zolari.addSelectionToBookmarks`.
+- **Out of scope:** VS Code command registration (`src/chunkSelector/index.ts`), persistence/storage internals (`src/stateStore/lineStore.ts`, `src/stateStore/bookmarkStore.ts`), and side panel UI rendering (`src/ui/sidePanel/sidePanelProvider.ts`).
 
-## Exports
-- `ADD_SELECTION_TO_CHAT_COMMAND` — re-exported from `COMMANDS.ADD_SELECTION_TO_CHAT` (`'Zolari.addSelectionToChat'`, `src/constants.ts`, must match `package.json`).
-- `ADD_SELECTION_TO_BOOKMARKS_COMMAND` — re-exported from `COMMANDS.ADD_SELECTION_TO_BOOKMARKS` (`'Zolari.addSelectionToBookmarks'`, `src/constants.ts`, must match `package.json`).
-- `SelectionTarget` — re-exported union type from `src/constants.ts` (`'chat' | 'bookmarks'`).
-- `SelectionStore = LineStore | BookmarkStore` — union type accepted by the shared selection action handler.
-- `OnChunksAddedCallback = (chunks: SelectedLineChunk[]) => void | Promise<void>` — optional callback invoked after chunks are appended to the store.
-- `extractSelectedLineChunks(editor: vscode.TextEditor): SelectedLineChunk[]` — extracts non-empty selections from an editor into 1-based `SelectedLineChunk` entries with unique UUIDs.
-- `createSelectionActionHandler(target: SelectionTarget, store: SelectionStore, onChunksAdded?: OnChunksAddedCallback): () => Promise<void>` — shared factory returning the async command callback for either destination, dispatching to `store.addBookmarks(newChunks)` for `BookmarkStore` or `store.addChunks(newChunks)` for `LineStore`, and resolving the display label from `SELECTION_TARGET_LABELS[target]` (`src/constants.ts`).
-- `createAddSelectionToChatHandler(lineStore: LineStore, onChunksAdded?: OnChunksAddedCallback): () => Promise<void>` — convenience wrapper for `target = SELECTION_TARGETS.CHAT` backed by `LineStore`.
-- `createAddSelectionToBookmarksHandler(bookmarkStore: BookmarkStore, onChunksAdded?: OnChunksAddedCallback): () => Promise<void>` — convenience wrapper for `target = SELECTION_TARGETS.BOOKMARKS` backed by `BookmarkStore`.
+## Data Flow
+`Editor Context Menu (Zolari -> Add Selection)` --> `createSelectionActionHandler()` --> `extractSelectedLineChunks(activeTextEditor)` --> `LineStore.addChunks()` / `BookmarkStore.addBookmarks()` --> `await onChunksAdded(newChunks)` --> `vscode.window.showInformationMessage()`
 
-## Behavior
-1. Get the active editor via `vscode.window.activeTextEditor`. If none exists, log a warning via `logger.warn` and exit early.
-2. Extract non-empty selections via `extractSelectedLineChunks(editor)`:
-   - Determine `startLineIndex = selection.start.line` and `endLineIndex = selection.end.line`.
-   - If the selection spans multiple lines and `selection.end.character === 0`, decrement `endLineIndex` by 1 to avoid capturing an unintended trailing line.
-   - Read each line from `startLineIndex` through `endLineIndex` using `editor.document.lineAt(lineNumber).text`.
-   - Build a `SelectedLineChunk` object with `id: crypto.randomUUID()`, `fileName`, 1-based `startLine`/`endLine`, `lines`, and `languageId: document.languageId`.
-3. If no non-empty selections exist, show `No lines selected to add to chat.` or `No lines selected to add to bookmarks.` and return.
-4. Append the chunk(s) to the target `LineStore` (`src/stateStore/lineStore.ts`) or `BookmarkStore` (`src/stateStore/bookmarkStore.ts`) via internal helper `appendChunksToStore` and await `onChunksAdded(newChunks)` if provided (e.g., to reveal the Zolari side panel and sync Chat chips or Bookmarks).
-5. Log the operation via `logger.info(LOG_SCOPES.CHUNK_SELECTOR, ...)` and wrap execution in `try/catch` to trace unexpected errors via `logger.error(LOG_SCOPES.CHUNK_SELECTOR, ...)`.
-6. Show confirmation feedback (`Added N line(s) to chat.` / `Added N line(s) to bookmarks.`) or an error message on failure.
+## Public Contract & References
+### Behaviour & Side Effects
+- `extractSelectedLineChunks(editor)`: Pure extraction over `editor.selections` (filters out empty selections, converts 0-based lines to 1-based `startLine`/`endLine`, trims a trailing column-0 line on multi-line selections, assigns `crypto.randomUUID()`).
+- `createSelectionActionHandler(target, store, onChunksAdded?)`: Reads `vscode.window.activeTextEditor`, appends chunks to `BookmarkStore` (`addBookmarks`) or `LineStore` (`addChunks`), awaits optional UI sync callback, logs via `logger`, and displays VS Code info/error notifications.
+- `createAddSelectionToChatHandler` / `createAddSelectionToBookmarksHandler`: Typed convenience wrappers targeting `SELECTION_TARGETS.CHAT` and `SELECTION_TARGETS.BOOKMARKS`.
 
-## Edge Cases
-- Multiple cursors / multi-selection: creates a `SelectedLineChunk` for each non-empty selection in order.
-- Single-line partial selection: captures that full line with `startLine === endLine`.
-- Empty selection: guarded by `when: "editorHasSelection"` on the `Zolari.selectionMenu` submenu in `package.json` and double-checked in code.
+<!-- AUTO:REFS:START -->
+| Symbol | Signature / Kind | Callers / Usage |
+| --- | --- | --- |
+| `ADD_SELECTION_TO_CHAT_COMMAND` | const | `src/chunkSelector/index.ts` |
+| `ADD_SELECTION_TO_BOOKMARKS_COMMAND` | const | `src/chunkSelector/index.ts` |
+| `OnChunksAddedCallback` | type | `src/chunkSelector/index.ts` |
+| `extractSelectedLineChunks` | `(editor: vscode.TextEditor) -> SelectedLineChunk[]` | `src/ui/sidePanel/context/contextMessageHandler.ts` (`handleOpenAddContextPicker()`); `src/ui/sidePanel/context/contextSearchService.ts` (`searchContext()`) |
+| `SelectionStore` | type | _local / re-exported_ |
+| `createSelectionActionHandler` | `(target: SelectionTarget, store: SelectionStore, onChunksAdded?: OnChunksAddedCallback) -> () => Promise<void>` | _entry point / internal_ |
+| `createAddSelectionToChatHandler` | `(lineStore: LineStore, onChunksAdded?: OnChunksAddedCallback) -> () => Promise<void>` | `src/chunkSelector/index.ts` (`registerChunkSelector()`) |
+| `createAddSelectionToBookmarksHandler` | `(bookmarkStore: BookmarkStore, onChunksAdded?: OnChunksAddedCallback) -> () => Promise<void>` | `src/chunkSelector/index.ts` (`registerChunkSelector()`) |
+<!-- AUTO:REFS:END -->
+
+## Dependencies & Boundaries
+<!-- AUTO:DEPS:START -->
+- **Internal dependencies:**
+  - `src/constants.ts` — `COMMANDS`, `LOG_SCOPES`, `SELECTION_TARGET_LABELS`, `SELECTION_TARGETS`, `SelectionTarget`
+  - `src/stateStore/bookmarkStore.ts` — `BookmarkStore`
+  - `src/stateStore/lineStore.ts` — `LineStore`, `SelectedLineChunk`
+  - `src/utils/logger/logger.ts` — `logger`
+- **External packages:** `crypto`, `vscode`
+<!-- AUTO:DEPS:END -->
+
+- **VS Code APIs & Contributions:** `vscode.window.activeTextEditor`, `vscode.window.showInformationMessage`, `vscode.window.showErrorMessage`; bound to `Zolari.addSelectionToChat` and `Zolari.addSelectionToBookmarks`.
+- **State & Storage:** Mutates injected `LineStore` or `BookmarkStore` via `appendChunksToStore`.
+
+## Error Handling
+- **Throws:** Never throws out of returned command handlers (wrapped in `try/catch`).
+- **Surfaces to user:** Shows info message when no lines are selected (`No lines selected to add to <target>.`), confirmation (`Added N line(s) to <target>.`), or `showErrorMessage` on unexpected failure.
+- **Logging:** Dev `logger` under `LOG_SCOPES.CHUNK_SELECTOR` (`warn` when no active editor, `debug` on empty selection, `info` on success, `error` on exception).
+
+## Invariants & Gotchas
+- **Trailing column-0 trim:** When a multi-line selection ends at `character === 0` (`endLineIndex > startLineIndex`), `endLineIndex` is decremented by `1` so full-line selections do not accidentally capture the untouched line below.
+- **1-based line numbers:** `SelectedLineChunk.startLine` and `endLine` are always 1-based (VS Code `Selection` lines are 0-based).
+- **Multi-cursor ordering:** Preserves `editor.selections` order, emitting one `SelectedLineChunk` per non-empty selection.
+- **Double guard on empty selection:** Context menu visibility is gated by `when: "editorHasSelection"` in `package.json`, and the handler re-checks `nonEmptySelections.length === 0` for Command Palette invocations.
+
+## Change Coupling
+- **Manifest (`package.json`):** `ADD_SELECTION_TO_CHAT_COMMAND`, `ADD_SELECTION_TO_BOOKMARKS_COMMAND`, and `editorHasSelection` menu `when` clause.
+- **Code siblings:** `SelectedLineChunk` shape in `src/stateStore/lineStore.ts` and `BookmarkStore.addBookmarks` in `src/stateStore/bookmarkStore.ts`.

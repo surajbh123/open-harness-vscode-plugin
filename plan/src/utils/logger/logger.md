@@ -1,29 +1,75 @@
+---
+source: src/utils/logger/logger.ts
+runtime: extension-host
+layer: util
+domain: core
+tier: standard
+status: active
+stability: public-api
+summary: Structured development-only logger emitting timestamped entries to OutputChannel, console, and context.logUri/zolari-dev.log, stripped completely in production builds.
+keywords: [logger, dev-flag, output-channel, log-file, diagnostics, production-strip]
+# --- Auto-managed by docs:sync (do not edit manually) ---
+exports:
+  - initLogger
+  - logger
+depends_on:
+  - src/constants.ts
+used_by:
+  - src/chunkSelector/storeSelectedLines.ts
+  - src/extension.ts
+  - src/harness/harnessDiagnosticsChannel.ts
+  - src/stateStore/bookmarkStore.ts
+  - src/stateStore/context/contextStore.ts
+  - src/stateStore/conversationStore.ts
+  - src/stateStore/messageStore.ts
+  - src/ui/launcher/index.ts
+  - src/ui/launcher/statusBar.ts
+  - src/ui/sidePanel/context/contextNavigator.ts
+doc_hash: 9a77a4d89c31
+---
+
 # `src/utils/logger/logger.ts`
 
 ## Purpose
-Lightweight development logger for **Zolari** to trace execution flow and diagnose runtime issues while running the extension in development, with all logs automatically removed from production builds.
+Provides structured development logging (`debug`, `info`, `warn`, `error`) to the VS Code `Zolari` Output Channel, Debug Console, and `<context.logUri>/zolari-dev.log` while being completely dead-code eliminated in production builds.
+- **Out of scope:** Always-on production harness diagnostics and secret redaction (`src/harness/harnessDiagnosticsChannel.ts`).
 
-## Build-Time Flag
-- Uses a compile-time constant `__DEV__` (injected by `esbuild.js`):
-  - **Development (`npm run compile` / `watch`)**: `__DEV__ === true` — logs are active.
-  - **Production (`npm run package` / `--production`)**: `__DEV__ === false` — all logger branches (Output Channel, console, and file writing) are dead-code eliminated by esbuild.
+## Public Contract & References
+### Behaviour & Side Effects
+- `initLogger(context)`: In `__DEV__` builds only, creates the `Zolari` `vscode.OutputChannel`, pushes it onto `context.subscriptions`, creates `context.logUri.fsPath` via `fs.mkdirSync`, sets `logFilePath` to `zolari-dev.log`, and logs initialization.
+- `logger.{debug,info,warn,error}(scope, message, data?)`: Formats `[HH:MM:SS] [LEVEL] [scope] message` plus serialized payload (`Error.stack ?? Error.message`, pretty JSON, or `String(data)` fallback), writes to Output Channel, `console`, and synchronously appends to `zolari-dev.log`.
 
-## Where Logs Are Printed (Dev Only)
-1. **VS Code Output Panel**: `Ctrl + Shift + U` → select **`Zolari`** from the dropdown.
-2. **Debug Console**: `Ctrl + Shift + Y` in the main VS Code window while debugging with `F5`.
-3. **Log File on Disk (`context.logUri`)**: Appends formatted log lines to `<context.logUri>/zolari-dev.log`, using VS Code's built-in per-session extension log directory so the workspace stays clean and out of git. On startup, the logger prints the exact log file path to the Output Panel and Debug Console.
+<!-- AUTO:REFS:START -->
+| Symbol | Signature / Kind | Callers / Usage |
+| --- | --- | --- |
+| `initLogger` | `(context: vscode.ExtensionContext) -> void` | `src/extension.ts` (`activate()`) |
+| `logger` | const | `src/chunkSelector/storeSelectedLines.ts`, `src/extension.ts`, `src/harness/harnessDiagnosticsChannel.ts`, `src/stateStore/bookmarkStore.ts`, `src/stateStore/context/contextStore.ts`, `src/stateStore/conversationStore.ts`, `src/stateStore/messageStore.ts`, `src/ui/launcher/index.ts`, *(+7 more)* |
+<!-- AUTO:REFS:END -->
 
-## API
-- `initLogger(context: vscode.ExtensionContext): void`
-  - In dev mode only:
-    - Creates a VS Code Output Channel using `APP_NAME` (`'Zolari'`, `src/constants.ts`) and registers it in `context.subscriptions` for disposal on deactivate.
-    - Ensures `context.logUri` directory exists and initializes `<context.logUri>/<DEV_LOG_FILE_NAME>` (`zolari-dev.log`, `src/constants.ts`) for appending log entries. If directory creation fails, file logging is disabled gracefully (Output Channel + console still work).
-    - Logs `Development logger initialized` under `LOG_SCOPES.LOGGER` with the resolved `logFilePath`.
-  - File write errors are caught internally so logging never interrupts extension commands.
-- `logger.debug(scope: string, message: string, data?: unknown): void`
-- `logger.info(scope: string, message: string, data?: unknown): void`
-- `logger.warn(scope: string, message: string, data?: unknown): void`
-- `logger.error(scope: string, message: string, error?: unknown): void`
+## Dependencies & Boundaries
+<!-- AUTO:DEPS:START -->
+- **Internal dependencies:**
+  - `src/constants.ts` — `APP_NAME`, `DEV_LOG_FILE_NAME`, `LOG_SCOPES`
+- **External packages:** `fs`, `path`, `vscode`
+<!-- AUTO:DEPS:END -->
 
-## Log Format (Dev Only)
-`[HH:MM:SS] [LEVEL] [scope] message` (+ optional serialized `data` or `error` stack trace).
+- **VS Code APIs & Contributions:** `vscode.window.createOutputChannel(APP_NAME)`, `context.logUri`, `context.subscriptions`.
+- **Subprocesses & External I/O:** Synchronous file appends via `fs.mkdirSync` / `fs.appendFileSync` into VS Code's per-session log directory (`<context.logUri>/zolari-dev.log`).
+- **Lifecycle & Disposables:** Output channel registered into `context.subscriptions` inside `initLogger`.
+
+## Error Handling
+- **Throws:** Never throws; directory creation and file append errors are caught internally so logging cannot crash commands.
+- **Surfaces to user:** Silent in UI; outputs to VS Code Output Panel (`Zolari`) and Debug Console (`F5`) in dev builds only.
+
+## Design Decisions (Why)
+- **Compile-time `__DEV__` guard on every entry point:** Checking `typeof __DEV__ === 'undefined' || !__DEV__` inside `initLogger`, `writeLog`, and all four `logger.*` methods ensures `esbuild` strips logging cleanly in `--production` builds without crashing in unit tests where `__DEV__` is undefined.
+- **Per-session `context.logUri` directory:** Keeps dev log files out of the user's workspace and git working tree.
+
+## Invariants & Gotchas
+- **Repository logging rule:** Extension code must use `logger` instead of raw `console.*` calls (except inside this logger's own dev output/fallback paths).
+- **Dev-only visibility:** Anything users must see in production (such as CLI spawn/auth failures) belongs in `HarnessDiagnosticsChannel`, not `logger`.
+- **Synchronous I/O:** Uses `fs.appendFileSync` in dev mode; avoid logging huge multi-megabyte payloads on hot loops.
+
+## Change Coupling
+- **Build (`esbuild.js`):** Relies on `define: { __DEV__: JSON.stringify(!production) }` and `drop: production ? ['console'] : []`.
+- **Constants (`src/constants.ts`):** Uses `APP_NAME`, `DEV_LOG_FILE_NAME`, and `LOG_SCOPES.LOGGER`.

@@ -1,19 +1,105 @@
+---
+source: src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts
+runtime: webview
+layer: webview-ui
+domain: side-panel
+tier: full
+status: active
+stability: internal
+summary: Orchestrates #message-list DOM rendering, deduplication, streaming assistant turn updates, approval and question cards, auth banners, empty state, and auto-scroll.
+keywords: [message-list, chat-controller, streaming, assistant-turn, auth-banner, auto-scroll, webview-ui]
+# --- Auto-managed by docs:sync (do not edit manually) ---
+exports:
+  - MessageListController
+  - createMessageListController
+depends_on:
+  - src/stateStore/context/contextTypes.ts
+  - src/stateStore/messageStore.ts
+  - src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts
+  - src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts
+  - src/ui/sidePanel/components/promptInput/client/messages/inlineRefsRenderer.ts
+  - src/ui/sidePanel/components/promptInput/client/messages/referenceRowsRenderer.ts
+  - src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts
+  - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
+  - src/ui/sidePanel/components/promptInput/config.ts
+used_by:
+  - src/ui/sidePanel/components/promptInput/client/messages/index.ts
+doc_hash: d04603f6679d
+---
+
 # `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`
 
 ## Purpose
-Manages `#message-list` DOM rendering for user messages, live streaming assistant turns, collapsible thinking accordions, plan checklists, tool/diff cards, inline approval/question cards, 1-click `terminal-auth` login banners, empty state visibility, and auto-scroll.
+Owns all `#message-list` DOM lifecycle operations in the side-panel webview — rendering user and assistant bubbles, deduplicating messages and inline cards, routing live streaming turn deltas/plans/tool calls/approvals/questions to specialized renderers, pinning the 1-click harness auth banner, toggling `#empty-state`, and auto-scrolling.
+- **Out of scope:** Webview `window` message event routing (`src/ui/sidePanel/components/promptInput/client.ts`), low-level assistant bubble DOM structure (`src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts`), tool card markup (`src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts`), approval/question card markup (`src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts`), and message persistence (`src/stateStore/messageStore.ts`).
 
-## Exports
-- `MessageListController`:
-  - `appendMessage(message: UserMessage): void`
-  - `syncMessages(messages: readonly UserMessage[] | undefined): void`
-  - `handleTurnStarted(messageId, turnId, harnessId, placeholder?): void`
-  - `appendAssistantTextDelta(messageId, delta): void`
-  - `appendAssistantThoughtDelta(messageId, delta): void`
-  - `updateTurnPlan(messageId, steps): void`
-  - `updateToolCall(messageId, toolCall): void`
-  - `showToolApproval(messageId, request): void`
-  - `showAgentQuestion(messageId, request): void`
-  - `completeAssistantTurn(messageId, status, finalMessage?, errorMessage?): void`
-  - `syncAuthBanner(snapshot: HarnessStateSnapshot): void`
-- `createMessageListController(state, messageListEl, emptyState, vscode): MessageListController`
+## Data Flow
+`client.ts (ExtensionToWebviewMessage)` --> `MessageListController` --> (`inlineRefsRenderer` | `referenceRowsRenderer` | `assistantTurnRenderer` | `toolCallCardRenderer` | `approvalCardRenderer`) --> `#message-list` DOM + `scrollToBottom()` --(user clicks)--> `vscode.postMessage` (`openSelection` | `openContextItem` | `openDiffPreview` | `resolveToolApproval` | `resolveAgentQuestion` | `triggerHarnessLogin`)
+
+## State Machine & Lifecycle
+- **List states:** `empty` (`#empty-state` visible) -> `populated` (`#empty-state` hidden as soon as any message bubble or `.hk-auth-banner` is appended) -> `resynced` (`syncMessages` removes all `.hk-message-item` nodes and restores `#empty-state` if the list is empty).
+- **Streaming turn lifecycle:** `handleTurnStarted()` (inserts `.hk-message-item--assistant` with `status: 'streaming'`) -> `appendAssistantThoughtDelta()` / `appendAssistantTextDelta()` / `updateTurnPlan()` / `updateToolCall()` / `showToolApproval()` / `showAgentQuestion()` -> `completeAssistantTurn()` (`completed` | `cancelled` | `error`).
+- **Guards:** `appendMessage` ignores duplicate `message.id` bubbles; `showToolApproval` and `showAgentQuestion` ignore duplicate `request.requestId` cards; `completeAssistantTurn` falls back to `appendMessage(finalMessage)` if the streaming bubble was never created.
+
+## Public Contract & References
+### Behaviour & Side Effects
+- `createMessageListController(state, messageListEl, emptyState, vscode)`: Returns a `MessageListController` bound to `#message-list` and `#empty-state`.
+- `appendMessage(message)`: Hides `emptyState`, deduplicates by `dataset.messageId`, renders assistant messages via `renderAssistantTurnElement` or user messages with legacy `attachedSelections` chips (only when `attachedContext` is empty), inline-ref text, `renderUserContextRows`, and `renderQuickActionRows`; inserts before `.hk-auth-banner` if present and scrolls to bottom.
+- `syncMessages(messages)`: Removes only `.hk-message-item` nodes (preserving `.hk-auth-banner`), reveals `emptyState` when empty/undefined, otherwise appends every message in order.
+- `handleTurnStarted(messageId, turnId, harnessId, placeholder?)`: Creates a streaming assistant placeholder `UserMessage` if `placeholder` is omitted and appends it via `appendMessage`.
+- `appendAssistantTextDelta` / `appendAssistantThoughtDelta` / `updateTurnPlan` / `updateToolCall`: Locates the bubble by `dataset.messageId` (no-op if missing), delegates in-place DOM updates, and auto-scrolls.
+- `showToolApproval` / `showAgentQuestion`: Targets the matching assistant bubble or falls back to `messageListEl`, deduplicates via `CSS.escape(request.requestId)`, appends the card, and auto-scrolls.
+- `completeAssistantTurn(messageId, status, finalMessage?, errorMessage?)`: Finalizes the existing bubble in place via `finalizeAssistantTurnElement` (or appends `finalMessage` if no bubble exists) and auto-scrolls.
+- `syncAuthBanner(snapshot)`: Replaces any existing `.hk-auth-banner` using `renderHarnessAuthBanner`; when shown, hides `emptyState`, appends the banner at the bottom of `#message-list`, and auto-scrolls.
+
+<!-- AUTO:REFS:START -->
+| Symbol | Signature / Kind | Callers / Usage |
+| --- | --- | --- |
+| `MessageListController` | interface | _local / re-exported_ |
+| `createMessageListController` | `(4 params) -> MessageListController` | `src/ui/sidePanel/components/promptInput/client.ts` |
+<!-- AUTO:REFS:END -->
+
+## Dependencies & Boundaries
+<!-- AUTO:DEPS:START -->
+- **Internal dependencies:**
+  - `src/stateStore/context/contextTypes.ts` — `formatLineRange`, `getFileBaseName`
+  - `src/stateStore/messageStore.ts` — `ChatMessageStatus`, `UserMessage`
+  - `src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts` — `renderAgentQuestionCard`, `renderToolApprovalCard`
+  - `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts` — `appendAssistantTurnTextDelta`, `appendAssistantTurnThoughtDelta`, `finalizeAssistantTurnElement`, `renderAssistantTurnElement`, `renderHarnessAuthBanner`, `updateAssistantTurnPlan`
+  - `src/ui/sidePanel/components/promptInput/client/messages/inlineRefsRenderer.ts` — `renderMessageTextWithInlineRefs`
+  - `src/ui/sidePanel/components/promptInput/client/messages/referenceRowsRenderer.ts` — `renderQuickActionRows`, `renderUserContextRows`
+  - `src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts` — `upsertToolCallCard`
+  - `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` — `ComposerState`, `VsCodeWebviewApi`
+  - `src/ui/sidePanel/components/promptInput/config.ts` — `AgentQuestionViewModel`, `HarnessStateSnapshot`, `ToolApprovalViewModel`, `ToolCallViewModel`
+<!-- AUTO:DEPS:END -->
+
+- **State & Storage:** Reads `state.icons` and `state.harness` (via delegated renderers); maintains rendered state exclusively in the `#message-list` DOM (`dataset.messageId`, `data-approval-request-id`, `data-question-request-id`).
+
+### Webview Messaging
+| Direction | Message Type | Payload | Handler / Emitter |
+|---|---|---|---|
+| `webview -> host` | `openSelection` | `{ fileName, startLine, endLine }` | Legacy `.hk-message-chip` click handler in `appendMessage()` |
+
+*(Delegated child renderers additionally emit `openContextItem`, `openDiffPreview`, `resolveToolApproval`, `resolveAgentQuestion`, and `triggerHarnessLogin`.)*
+
+## Security
+- **Untrusted input:** Legacy selection chip labels and tooltips are set with `textContent` and `.title` (no `innerHTML`).
+- **Webview hardening:** `findMessageElement` avoids selector interpolation by iterating `.hk-message-item` elements and comparing `node.dataset.messageId === messageId`; approval and question deduplication queries escape `request.requestId` with `CSS.escape(...)`.
+
+## Performance & Async Behaviour
+- Streaming deltas (`appendAssistantTextDelta`, `appendAssistantThoughtDelta`, `updateTurnPlan`, `updateToolCall`) mutate the existing message bubble in place instead of re-rendering `#message-list`.
+- `scrollToBottom()` assigns `messageListEl.scrollTop = messageListEl.scrollHeight` after every append, delta, card insertion, or banner update (unconditional auto-scroll without user scroll-lock detection).
+
+## Design Decisions (Why)
+- **Bottom-pinned auth banner:** `appendMessage` inserts bubbles before `.hk-auth-banner` rather than unconditionally appending, keeping sign-in prompts visible below conversation history without being buried by rehydrated messages.
+- **Bubble-or-list fallback for interactive cards:** `showToolApproval` and `showAgentQuestion` fall back to appending directly into `messageListEl` if `findMessageElement(messageId)` returns `null`, ensuring a blocking approval or question prompt is never silently dropped if it arrives before `turnStarted`.
+
+## Invariants & Gotchas
+- **Runtime boundary:** Runs inside the browser webview bundle; never import `vscode`.
+- **`syncMessages` preserves `.hk-auth-banner`:** `syncMessages` removes only `.hk-message-item` nodes. If `messages` is empty while an auth banner is already mounted, `syncMessages` resets `emptyState.style.display = ''` — callers syncing both messages and harness state should call `syncAuthBanner` after `syncMessages` so `#empty-state` stays hidden when the banner is shown.
+- **Legacy chip exclusivity:** `.hk-message-chips` renders only when `attachedContext` is missing/empty and `attachedSelections` is non-empty, preventing duplicate context chips on modern messages.
+- **First-write wins on `message.id`:** Because `appendMessage` returns early if a bubble with `message.id` already exists, a subsequent `messageAdded` event with the same ID as a `turnStarted` bubble is safely ignored.
+
+## Change Coupling
+- **Code siblings:** Inbound message router in `src/ui/sidePanel/components/promptInput/client.ts`; `UserMessage` / `ChatMessageStatus` in `src/stateStore/messageStore.ts`; `ExtensionToWebviewMessage` and view models in `src/ui/sidePanel/components/promptInput/config.ts`; all sibling renderers in `src/ui/sidePanel/components/promptInput/client/messages/*`.
+- **Companion assets:** `.hk-message-item*`, `.hk-message-text`, `.hk-message-chips`, `.hk-message-chip`, and `.hk-auth-banner` selectors in `src/ui/sidePanel/components/promptInput/styles/layout.css`, `styles/messageRefs.css`, and `styles/agentTurn.css`.

@@ -1,12 +1,109 @@
+---
+source: src/harness/adapters/cursorStreamJsonAdapter.ts
+runtime: extension-host
+layer: adapter
+domain: harness
+tier: full
+status: active
+stability: internal
+summary: Optional Cursor Agent CLI NDJSON adapter spawning `cursor-agent -p --output-format stream-json` per turn with `--resume` continuity and tool-call event normalization.
+keywords: [cursor-agent, stream-json, ndjson, harness-adapter, per-turn-spawn, resume]
+# --- Auto-managed by docs:sync (do not edit manually) ---
+exports:
+  - CursorStreamJsonAdapter
+depends_on:
+  - src/harness/executableResolver.ts
+  - src/harness/harnessDiagnosticsChannel.ts
+  - src/harness/harnessTypes.ts
+  - src/harness/promptContextTranslator.ts
+used_by:
+  - src/harness/harnessRegistry.ts
+  - src/harness/index.ts
+doc_hash: fd85fb09b431
+---
+
 # `src/harness/adapters/cursorStreamJsonAdapter.ts`
 
 ## Purpose
-Optional Cursor Agent CLI NDJSON adapter (`cursor-agent -p --output-format stream-json`) implementing `IHarnessAdapter` with `--resume <chatId>` multi-turn continuity.
+Optional Cursor Agent CLI NDJSON adapter (`cursor-agent -p --output-format stream-json`) implementing `IHarnessAdapter`. Runs one headless CLI invocation per turn, maintaining multi-turn conversation continuity via `--resume <chatId>` and parsing `system/init`, `assistant`, `tool_call`, and `result` NDJSON events.
+- **Out of scope:** Executable discovery (`src/harness/executableResolver.ts`), XML context wrapping (`src/harness/promptContextTranslator.ts`), and interactive tool approvals (not supported by `cursor-agent -p`).
 
-## Exports
-- `CursorStreamJsonAdapter` (`protocol: 'cursor-stream-json'`)
+## Data Flow
+`HarnessSessionManager` --> `CursorStreamJsonAdapter.sendTurn()` --> `spawn('cursor-agent', ['-p', '--output-format', 'stream-json', ...flags, textPayload])` --(NDJSON `stdout`: `system/init`, `assistant`, `tool_call`, `result`)--> `NormalizedHarnessEvent` --> `HarnessSessionManager`
 
-## Key Behavior
-- `probe()`: checks `cursor-agent` availability and version via `probeCommandVersion()`.
-- `sendTurn()`: spawns `cursor-agent -p --output-format stream-json` (`shell: false`, adding `--resume <sessionId>` and `--model <id>` when set) and parses `system/init`, `assistant`, `tool_call` (`readToolCall`, `editToolCall`, `shellToolCall`), and `result` NDJSON events.
-- `cancelTurn()` / `dispose()`: cancels the active turn via `SIGINT` and cleans up process/emitter resources.
+## State Machine & Lifecycle
+- **States:** `idle` -> `connected` (`cwd`/`env` stored) -> `session_initialized` (`sessionInfo.sessionId` empty until first `system/init` or `result`, or pre-set via `resumeSession`) -> `turn_running` (one child process active, `activeTurnId` set) -> `disposed`.
+- **Transitions & Guards:**
+  - `sendTurn()` terminates any lingering previous child via `killChild()` before spawning a fresh per-turn process.
+  - A local `completedEmitted` boolean ensures `turn.completed` is emitted at most once per turn (either on the `result` frame or on the fallback `child.on('exit')` handler if the process exits before emitting `result`).
+  - `cancelTurn()` sends `SIGINT` to the active child process.
+  - `dispose()` kills any active child process and disposes `eventEmitter`.
+
+## Public Contract & References
+### Behaviour & Side Effects
+- `CursorStreamJsonAdapter.probe()`: Checks `cursor-agent` binary installation and version via `probeCommandVersion(config.command)`.
+- `CursorStreamJsonAdapter.connect(options)`: Stores `cwd` and merged `env` and returns `{ streamingText: true, midTurnCancel: true, sessionResume: true }`.
+- `CursorStreamJsonAdapter.startSession(config)`: Resets `sessionInfo` (`sessionId: ''`, optional `currentModelId`) and emits `session.ready`.
+- `CursorStreamJsonAdapter.resumeSession(sessionId, config)`: Stores `sessionId` so subsequent `sendTurn()` calls pass `--resume <sessionId>`, and emits `session.ready`.
+- `CursorStreamJsonAdapter.setSessionOption(_sessionId, key, value)`: Updates `currentModelId` when `key === 'model'` (used as `--model <id>` on subsequent turns) and emits `session.ready`.
+- `CursorStreamJsonAdapter.sendTurn(sessionId, input)`: Kills any prior child, wraps prompt/context via `translateToXmlEnvelope()`, resolves `cursor-agent`, builds argv (`-p --output-format stream-json` or `config.args`, plus `--resume <id>`, `--model <id>`, and final positional `textPayload`), spawns with `stdio: ['ignore', 'pipe', 'pipe']`, emits `turn.started`, and streams NDJSON lines.
+- `CursorStreamJsonAdapter.cancelTurn()` / `resolveInteraction()` / `dispose()`: `cancelTurn` sends `SIGINT`; `resolveInteraction` is a no-op; `dispose` kills active child and disposes emitter.
+- **Inbound NDJSON parsing (`handleStdoutLine`):**
+  - `system` (`subtype: 'init'`): Captures `session_id` / `chat_id` into `sessionInfo.sessionId` and emits `session.ready`.
+  - `assistant`: Iterates `message.content` text blocks and emits `assistant.text.delta`.
+  - `tool_call`: Classifies `shellToolCall` (`command`), `editToolCall` (`edit`), `readToolCall` (`read`), or `other`; emits `tool.started` or `tool.completed` (`subtype === 'completed'`).
+  - `result`: Updates `sessionInfo.sessionId` if changed, clears `activeTurnId`, emits `turn.completed` (`success` | `error`), and returns `true` to suppress duplicate completion on `exit`.
+
+<!-- AUTO:REFS:START -->
+| Symbol | Signature / Kind | Callers / Usage |
+| --- | --- | --- |
+| `CursorStreamJsonAdapter` | class | `src/harness/harnessRegistry.ts` (`HarnessRegistry.instantiateAdapter()`) |
+| `.onEvent` | `(listener: (event: NormalizedHarnessEvent) => void) -> vscode.Disposable` | _internal / unused_ |
+| `.probe` | `() -> Promise<HarnessProbeResult>` | _internal / unused_ |
+| `.connect` | `(options: HarnessConnectOptions) -> Promise<HarnessCapabilities>` | _internal / unused_ |
+| `.startSession` | `(config: HarnessSessionConfig) -> Promise<HarnessSessionInfo>` | _internal / unused_ |
+| `.resumeSession` | `(sessionId: string, config: HarnessSessionConfig) -> Promise<HarnessSessionInfo>` | _internal / unused_ |
+| `.setSessionOption` | `(_sessionId: string, key: 'model' \| 'mode' \| 'effort' \| string, value: string \| boolean) -> Promise<void>` | _internal / unused_ |
+| `.sendTurn` | `(sessionId: string, input: NormalizedTurnInput) -> Promise<{ turnId: string }>` | _internal / unused_ |
+| `.cancelTurn` | `(_sessionId: string, _turnId?: string) -> Promise<void>` | _internal / unused_ |
+| `.resolveInteraction` | `(_requestId: string, _resolution: ApprovalResolution \| UserQuestionResolution) -> Promise<void>` | _internal / unused_ |
+| `.dispose` | `() -> Promise<void>` | _internal / unused_ |
+<!-- AUTO:REFS:END -->
+
+## Dependencies & Boundaries
+<!-- AUTO:DEPS:START -->
+- **Internal dependencies:**
+  - `src/harness/executableResolver.ts` — `buildSpawnSpec`, `probeCommandVersion`, `resolveExecutable`
+  - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`
+  - `src/harness/harnessTypes.ts` — `ApprovalResolution`, `createDefaultHarnessCapabilities`, `HarnessCapabilities`, `HarnessConnectOptions`, `HarnessId`, `HarnessProbeResult`, `HarnessProtocol`, `HarnessSessionConfig` *(+6 more)*
+  - `src/harness/promptContextTranslator.ts` — `translateToXmlEnvelope`
+- **External packages:** `child_process`, `crypto`, `string_decoder`, `vscode`
+<!-- AUTO:DEPS:END -->
+
+- **VS Code APIs & Contributions:** `vscode.EventEmitter`.
+- **Subprocesses & External I/O:** Spawns a fresh `cursor-agent` child process per turn via `child_process.spawn` (`stdio: ['ignore', 'pipe', 'pipe']`, `shell: false`, `windowsHide: true`) with per-turn UTF-8 `StringDecoder` NDJSON buffering.
+- **State & Storage:** In-memory only (`child`, `cwd`, `env`, `activeTurnId`, `sessionInfo`).
+- **Lifecycle & Disposables:** `dispose()` kills any active child process and disposes `eventEmitter`.
+
+## Error Handling
+- **Throws:** `sendTurn()` throws if `cursor-agent` is not found on `PATH`.
+- **Surfaces to user:** Invalid JSON lines on `stdout` are ignored; `result` frames with `is_error === true` or `subtype === 'error'`, or non-zero exit codes (except `SIGINT`) without a prior `result` frame, emit `turn.completed` (`status: 'error'`).
+- **Logging:** Forwards `stderr` chunks as warnings to `HarnessDiagnosticsChannel`.
+
+## Security
+- **Process / I/O hardening:** Resolves binary via `resolveExecutable()` + `buildSpawnSpec()` and spawns with `shell: false`, `windowsHide: true`, and `stdin: 'ignore'`. Prompt payload is passed as a single argv element, avoiding shell metacharacter interpretation.
+- **Untrusted input:** Parses stdout NDJSON inside `try/catch` and validates frame field types before emitting events.
+
+## Performance & Async Behaviour
+- Spawns one process per turn rather than holding an idle daemon; `sendTurn()` returns `{ turnId }` immediately after spawn while stdout NDJSON events stream asynchronously.
+
+## Design Decisions (Why)
+- **Per-turn process + `--resume <chatId>`:** Matches `cursor-agent -p`'s non-interactive CLI model while preserving multi-turn conversation memory once the first turn returns `session_id` / `chat_id`.
+
+## Invariants & Gotchas
+- **Command-line argument length limit on Windows:** Because `textPayload` (including XML-wrapped attached files) is passed as a positional CLI argument rather than over `stdin`, very large attached contexts can approach OS command-line length limits (`~32 KB` on Windows `CreateProcess`).
+- **Deferred session ID discovery:** `startSession()` initializes `sessionId` to `''`; the canonical ID is populated only when the first turn emits `system/init` or `result` with `session_id` / `chat_id`.
+- **Flag deduplication:** `--resume` and `--model` are only appended if not already present in `this.config.args`.
+
+## Change Coupling
+- **Code siblings:** Implements `IHarnessAdapter` (`src/harness/harnessTypes.ts`); instantiated by `HarnessRegistry` (`src/harness/harnessRegistry.ts`) for `protocol: 'cursor-stream-json'`.

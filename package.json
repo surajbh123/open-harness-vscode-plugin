@@ -199,6 +199,8 @@
     "pretest": "npm run compile-tests && npm run compile && npm run lint",
     "check-types": "tsc --noEmit && tsc -p tsconfig.webview.json --noEmit",
     "lint": "eslint src",
+    "docs:sync": "node scripts/sync-plan-docs.mjs",
+    "docs:check": "node scripts/sync-plan-docs.mjs --check",
     "test": "vscode-test"
   },
   "devDependencies": {

@@ -1,10 +1,29 @@
+---
+source: tsconfig.webview.json
+runtime: build
+layer: build
+domain: core
+tier: minimal
+status: active
+stability: internal
+summary: Dedicated browser-targeted TypeScript configuration for webview client scripts under src/ui/sidePanel/components/**/client*.ts.
+keywords: [tsconfig, webview, dom-types, typecheck, bundler]
+# --- Auto-managed by docs:sync (do not edit manually) ---
+exports: []
+depends_on: []
+used_by: []
+doc_hash: 520204ac1708
+---
+
 # `tsconfig.webview.json`
 
 ## Purpose
-Dedicated TypeScript configuration for browser-targeted webview scripts (`src/ui/sidePanel/components/**/client.ts` and `src/ui/sidePanel/components/**/client/**/*.ts`).
+Provides strict DOM-enabled TypeScript type-checking (`lib: ["ES2022", "DOM", "DOM.Iterable"]`, `moduleResolution: "Bundler"`, `noEmit: true`) exclusively for browser-bundled webview scripts so Node extension-host code checked by `tsconfig.json` stays free of DOM globals.
+- **Out of scope:** Extension-host TypeScript checking (`tsconfig.json`) and JS emission/bundling (`esbuild.js`).
 
-## Key Options
-- `include`: `["src/ui/sidePanel/components/**/client.ts", "src/ui/sidePanel/components/**/client/**/*.ts"]` — matched by the corresponding `exclude` entries in `tsconfig.json` so Node extension type-checking stays free of DOM globals.
-- `lib`: `["ES2022", "DOM", "DOM.Iterable"]` — provides strict DOM typing for webview scripts while keeping the main Node extension `tsconfig.json` free of browser globals.
-- `types`: `["node"]` — allows type-only transitive imports from shared extension modules (e.g., `messageStore.ts`) to resolve cleanly.
-- `module`: `"ESNext"`, `moduleResolution`: `"Bundler"`, `strict`: `true`, `noEmit`: `true` — type-checked via `npm run check-types` (`tsc --noEmit && tsc -p tsconfig.webview.json --noEmit`) and bundled by `esbuild`.
+## Invariants & Gotchas
+- **Mirror with `tsconfig.json`:** `include` (`src/ui/sidePanel/components/**/client.ts` and `client/**/*.ts`) must exactly match `exclude` in `tsconfig.json`.
+- **`types: ["node"]`:** Retained intentionally so type-only transitive imports from shared extension modules (e.g., `src/stateStore/messageStore.ts`) resolve without pulling Node runtime code into the browser bundle.
+
+## Change Coupling
+- **Config & scripts:** Must stay aligned with `tsconfig.json` (`exclude`), `package.json` (`check-types`), and `scripts/sync-plan-docs.mjs` (loads both tsconfigs for AST analysis).

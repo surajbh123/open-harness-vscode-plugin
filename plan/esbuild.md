@@ -1,33 +1,47 @@
+---
+source: esbuild.js
+runtime: build
+layer: build
+domain: core
+tier: standard
+status: active
+stability: internal
+summary: Bundles the Node extension host entry point and all browser-targeted webview client/CSS assets for dev, watch, and production builds.
+keywords: [esbuild, bundler, production, dev-flag, logger-stripping, webview-assets, watch]
+# --- Auto-managed by docs:sync (do not edit manually) ---
+exports: []
+depends_on: []
+used_by: []
+doc_hash: c900a5882cc5
+---
+
 # `esbuild.js`
 
 ## Purpose
-Bundles the extension (`src/extension.ts` → `dist/extension.js`) and the browser-targeted webview assets (`client.ts` and `styles.css` → `dist/webview/...`) for both development and production builds.
+Configures and runs dual `esbuild` build contexts: `extensionCtx` (Node CJS bundle for `src/extension.ts` -> `dist/extension.js`) and `webviewCtx` (browser IIFE bundles for webview `client.ts` and `styles.css` assets -> `dist/webview/**`).
+- **Out of scope:** TypeScript type-checking (`tsconfig.json`, `tsconfig.webview.json`) and ESLint (`eslint.config.*`), which run separately via `package.json` scripts.
 
-## Build Contexts
-1. **Extension bundle (`extensionCtx`)**:
-   - Entry: `src/extension.ts` → `dist/extension.js` (`platform: 'node'`, `format: 'cjs'`, `external: ['vscode']`).
-2. **Webview asset bundle (`webviewCtx`)**:
-   - Entries:
-     - `src/ui/sidePanel/components/bookmarks/client.ts` → `dist/webview/bookmarks/client.js`
-     - `src/ui/sidePanel/components/bookmarks/styles.css` → `dist/webview/bookmarks/styles.css`
-     - `src/ui/sidePanel/components/promptInput/client.ts` → `dist/webview/promptInput/client.js`
-     - `src/ui/sidePanel/components/promptInput/styles.css` → `dist/webview/promptInput/styles.css`
-     - `src/ui/sidePanel/components/topBar/client.ts` → `dist/webview/topBar/client.js`
-     - `src/ui/sidePanel/components/topBar/styles.css` → `dist/webview/topBar/styles.css`
-   - Options: `platform: 'browser'`, `format: 'iife'`, `outbase: 'src/ui/sidePanel/components'`, `outdir: 'dist/webview'`, `minify: production`, `sourcemap: !production`.
-   - Both contexts run in parallel for `watch` and one-shot `rebuild` / `dispose`.
+## Dependencies & Boundaries
+<!-- AUTO:DEPS:START -->
+- **Internal dependencies:** None.
+- **External packages:** `esbuild`
+<!-- AUTO:DEPS:END -->
 
-## Logger Stripping (Implemented)
-In `extensionCtx`:
-1. **`define`**:
-   ```js
-   define: {
-     __DEV__: JSON.stringify(!production),
-   }
-   ```
-   Replaces `__DEV__` with `true` in dev builds and `false` in `--production` builds so esbuild dead-code-eliminates all dev-only logger blocks.
-2. **`drop`**:
-   ```js
-   drop: production ? ['console'] : [],
-   ```
-   Applied to both `extensionCtx` and `webviewCtx` so no stray `console.log` / `console.warn` / `console.error` calls remain in production builds (`npm run package` / `npm run vscode:prepublish`).
+- **CLI Flags:** `--production` (enables minification, disables sourcemaps, sets `__DEV__ = false`, drops `console`), `--watch` (runs both contexts in parallel watch mode).
+- **Outputs:**
+  - `src/extension.ts` -> `dist/extension.js` (`platform: 'node'`, `format: 'cjs'`, `external: ['vscode']`)
+  - `src/ui/sidePanel/components/{bookmarks,promptInput,topBar}/{client.ts,styles.css}` -> `dist/webview/{bookmarks,promptInput,topBar}/{client.js,styles.css}` (`platform: 'browser'`, `format: 'iife'`, `outbase: 'src/ui/sidePanel/components'`).
+
+## Design Decisions (Why)
+- **Compile-time logger stripping:** Injecting `define: { __DEV__: JSON.stringify(!production) }` in `extensionCtx` plus `drop: production ? ['console'] : []` in both contexts guarantees dead-code elimination of dev logger branches and zero `console.*` calls in shipped builds (`npm run package`).
+- **Parallel build contexts:** Running `extensionCtx` and `webviewCtx` via `Promise.all` keeps both one-shot rebuilds and `--watch` incremental builds fast.
+
+## Invariants & Gotchas
+- **New webview component assets:** Any new component `client.ts` or `styles.css` under `src/ui/sidePanel/components/` must be explicitly added to `webviewCtx.entryPoints`, or it will not be emitted to `dist/webview/`.
+- **Problem matcher output:** `esbuildProblemMatcherPlugin` emits `[watch] build started` / `[watch] build finished` markers required by VS Code's background watch task matcher.
+- **`external: ['vscode']`:** Must never be removed from `extensionCtx`; VS Code provides the `vscode` module at runtime.
+
+## Change Coupling
+- **Code siblings:** Webview loaders (`src/ui/sidePanel/components/*/script.ts` and `styles.ts`) load exact `dist/webview/<component>/{client.js,styles.css}` paths matching `outbase`/`outdir`.
+- **Logger coupling:** `__DEV__` define is read by `src/utils/logger/logger.ts`.
+- **Manifest (`package.json`):** `compile`, `package`, `watch:esbuild`, and `main: "./dist/extension.js"` depend on this script's CLI flags and output path.
