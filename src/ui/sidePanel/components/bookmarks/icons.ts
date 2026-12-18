@@ -26,4 +26,6 @@ export const BOOKMARKS_ICONS = {
 		'<svg class="hk-bm-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M11.25 2.75a1.5 1.5 0 0 1 2.12 2.12L6.25 12 3 13l1-3.25 7.25-7Z"/></svg>',
 	chat:
 		'<svg class="hk-bm-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4A1.5 1.5 0 0 1 4 2.5h8A1.5 1.5 0 0 1 13.5 4v5.25A1.5 1.5 0 0 1 12 10.75H7l-2.5 2.5v-2.5H4a1.5 1.5 0 0 1-1.5-1.5V4Z"/></svg>',
+	close:
+		'<svg class="hk-bm-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4.25 4.25 11.75 11.75M11.75 4.25 4.25 11.75"/></svg>',
 } as const;

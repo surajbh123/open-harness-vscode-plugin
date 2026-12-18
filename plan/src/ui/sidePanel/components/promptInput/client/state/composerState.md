@@ -10,4 +10,4 @@ Shared mutable webview state container accessed across composer options, textare
 - `HarnessClientState` — alias of `HarnessStateSnapshot` tracking discovered harnesses, active harness/model/mode/effort, capabilities, connection state, auth methods, active turn, and context window usage.
 - `ComposerState` — root client state including `config`, `icons`, `optionValues`, `attachedContext`, `contextDisplayMode`, `trackedMentions`, `lastTextareaValue`, `picker`, `harness`, and `openOptionDropdownId`.
 - `createInitialHarnessClientState(): HarnessClientState`
-- `createComposerState(config, icons): ComposerState`
+- `createComposerState(config, icons): ComposerState` — defaults `contextDisplayMode` to `'chips'`.

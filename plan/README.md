@@ -55,7 +55,6 @@ This document outlines the planned and implemented features for the VS Code plug
   - [src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts](./src/ui/sidePanel/components/promptInput/client/composer/optionsController.md)
   - [src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts](./src/ui/sidePanel/components/promptInput/client/composer/textareaController.md)
   - [src/ui/sidePanel/components/promptInput/client/contextTray/index.ts](./src/ui/sidePanel/components/promptInput/client/contextTray/index.md)
-  - [src/ui/sidePanel/components/promptInput/client/contextTray/richCardsRenderer.ts](./src/ui/sidePanel/components/promptInput/client/contextTray/richCardsRenderer.md)
   - [src/ui/sidePanel/components/promptInput/client/contextTray/compactChipsRenderer.ts](./src/ui/sidePanel/components/promptInput/client/contextTray/compactChipsRenderer.md)
   - [src/ui/sidePanel/components/promptInput/client/contextTray/dropZoneHandler.ts](./src/ui/sidePanel/components/promptInput/client/contextTray/dropZoneHandler.md)
   - [src/ui/sidePanel/components/promptInput/client/mentionPicker/index.ts](./src/ui/sidePanel/components/promptInput/client/mentionPicker/index.md)

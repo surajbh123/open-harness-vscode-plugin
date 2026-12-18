@@ -46,7 +46,6 @@ declare global {
 	const mentionPickerEl = document.getElementById('mention-picker');
 	const slashPickerEl = document.getElementById('slash-picker');
 	const optionDropdownEl = document.getElementById('option-dropdown');
-	const contextTrayEl = document.getElementById('attached-context-tray');
 	const contextChipsEl = document.getElementById('chat-context-chips');
 	const dropZoneEl = document.getElementById('composer-drop-zone');
 	const promptForm = document.getElementById('prompt-form') as HTMLFormElement | null;
@@ -79,7 +78,7 @@ declare global {
 	const state = createComposerState(initialConfig, bootstrap.icons ?? {});
 
 	const syncContextViews = (): void => {
-		renderAttachedContext(contextTrayEl, contextChipsEl, state, vscode);
+		renderAttachedContext(contextChipsEl, state, vscode);
 	};
 
 	const optionsController = createOptionsController(

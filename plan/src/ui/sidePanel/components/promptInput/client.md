@@ -1,7 +1,7 @@
 # `src/ui/sidePanel/components/promptInput/client.ts`
 
 ## Purpose
-Webview browser entry point bundled by `esbuild` into `dist/webview/promptInput/client.js`. Wires DOM references (`#chat-view`, `#message-list`, `#mention-picker`, `#slash-picker`, `#option-dropdown`, `#attached-context-tray`, `#chat-context-chips`, `#composer-drop-zone`, `#hint-bar`, `#hint-status-dot`, `#context-meter*`, `#compact-trigger-btn`, `#prompt-form`, `#prompt-input`, `#send-button`) to modular controllers and routes inbound `ExtensionToWebviewMessage` events.
+Webview browser entry point bundled by `esbuild` into `dist/webview/promptInput/client.js`. Wires DOM references (`#chat-view`, `#message-list`, `#mention-picker`, `#slash-picker`, `#option-dropdown`, `#chat-context-chips`, `#composer-drop-zone`, `#hint-bar`, `#hint-status-dot`, `#context-meter*`, `#compact-trigger-btn`, `#prompt-form`, `#prompt-input`, `#send-button`) to modular controllers and routes inbound `ExtensionToWebviewMessage` events.
 
 ## Behavior
 - Initializes `ComposerState` from `window.__hkPromptInputBootstrap` (`config`, `icons`).

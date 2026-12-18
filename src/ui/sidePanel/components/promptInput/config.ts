@@ -21,6 +21,14 @@ export type HarnessConnectionState =
 	| 'auth_required'
 	| 'error';
 
+/** Per-harness connection verification state shown in the Agent Harness dropdown. */
+export type HarnessItemConnectionStatus =
+	| 'untested'
+	| 'testing'
+	| 'ready'
+	| 'auth_required'
+	| 'error';
+
 /** Discovery summary for a single configured agent harness shown in the Agent dropdown. */
 export interface HarnessSummaryView {
 	id: string;
@@ -28,6 +36,8 @@ export interface HarnessSummaryView {
 	status: 'available' | 'not_installed' | 'error';
 	version?: string;
 	error?: string;
+	connectionStatus?: HarnessItemConnectionStatus;
+	connectionError?: string;
 }
 
 /** Selectable choice entry for dynamic model, mode, or effort dropdown menus. */
@@ -125,6 +135,7 @@ export interface HarnessStateSnapshot {
 		harnessId: string;
 	};
 	contextWindow?: { used: number; size: number };
+	isRefreshingHarnesses?: boolean;
 }
 
 export interface PromptOptionItem {
@@ -212,6 +223,13 @@ export type WebviewToExtensionMessage =
 	| {
 			type: 'selectHarness';
 			harnessId: string;
+	  }
+	| {
+			type: 'testHarnessConnection';
+			harnessId: string;
+	  }
+	| {
+			type: 'refreshHarnesses';
 	  }
 	| {
 			type: 'setHarnessOption';
@@ -332,7 +350,7 @@ export type ExtensionToWebviewMessage =
 
 export const DEFAULT_PROMPT_INPUT_CONFIG: PromptInputConfig = {
 	placeholder: UI_TEXT.DEFAULT_PLACEHOLDER,
-	contextDisplayMode: 'tray',
+	contextDisplayMode: 'chips',
 	headerHint: {
 		text: UI_TEXT.HEADER_HINT_TEXT,
 		shortcut: UI_TEXT.HEADER_HINT_SHORTCUT,
@@ -358,15 +376,6 @@ export const DEFAULT_PROMPT_INPUT_CONFIG: PromptInputConfig = {
 			enabled: true,
 		},
 		{
-			id: 'local',
-			label: 'Local',
-			icon: 'monitor',
-			variant: 'pill',
-			tooltip: 'Toggle Local execution',
-			value: true,
-			enabled: true,
-		},
-		{
 			id: 'default',
 			label: 'Default',
 			icon: 'shield',
@@ -383,7 +392,17 @@ export const DEFAULT_PROMPT_INPUT_CONFIG: PromptInputConfig = {
 			label: 'Model',
 			icon: 'bolt',
 			variant: 'dropdown',
-			tooltip: 'Select model and reasoning effort',
+			tooltip: 'Select model',
+			choices: ['Default'],
+			value: 'Default',
+			enabled: true,
+		},
+		{
+			id: 'effort',
+			label: 'Effort',
+			icon: 'gauge',
+			variant: 'dropdown',
+			tooltip: 'Select reasoning effort',
 			choices: ['Default'],
 			value: 'Default',
 			enabled: true,

@@ -23,6 +23,7 @@ import type {
 	HarnessAuthMethodView,
 	HarnessCapabilitiesView,
 	HarnessConnectionState,
+	HarnessItemConnectionStatus,
 	HarnessStateSnapshot,
 	HarnessSummaryView,
 	ToolApprovalViewModel,
@@ -94,6 +95,11 @@ export class HarnessMessageHandler implements vscode.Disposable {
 	private lastContextWindow: { used: number; size: number } | undefined;
 	private activeTurn: { messageId: string; turnId: string; harnessId: HarnessId } | undefined;
 	private readonly turnToMessageId = new Map<string, string>();
+	private readonly harnessConnectionStatuses = new Map<
+		HarnessId,
+		{ status: HarnessItemConnectionStatus; error?: string }
+	>();
+	private isRefreshingHarnesses = false;
 	private messagesHydrated = false;
 
 	/** Creates a harness bridge handler and subscribes to session manager events. */
@@ -157,13 +163,22 @@ export class HarnessMessageHandler implements vscode.Disposable {
 	}
 
 	/**
-	 * Routes harness-specific webview messages (`selectHarness`, `setHarnessOption`,
-	 * `cancelActiveTurn`, `triggerHarnessLogin`). Returns `true` when handled.
+	 * Routes harness-specific webview messages (`selectHarness`, `testHarnessConnection`,
+	 * `refreshHarnesses`, `setHarnessOption`, `cancelActiveTurn`, `triggerHarnessLogin`).
+	 * Returns `true` when handled.
 	 */
 	public handleWebviewMessage(message: WebviewToExtensionMessage): boolean {
 		switch (message.type) {
 			case 'selectHarness': {
 				void this.handleSelectHarness(message.harnessId as HarnessId);
+				return true;
+			}
+			case 'testHarnessConnection': {
+				void this.handleTestHarnessConnection(message.harnessId as HarnessId);
+				return true;
+			}
+			case 'refreshHarnesses': {
+				void this.handleRefreshHarnesses();
 				return true;
 			}
 			case 'setHarnessOption': {
@@ -253,6 +268,7 @@ export class HarnessMessageHandler implements vscode.Disposable {
 			this.connectionState = 'ready';
 			this.lastErrorMessage = undefined;
 			this.authMethods = undefined;
+			this.harnessConnectionStatuses.set(targetHarnessId, { status: 'ready' });
 
 			if (messageId) {
 				this.turnToMessageId.set(turnId, messageId);
@@ -362,6 +378,7 @@ export class HarnessMessageHandler implements vscode.Disposable {
 			this.connectionState = 'ready';
 			this.lastErrorMessage = undefined;
 			this.authMethods = undefined;
+			this.harnessConnectionStatuses.set(harnessId, { status: 'ready' });
 		} catch (error) {
 			const errMsg = error instanceof Error ? error.message : String(error);
 			logger.warn(LOG_SCOPES.SIDE_PANEL, 'Failed to connect selected agent harness', {
@@ -370,6 +387,10 @@ export class HarnessMessageHandler implements vscode.Disposable {
 			});
 			if (isAuthErrorMessage(errMsg)) {
 				this.connectionState = 'auth_required';
+				this.harnessConnectionStatuses.set(harnessId, {
+					status: 'auth_required',
+					error: errMsg,
+				});
 				this.authMethods = [
 					{
 						id: 'terminal-login',
@@ -379,11 +400,124 @@ export class HarnessMessageHandler implements vscode.Disposable {
 				];
 			} else {
 				this.connectionState = 'error';
+				this.harnessConnectionStatuses.set(harnessId, {
+					status: 'error',
+					error: errMsg,
+				});
 			}
 			this.lastErrorMessage = errMsg;
 		}
 
 		this.postHarnessStateSync();
+	}
+
+	/**
+	 * Tests connectivity for a specific harness so it transitions to `ready` (or reports
+	 * `auth_required` / `error`). When testing the active harness without an in-flight turn,
+	 * establishes and keeps the live session ready; otherwise probes with a temporary adapter.
+	 */
+	private async handleTestHarnessConnection(harnessId: HarnessId): Promise<void> {
+		if (!harnessId) {
+			return;
+		}
+		if (this.harnessConnectionStatuses.get(harnessId)?.status === 'testing') {
+			return;
+		}
+
+		this.harnessConnectionStatuses.set(harnessId, { status: 'testing' });
+		const targetHarnessId = this.resolveTargetHarnessId();
+		const isTestingActiveHarness = harnessId === targetHarnessId && !this.activeTurn;
+		if (isTestingActiveHarness) {
+			this.connectionState = 'connecting';
+			this.lastErrorMessage = undefined;
+			this.authMethods = undefined;
+		}
+		this.postHarnessStateSync();
+
+		try {
+			if (isTestingActiveHarness) {
+				const conversationId = await this.ensureActiveConversationId();
+				await this.deps.harnessSessionManager.ensureSession(conversationId, harnessId);
+				this.selectedHarnessId = harnessId;
+				this.connectionState = 'ready';
+				this.lastErrorMessage = undefined;
+				this.authMethods = undefined;
+			} else {
+				const config = this.deps.harnessRegistry.getConfig(harnessId);
+				const cwd =
+					config?.cwd ??
+					vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ??
+					process.cwd();
+				const adapter = await this.deps.harnessRegistry.createAdapter(harnessId);
+				try {
+					await adapter.connect({
+						cwd,
+						connectTimeoutMs: config?.connectTimeoutMs,
+					});
+				} finally {
+					await adapter.dispose();
+				}
+			}
+
+			this.harnessConnectionStatuses.set(harnessId, { status: 'ready' });
+		} catch (error) {
+			const errMsg = error instanceof Error ? error.message : String(error);
+			logger.warn(LOG_SCOPES.SIDE_PANEL, 'Harness connection test failed', {
+				harnessId,
+				error: errMsg,
+			});
+			const authRequired = isAuthErrorMessage(errMsg);
+			this.harnessConnectionStatuses.set(harnessId, {
+				status: authRequired ? 'auth_required' : 'error',
+				error: errMsg,
+			});
+
+			if (isTestingActiveHarness) {
+				if (authRequired) {
+					this.connectionState = 'auth_required';
+					this.authMethods = [
+						{
+							id: 'terminal-login',
+							name: `Sign in to ${this.getHarnessDisplayName(harnessId)}`,
+							description: 'Opens an integrated terminal to authenticate this CLI.',
+						},
+					];
+				} else {
+					this.connectionState = 'error';
+				}
+				this.lastErrorMessage = errMsg;
+			}
+		}
+
+		this.postHarnessStateSync();
+	}
+
+	/** Re-runs CLI discovery across all configured harnesses and pushes the refreshed state. */
+	private async handleRefreshHarnesses(): Promise<void> {
+		if (this.isRefreshingHarnesses) {
+			return;
+		}
+		this.isRefreshingHarnesses = true;
+		this.postHarnessStateSync();
+
+		try {
+			const probes = await this.deps.harnessRegistry.discoverAll();
+			const availableIds = new Set(
+				probes
+					.filter((probe) => probe.status === 'available' || probe.status === 'unauthenticated')
+					.map((probe) => probe.id)
+			);
+			for (const harnessId of [...this.harnessConnectionStatuses.keys()]) {
+				if (!availableIds.has(harnessId)) {
+					this.harnessConnectionStatuses.delete(harnessId);
+				}
+			}
+		} catch (error) {
+			logger.warn(LOG_SCOPES.SIDE_PANEL, 'Failed to refresh harness discovery', error);
+		} finally {
+			this.isRefreshingHarnesses = false;
+			this.postHarnessStateSync();
+		}
 	}
 
 	/** Updates a dynamic session option (`model`, `mode`, `effort`) on the active harness. */
@@ -523,6 +657,7 @@ export class HarnessMessageHandler implements vscode.Disposable {
 				this.connectionState = 'ready';
 				this.lastErrorMessage = undefined;
 				this.authMethods = undefined;
+				this.harnessConnectionStatuses.set(event.harnessId, { status: 'ready' });
 				this.postHarnessStateSync();
 				break;
 			}
@@ -745,15 +880,22 @@ export class HarnessMessageHandler implements vscode.Disposable {
 				this.lastErrorMessage =
 					event.message ??
 					`${this.getHarnessDisplayName(event.harnessId)} requires authentication before sending prompts.`;
+				this.harnessConnectionStatuses.set(event.harnessId, {
+					status: 'auth_required',
+					error: this.lastErrorMessage,
+				});
 				this.postHarnessStateSync();
 				break;
 			}
 			case 'harness.error': {
 				this.lastErrorMessage = event.message;
 				if (event.fatal) {
-					this.connectionState = isAuthErrorMessage(event.message)
-						? 'auth_required'
-						: 'error';
+					const authRequired = isAuthErrorMessage(event.message);
+					this.connectionState = authRequired ? 'auth_required' : 'error';
+					this.harnessConnectionStatuses.set(event.harnessId, {
+						status: authRequired ? 'auth_required' : 'error',
+						error: event.message,
+					});
 				}
 				this.postHarnessStateSync();
 				break;
@@ -896,6 +1038,7 @@ export class HarnessMessageHandler implements vscode.Disposable {
 			errorMessage: this.lastErrorMessage,
 			activeTurn: this.activeTurn ? { ...this.activeTurn } : undefined,
 			contextWindow: this.lastContextWindow,
+			isRefreshingHarnesses: this.isRefreshingHarnesses,
 		};
 
 		this.deps.postToWebview({
@@ -910,6 +1053,9 @@ export class HarnessMessageHandler implements vscode.Disposable {
 		const probeById = new Map(
 			this.deps.harnessRegistry.getCachedProbes().map((probe) => [probe.id, probe])
 		);
+		const activeSession = this.activeConversationId
+			? this.deps.harnessSessionManager.getActiveSession(this.activeConversationId)
+			: undefined;
 
 		return configs.map((cfg) => {
 			const probe = probeById.get(cfg.id);
@@ -919,6 +1065,18 @@ export class HarnessMessageHandler implements vscode.Disposable {
 			} else if (probe?.status === 'error') {
 				mappedStatus = 'error';
 			}
+
+			const trackedConnection = this.harnessConnectionStatuses.get(cfg.id);
+			let connectionStatus: HarnessItemConnectionStatus = trackedConnection?.status ?? 'untested';
+			let connectionError = trackedConnection?.error;
+			if (activeSession?.harnessId === cfg.id && connectionStatus !== 'testing') {
+				connectionStatus = 'ready';
+				connectionError = undefined;
+			} else if (probe?.status === 'unauthenticated' && connectionStatus === 'untested') {
+				connectionStatus = 'auth_required';
+				connectionError = 'Sign in required';
+			}
+
 			return {
 				id: cfg.id,
 				displayName: cfg.displayName,
@@ -928,6 +1086,8 @@ export class HarnessMessageHandler implements vscode.Disposable {
 					probe?.status === 'unauthenticated'
 						? 'Sign in required'
 						: probe?.errorMessage,
+				connectionStatus,
+				connectionError,
 			};
 		});
 	}

@@ -93,7 +93,7 @@ export function createComposerState(
 		icons,
 		optionValues: {},
 		attachedContext: [],
-		contextDisplayMode: config.contextDisplayMode ?? 'tray',
+		contextDisplayMode: config.contextDisplayMode ?? 'chips',
 		trackedMentions: [],
 		lastTextareaValue: '',
 		picker: {

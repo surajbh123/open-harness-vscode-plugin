@@ -35,6 +35,8 @@ export function getBookmarksMarkup(
 				<button type="button" id="bookmarks-new-category-btn" class="hk-bookmarks-btn hk-bookmarks-full-only">${escapeHtml(config.newCategoryLabel)}</button>
 				<button type="button" id="bookmarks-restore-all-btn" class="hk-bookmarks-clear hk-bookmarks-full-only is-hidden" title="${escapeHtml(config.restoreAllTooltip)}">${escapeHtml(config.restoreAllLabel)}</button>
 				<button type="button" id="clear-bookmarks-btn" class="hk-bookmarks-clear is-hidden" title="${escapeHtml(config.clearAllTooltip)}">${escapeHtml(config.clearAllLabel)}</button>
+				<button type="button" id="bookmarks-collapse-btn" class="hk-bookmarks-header-icon-btn" title="Collapse bookmarks" aria-label="Collapse bookmarks" aria-expanded="true">${BOOKMARKS_ICONS.chevronDown}</button>
+				<button type="button" id="bookmarks-close-btn" class="hk-bookmarks-header-icon-btn" title="Close bookmarks" aria-label="Close bookmarks">${BOOKMARKS_ICONS.close}</button>
 			</div>
 		</header>
 

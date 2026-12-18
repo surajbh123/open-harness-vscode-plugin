@@ -21,6 +21,8 @@ export const PROMPT_INPUT_ICONS: Readonly<Record<string, string>> = {
 	image: '<svg class="hk-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2.25" y="2.75" width="11.5" height="10.5" rx="1.5"/><circle cx="5.75" cy="6.25" r="1.1"/><path d="m2.5 11.25 3.25-3 2.5 2.25 2-1.75 3.25 2.75"/></svg>',
 	diff: '<svg class="hk-icon hk-icon-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.25 4v4.5M3 6.25h4.5M8.75 11.25h4.25"/></svg>',
 	slash: '<svg class="hk-icon hk-icon-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M10.5 3 5.5 13"/></svg>',
+	refresh: '<svg class="hk-icon hk-icon-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.25 8a5.25 5.25 0 1 1-1.42-3.6"/><path d="M13.25 2.75v2.75H10.5"/></svg>',
+	gauge: '<svg class="hk-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.25a5.5 5.5 0 1 1 10 0"/><path d="M8 9.25 10.75 6.5"/><circle cx="8" cy="10" r="1"/></svg>',
 };
 
 /** Returns inline SVG markup for a registered prompt composer icon key, or an empty string if unknown. */

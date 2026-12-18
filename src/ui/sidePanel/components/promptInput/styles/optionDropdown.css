@@ -1,4 +1,5 @@
 .hk-option-dropdown {
+	box-sizing: border-box;
 	position: absolute;
 	left: 12px;
 	right: 12px;
@@ -6,7 +7,7 @@
 	z-index: 35;
 	display: flex;
 	flex-direction: column;
-	max-height: 260px;
+	max-height: 280px;
 	border-radius: 10px;
 	border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border, rgba(255, 255, 255, 0.16)));
 	background-color: var(--vscode-editorSuggestWidget-background, var(--vscode-editorWidget-background, #1f1f1f));
@@ -31,10 +32,61 @@
 	color: var(--vscode-descriptionForeground);
 }
 
+.hk-option-dropdown-title {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.hk-option-dropdown-refresh-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 2px 7px;
+	border: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.14));
+	border-radius: 5px;
+	background-color: var(--vscode-editorWidget-background, rgba(255, 255, 255, 0.04));
+	color: var(--vscode-foreground);
+	font-family: inherit;
+	font-size: 10.5px;
+	font-weight: 500;
+	cursor: pointer;
+	flex-shrink: 0;
+}
+
+.hk-option-dropdown-refresh-btn:hover:not(:disabled) {
+	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.1));
+}
+
+.hk-option-dropdown-refresh-btn:disabled {
+	opacity: 0.65;
+	cursor: wait;
+}
+
+.hk-option-dropdown-refresh-icon {
+	display: inline-flex;
+	align-items: center;
+}
+
+.hk-option-dropdown-refresh-icon.is-spinning {
+	animation: hk-spin 0.9s linear infinite;
+}
+
+@keyframes hk-spin {
+	from {
+		transform: rotate(0deg);
+	}
+	to {
+		transform: rotate(360deg);
+	}
+}
+
 .hk-option-dropdown-body {
 	flex: 1;
 	min-height: 0;
+	overflow-x: hidden;
 	overflow-y: auto;
+	scrollbar-width: thin;
 	padding: 4px;
 	display: flex;
 	flex-direction: column;
@@ -51,6 +103,7 @@
 }
 
 .hk-option-dropdown-item {
+	box-sizing: border-box;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -119,6 +172,39 @@
 	flex-shrink: 0;
 }
 
+.hk-option-dropdown-action-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	padding: 0;
+	border-radius: 5px;
+	border: 1px solid var(--vscode-button-border, var(--vscode-panel-border, rgba(255, 255, 255, 0.16)));
+	background-color: var(--vscode-button-secondaryBackground, rgba(255, 255, 255, 0.06));
+	color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+	cursor: pointer;
+}
+
+.hk-option-dropdown-action-btn:hover:not(:disabled) {
+	background-color: var(--vscode-button-secondaryHoverBackground, rgba(255, 255, 255, 0.14));
+}
+
+.hk-option-dropdown-action-btn:disabled {
+	opacity: 0.65;
+	cursor: wait;
+}
+
+.hk-option-dropdown-action-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.hk-option-dropdown-action-icon.is-spinning {
+	animation: hk-spin 0.9s linear infinite;
+}
+
 .hk-option-dropdown-badge {
 	padding: 1px 6px;
 	border-radius: 4px;
@@ -128,6 +214,26 @@
 	background-color: var(--vscode-editorWidget-background, rgba(255, 255, 255, 0.04));
 }
 
+.hk-option-dropdown-badge--ready {
+	border-color: rgba(63, 185, 152, 0.45);
+	color: var(--vscode-testing-iconPassed, #3fb998);
+}
+
+.hk-option-dropdown-badge--testing {
+	border-color: rgba(204, 167, 0, 0.45);
+	color: var(--vscode-charts-yellow, #cca700);
+}
+
+.hk-option-dropdown-badge--auth_required {
+	border-color: rgba(204, 167, 0, 0.45);
+	color: var(--vscode-editorWarning-foreground, #cca700);
+}
+
+.hk-option-dropdown-badge--error {
+	border-color: rgba(241, 76, 76, 0.45);
+	color: var(--vscode-testing-iconFailed, #f14c4c);
+}
+
 .hk-option-dropdown-dot {
 	width: 7px;
 	height: 7px;
@@ -135,11 +241,18 @@
 	flex-shrink: 0;
 }
 
-.hk-option-dropdown-dot--available {
+.hk-option-dropdown-dot--available,
+.hk-option-dropdown-dot--ready {
 	background-color: var(--vscode-testing-iconPassed, #3fb998);
 }
 
-.hk-option-dropdown-dot--not_installed {
+.hk-option-dropdown-dot--testing,
+.hk-option-dropdown-dot--auth_required {
+	background-color: var(--vscode-charts-yellow, #cca700);
+}
+
+.hk-option-dropdown-dot--not_installed,
+.hk-option-dropdown-dot--untested {
 	background-color: var(--vscode-descriptionForeground, #888888);
 	opacity: 0.55;
 }
@@ -168,6 +281,13 @@
 .hk-dropdown-btn.is-open {
 	color: var(--vscode-foreground);
 	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.1));
+}
+
+.hk-dropdown-btn:disabled,
+.hk-dropdown-btn.is-disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+	pointer-events: none;
 }
 
 .hk-top-options .hk-dropdown-btn {

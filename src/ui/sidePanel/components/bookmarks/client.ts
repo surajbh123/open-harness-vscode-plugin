@@ -37,6 +37,8 @@ declare global {
 	const bootstrap = window.__hkBookmarksBootstrap ?? {};
 	const bookmarksViewEl = document.getElementById('bookmarks-view');
 	const bookmarksHeaderEl = bookmarksViewEl?.querySelector<HTMLElement>('.hk-bookmarks-header') ?? null;
+	const collapseBtn = document.getElementById('bookmarks-collapse-btn') as HTMLButtonElement | null;
+	const closeBtn = document.getElementById('bookmarks-close-btn') as HTMLButtonElement | null;
 	const bookmarksListEl = document.getElementById('bookmarks-list');
 	const bookmarksEmptyStateEl = document.getElementById('bookmarks-empty-state');
 
@@ -47,6 +49,19 @@ declare global {
 	const viewEl = bookmarksViewEl;
 	const listEl = bookmarksListEl;
 	const state = createInitialBookmarksState(bootstrap.config ?? DEFAULT_BOOKMARKS_CONFIG);
+	let isCollapsed = false;
+
+	/** Syncs the collapsed class and aria metadata on the Bookmarks header collapse toggle. */
+	function setCollapsed(collapsed: boolean): void {
+		isCollapsed = collapsed;
+		viewEl.classList.toggle('is-collapsed', collapsed);
+		if (collapseBtn) {
+			const label = collapsed ? 'Expand bookmarks' : 'Collapse bookmarks';
+			collapseBtn.title = label;
+			collapseBtn.setAttribute('aria-label', label);
+			collapseBtn.setAttribute('aria-expanded', String(!collapsed));
+		}
+	}
 
 	/** Posts a typed message from the Bookmarks webview component to the extension host. */
 	function postMessage(message: BookmarksWebviewToExtensionMessage): void {
@@ -83,6 +98,9 @@ declare global {
 		state.mode = mode;
 		viewEl.classList.toggle('is-hidden', mode === 'hidden');
 		viewEl.classList.toggle('is-split', mode === 'split');
+		if (mode === 'hidden' || mode === 'full') {
+			setCollapsed(false);
+		}
 		reconcileStateAfterSync(state);
 		renderAll();
 	}
@@ -93,6 +111,29 @@ declare global {
 		viewEl.setAttribute('aria-label', config.title);
 		renderAll();
 	}
+
+	collapseBtn?.addEventListener('click', (event: MouseEvent) => {
+		event.stopPropagation();
+		const nextCollapsed = !isCollapsed;
+		if (nextCollapsed && state.mode === 'full') {
+			window.dispatchEvent(
+				new CustomEvent<{ mode: BookmarksViewMode }>('hk-bookmarks-mode-request', {
+					detail: { mode: 'split' },
+				})
+			);
+		}
+		setCollapsed(nextCollapsed);
+	});
+
+	closeBtn?.addEventListener('click', (event: MouseEvent) => {
+		event.stopPropagation();
+		setCollapsed(false);
+		window.dispatchEvent(
+			new CustomEvent<{ mode: BookmarksViewMode }>('hk-bookmarks-mode-request', {
+				detail: { mode: 'hidden' },
+			})
+		);
+	});
 
 	bookmarksHeaderEl?.addEventListener('dblclick', (event: MouseEvent) => {
 		const target = event.target;

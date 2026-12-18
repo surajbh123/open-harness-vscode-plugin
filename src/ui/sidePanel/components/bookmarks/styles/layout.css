@@ -4,6 +4,20 @@
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
+	transition: filter 140ms ease, opacity 140ms ease;
+}
+
+body.hk-harness-dropdown-open .hk-bookmarks-view {
+	filter: blur(3px);
+	opacity: 0.55;
+	pointer-events: none;
+}
+
+body.hk-harness-not-ready .hk-bookmarks-controls,
+body.hk-harness-not-ready .hk-bookmarks-list,
+body.hk-harness-not-ready .hk-bookmarks-preview {
+	opacity: 0.45;
+	pointer-events: none;
 }
 
 .hk-bookmarks-view.is-hidden {
@@ -14,6 +28,27 @@
 	flex: 1 1 50%;
 	max-height: 50%;
 	border-bottom: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.14));
+}
+
+.hk-bookmarks-view.is-collapsed {
+	flex: 0 0 auto;
+	max-height: none;
+	border-bottom: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.14));
+}
+
+.hk-bookmarks-view.is-collapsed .hk-bookmarks-header {
+	border-bottom: none;
+}
+
+.hk-bookmarks-view.is-collapsed .hk-bookmarks-new-category-bar,
+.hk-bookmarks-view.is-collapsed .hk-bookmarks-controls,
+.hk-bookmarks-view.is-collapsed .hk-bookmarks-list,
+.hk-bookmarks-view.is-collapsed .hk-bookmarks-preview {
+	display: none !important;
+}
+
+.hk-bookmarks-view.is-collapsed #bookmarks-collapse-btn .hk-bm-chevron {
+	transform: rotate(-90deg);
 }
 
 /* Split Mode stays strictly view-by-category: hide all Full Mode workspace controls. */
@@ -129,6 +164,30 @@
 
 .hk-bookmarks-clear:hover {
 	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.08));
+}
+
+.hk-bookmarks-header-icon-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 24px;
+	padding: 0;
+	border: none;
+	border-radius: 5px;
+	background: transparent;
+	color: var(--vscode-descriptionForeground);
+	cursor: pointer;
+	transition: background-color 120ms ease, color 120ms ease;
+}
+
+.hk-bookmarks-header-icon-btn:hover {
+	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.1));
+	color: var(--vscode-foreground);
+}
+
+.hk-bookmarks-header-icon-btn .hk-bm-chevron {
+	transition: transform 140ms ease;
 }
 
 .hk-bookmarks-clear.is-hidden,

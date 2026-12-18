@@ -3,7 +3,7 @@
 	min-height: 0;
 	display: flex;
 	flex-direction: column;
-	overflow: hidden;
+	overflow: visible;
 }
 
 .hk-panel-view.is-hidden {
@@ -50,6 +50,7 @@
 
 .hk-composer-wrapper {
 	position: relative;
+	z-index: 40;
 	padding: 0 12px 12px;
 	flex-shrink: 0;
 	display: flex;

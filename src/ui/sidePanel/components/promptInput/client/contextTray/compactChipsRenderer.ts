@@ -5,6 +5,49 @@ import {
 } from '../../../../../../stateStore/context/contextTypes';
 import type { ComposerState, VsCodeWebviewApi } from '../state/composerState';
 
+const MAX_WRAPPED_TWO_ROW_HEIGHT_PX = 52;
+const observedContainers = new WeakSet<HTMLElement>();
+
+/** Toggles 2-row horizontal scrolling when wrapped chips would exceed two rows. */
+function syncChipsOverflowLayout(chipsEl: HTMLElement): void {
+	if (chipsEl.childElementCount === 0) {
+		chipsEl.classList.remove('is-overflow-x');
+		return;
+	}
+	chipsEl.classList.remove('is-overflow-x');
+	const needsHorizontalScroll = chipsEl.scrollHeight > MAX_WRAPPED_TWO_ROW_HEIGHT_PX;
+	chipsEl.classList.toggle('is-overflow-x', needsHorizontalScroll);
+}
+
+/** Attaches one-time wheel-to-horizontal-scroll and resize listeners to the chips container. */
+function ensureOverflowListeners(chipsEl: HTMLElement): void {
+	if (observedContainers.has(chipsEl)) {
+		return;
+	}
+	observedContainers.add(chipsEl);
+
+	chipsEl.addEventListener(
+		'wheel',
+		(event: WheelEvent) => {
+			if (!chipsEl.classList.contains('is-overflow-x')) {
+				return;
+			}
+			if (Math.abs(event.deltaY) > Math.abs(event.deltaX) && chipsEl.scrollWidth > chipsEl.clientWidth) {
+				event.preventDefault();
+				chipsEl.scrollLeft += event.deltaY;
+			}
+		},
+		{ passive: false }
+	);
+
+	if (typeof ResizeObserver !== 'undefined') {
+		const observer = new ResizeObserver(() => {
+			syncChipsOverflowLayout(chipsEl);
+		});
+		observer.observe(chipsEl);
+	}
+}
+
 /** Formats the compact chip label for a folder, file, or line-range reference. */
 function formatChipLabel(item: ContextReference): string {
 	if (item.kind === 'lines') {
@@ -14,27 +57,25 @@ function formatChipLabel(item: ContextReference): string {
 }
 
 /**
- * Renders lightweight removable context chips inside the prompt composer card
- * whenever the active display mode includes chips (`chips` or `both`).
+ * Renders borderless, removable compact context items inside the prompt composer card.
+ * Clicking a name navigates to the referenced file, line range, or folder in VS Code.
  */
 export function renderCompactContextChips(
 	chipsEl: HTMLElement | null,
 	state: ComposerState,
-	vscode: VsCodeWebviewApi,
-	onExpandCards: () => void
+	vscode: VsCodeWebviewApi
 ): void {
 	if (!chipsEl) {
 		return;
 	}
 
 	chipsEl.replaceChildren();
-	const shouldShow =
-		state.attachedContext.length > 0 &&
-		(state.contextDisplayMode === 'chips' || state.contextDisplayMode === 'both');
-
-	if (!shouldShow) {
+	if (state.attachedContext.length === 0) {
+		chipsEl.classList.remove('is-overflow-x');
 		return;
 	}
+
+	ensureOverflowListeners(chipsEl);
 
 	for (const item of state.attachedContext) {
 		const chip = document.createElement('span');
@@ -95,15 +136,7 @@ export function renderCompactContextChips(
 		chipsEl.appendChild(chip);
 	}
 
-	if (state.contextDisplayMode === 'chips') {
-		const expandBtn = document.createElement('button');
-		expandBtn.type = 'button';
-		expandBtn.className = 'hk-context-chip-action';
-		expandBtn.title = UI_TEXT.CONTEXT_TOGGLE_VIEW_TOOLTIP;
-		expandBtn.textContent = UI_TEXT.CONTEXT_EXPAND_LABEL;
-		expandBtn.addEventListener('click', onExpandCards);
-		chipsEl.appendChild(expandBtn);
-
+	if (state.attachedContext.length > 1) {
 		const clearBtn = document.createElement('button');
 		clearBtn.type = 'button';
 		clearBtn.className = 'hk-context-chip-action hk-context-chip-clear';
@@ -114,4 +147,6 @@ export function renderCompactContextChips(
 		});
 		chipsEl.appendChild(clearBtn);
 	}
+
+	syncChipsOverflowLayout(chipsEl);
 }
