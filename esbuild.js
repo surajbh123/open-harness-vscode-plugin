@@ -1,7 +1,28 @@
+const fs = require("fs");
+const path = require("path");
 const esbuild = require("esbuild");
 
 const production = process.argv.includes('--production');
 const watch = process.argv.includes('--watch');
+
+/** Copies the prebuilt browser Mermaid runtime into dist/webview/mermaid for lazy loading. */
+function copyMermaidRuntimeAsset() {
+	const srcPath = path.join(__dirname, 'node_modules', 'mermaid', 'dist', 'mermaid.min.js');
+	const destDir = path.join(__dirname, 'dist', 'webview', 'mermaid');
+	const destPath = path.join(destDir, 'mermaid.min.js');
+	if (!fs.existsSync(srcPath)) {
+		return;
+	}
+	fs.mkdirSync(destDir, { recursive: true });
+	if (fs.existsSync(destPath)) {
+		const srcStat = fs.statSync(srcPath);
+		const destStat = fs.statSync(destPath);
+		if (srcStat.size === destStat.size && srcStat.mtimeMs <= destStat.mtimeMs) {
+			return;
+		}
+	}
+	fs.copyFileSync(srcPath, destPath);
+}
 
 /**
  * @type {import('esbuild').Plugin}
@@ -52,6 +73,7 @@ async function main() {
 			'src/ui/sidePanel/components/bookmarks/client.ts',
 			'src/ui/sidePanel/components/bookmarks/styles.css',
 			'src/ui/sidePanel/components/harnessOutput/styles.css',
+			'src/ui/sidePanel/components/mermaid/styles.css',
 			'src/ui/sidePanel/components/promptInput/client.ts',
 			'src/ui/sidePanel/components/promptInput/styles.css',
 			'src/ui/sidePanel/components/topBar/client.ts',
@@ -71,6 +93,8 @@ async function main() {
 			esbuildProblemMatcherPlugin,
 		],
 	});
+
+	copyMermaidRuntimeAsset();
 
 	if (watch) {
 		await Promise.all([extensionCtx.watch(), webviewCtx.watch()]);

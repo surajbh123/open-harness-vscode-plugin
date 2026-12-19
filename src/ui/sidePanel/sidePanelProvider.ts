@@ -28,6 +28,7 @@ import {
 	getBookmarksStyles,
 } from './components/bookmarks';
 import { getHarnessOutputStyles } from './components/harnessOutput';
+import { getMermaidScript, getMermaidStyles } from './components/mermaid';
 import {
 	DEFAULT_PROMPT_INPUT_CONFIG,
 	ExtensionToWebviewMessage,
@@ -683,6 +684,7 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 	${getTopBarStyles(webview, this.extensionUri)}
 	${getPromptInputStyles(webview, this.extensionUri)}
 	${getHarnessOutputStyles(webview, this.extensionUri)}
+	${getMermaidStyles(webview, this.extensionUri)}
 	${getBookmarksStyles(webview, this.extensionUri)}
 </head>
 <body>
@@ -691,6 +693,7 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 	${getPromptInputMarkup(this.promptInputConfig)}
 	${getTopBarScript(webview, this.extensionUri, nonce, this.topBarConfig)}
 	${getBookmarksScript(webview, this.extensionUri, nonce, this.bookmarksConfig)}
+	${getMermaidScript(webview, this.extensionUri, nonce)}
 	${getPromptInputScript(webview, this.extensionUri, nonce, this.promptInputConfig)}
 </body>
 </html>`;

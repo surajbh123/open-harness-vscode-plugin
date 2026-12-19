@@ -1,3 +1,4 @@
+import { renderMermaidDiagramCard } from '../../mermaid/client';
 import type { VsCodeWebviewApi } from '../../promptInput/client/state/composerState';
 import { renderCodeBlockComponent } from './codeBlockComponent';
 import type {
@@ -85,6 +86,13 @@ export function createDefaultBlockRendererRegistry(): BlockRendererRegistry {
 	});
 
 	registry.register('code', (block, helpers) => {
+		if (block.language === 'mermaid') {
+			return renderMermaidDiagramCard({
+				code: block.code,
+				closed: block.closed,
+				icons: helpers.icons,
+			});
+		}
 		return renderCodeBlockComponent(block, helpers.icons);
 	});
 

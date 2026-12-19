@@ -20,7 +20,7 @@ activation_events:
 exports: []
 depends_on: []
 used_by: []
-doc_hash: 47b7f2867206
+doc_hash: 44683dd27452
 ---
 
 # `package.json`
@@ -58,7 +58,7 @@ Declares the **Zolari** (`zolari`) VS Code extension manifest: activation lifecy
 - `check-types`: `tsc --noEmit && tsc -p tsconfig.webview.json --noEmit` (type-checks both Node extension host and browser webview client code)
 - `lint`: `eslint src`
 - `docs:sync` / `docs:check`: runs `node scripts/sync-plan-docs.mjs` (and `--check` for staleness verification)
-- `devDependencies`: includes `@agentclientprotocol/sdk` (used strictly with `import type` so zero runtime bundle bloat is added to `dist/extension.js`).
+- `devDependencies`: includes `@agentclientprotocol/sdk` (used strictly with `import type` so zero runtime bundle bloat is added to `dist/extension.js`) and `mermaid` (prebuilt `dist/mermaid.min.js` is copied by `esbuild.js` to `dist/webview/mermaid/mermaid.min.js` for lazy webview diagram rendering).
 
 ## Configuration
 | Setting | Type | Default | Read by |

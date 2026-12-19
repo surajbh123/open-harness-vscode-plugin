@@ -17,11 +17,12 @@ exports:
 depends_on:
   - src/ui/sidePanel/components/harnessOutput/client/codeBlockComponent.ts
   - src/ui/sidePanel/components/harnessOutput/client/markdownParser.ts
+  - src/ui/sidePanel/components/mermaid/client/index.ts
   - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
 used_by:
   - src/ui/sidePanel/components/harnessOutput/client/index.ts
   - src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts
-doc_hash: 98c7e89141d9
+doc_hash: fbc863e0da21
 ---
 
 # `src/ui/sidePanel/components/harnessOutput/client/blockRegistry.ts`
@@ -31,7 +32,7 @@ Decouples top-level Markdown block DOM rendering from the incremental streaming 
 
 ## Public Contract & References
 ### Behaviour & Side Effects
-- `createDefaultBlockRendererRegistry()`: Creates a `BlockRendererRegistry` pre-registered for `heading`, `paragraph`, `code` (`renderCodeBlockComponent`), `hr`, `blockquote` (with GitHub alert callouts), `details` (safe collapsible `<details>`/`<summary>`), `list` (ordered, unordered, nested, task lists), and `table` (aligned scrollable GFM tables), falling back to safe plain-text `.hk-md-fallback` rendering for unrecognized block types.
+- `createDefaultBlockRendererRegistry()`: Creates a `BlockRendererRegistry` pre-registered for `heading`, `paragraph`, `code` (routing `language === 'mermaid'` to `renderMermaidDiagramCard` from `components/mermaid/client` and all other code blocks to `renderCodeBlockComponent`), `hr`, `blockquote` (with GitHub alert callouts), `details` (safe collapsible `<details>`/`<summary>`), `list` (ordered, unordered, nested, task lists), and `table` (aligned scrollable GFM tables), falling back to safe plain-text `.hk-md-fallback` rendering for unrecognized block types.
 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
@@ -47,5 +48,6 @@ Decouples top-level Markdown block DOM rendering from the incremental streaming 
 - **Internal dependencies:**
   - `src/ui/sidePanel/components/harnessOutput/client/codeBlockComponent.ts` — `renderCodeBlockComponent`
   - `src/ui/sidePanel/components/harnessOutput/client/markdownParser.ts` — `MarkdownBlock`, `MarkdownCalloutKind`, `MarkdownInlineNode`
+  - `src/ui/sidePanel/components/mermaid/client/index.ts` — `renderMermaidDiagramCard`
   - `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` — `VsCodeWebviewApi`
 <!-- AUTO:DEPS:END -->
