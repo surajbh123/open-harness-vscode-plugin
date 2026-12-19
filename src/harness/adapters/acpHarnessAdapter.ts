@@ -562,7 +562,21 @@ export class AcpHarnessAdapter implements IHarnessAdapter {
 			.sendRequest<PromptResponse>('session/prompt', params, 0)
 			.then((response) => {
 				this.activeTurns.delete(sessionId);
-				const stopReason = asString(asRecord(response)?.stopReason);
+				const responseRec = asRecord(response);
+				const promptUsage = this.extractTurnUsageRecord(asRecord(responseRec?.usage));
+				if (promptUsage) {
+					this.eventEmitter.fire({
+						type: 'usage.updated',
+						harnessId: this.id,
+						sessionId,
+						turnId,
+						usage: {
+							turnUsage: promptUsage,
+							...(promptUsage.costUsd !== undefined ? { costUsd: promptUsage.costUsd } : {}),
+						},
+					});
+				}
+				const stopReason = asString(responseRec?.stopReason);
 				const status = stopReason === 'cancelled' ? 'cancelled' : 'success';
 				this.eventEmitter.fire({
 					type: 'turn.completed',
@@ -1016,12 +1030,17 @@ export class AcpHarnessAdapter implements IHarnessAdapter {
 				const size = typeof update.size === 'number' ? update.size : undefined;
 				const costRec = asRecord(update.cost);
 				const costUsd = typeof costRec?.amount === 'number' ? costRec.amount : undefined;
+				const turnUsage = this.extractTurnUsageRecord(
+					asRecord(update.usage) ?? update,
+					costUsd
+				);
 				this.eventEmitter.fire({
 					type: 'usage.updated',
 					harnessId: this.id,
 					sessionId,
 					turnId: turnId === 'unknown' ? undefined : turnId,
 					usage: {
+						...(turnUsage ? { turnUsage } : {}),
 						...(used !== undefined && size !== undefined
 							? { contextWindow: { used, size } }
 							: {}),
@@ -1035,6 +1054,61 @@ export class AcpHarnessAdapter implements IHarnessAdapter {
 				this.diagnostics.debug(this.id, `Ignored forward-compatible sessionUpdate "${updateType ?? 'unknown'}"`);
 				break;
 		}
+	}
+
+	/** Extracts normalized token counts from an ACP `PromptResponse.usage` or `usage_update` object. */
+	private extractTurnUsageRecord(
+		raw: Record<string, unknown> | undefined,
+		fallbackCostUsd?: number
+	):
+		| {
+				inputTokens: number;
+				cachedInputTokens: number;
+				outputTokens: number;
+				reasoningTokens?: number;
+				costUsd?: number;
+		  }
+		| undefined {
+		if (!raw) {
+			return undefined;
+		}
+		const num = (v: unknown): number | undefined =>
+			typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined;
+		const inputTokens = num(raw.inputTokens) ?? num(raw.input_tokens) ?? 0;
+		const outputTokens = num(raw.outputTokens) ?? num(raw.output_tokens) ?? 0;
+		const cachedInputTokens =
+			num(raw.cachedReadTokens) ??
+			num(raw.cached_read_tokens) ??
+			num(raw.cachedInputTokens) ??
+			num(raw.cached_input_tokens) ??
+			0;
+		const reasoningTokens =
+			num(raw.thoughtTokens) ??
+			num(raw.thought_tokens) ??
+			num(raw.reasoningTokens) ??
+			num(raw.reasoning_tokens);
+		const costRec = asRecord(raw.cost);
+		const costUsd =
+			fallbackCostUsd ??
+			num(raw.costUsd) ??
+			num(raw.cost_usd) ??
+			num(costRec?.amount);
+
+		if (
+			inputTokens === 0 &&
+			outputTokens === 0 &&
+			cachedInputTokens === 0 &&
+			(reasoningTokens ?? 0) === 0
+		) {
+			return undefined;
+		}
+		return {
+			inputTokens,
+			cachedInputTokens,
+			outputTokens,
+			...(reasoningTokens !== undefined ? { reasoningTokens } : {}),
+			...(costUsd !== undefined ? { costUsd } : {}),
+		};
 	}
 
 	/** Normalizes ACP `agent_message_chunk` content blocks (`text`, `resource_link`, `resource`, `image`) into Markdown text. */

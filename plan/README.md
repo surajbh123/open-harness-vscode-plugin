@@ -87,6 +87,8 @@ This document outlines the planned and implemented features for the VS Code plug
   - [src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts](./src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.md)
   - [src/ui/sidePanel/components/harnessOutput/client/reasoningComponent.ts](./src/ui/sidePanel/components/harnessOutput/client/reasoningComponent.md)
   - [src/ui/sidePanel/components/harnessOutput/client/responseFooterComponent.ts](./src/ui/sidePanel/components/harnessOutput/client/responseFooterComponent.md)
+  - [src/ui/sidePanel/components/harnessOutput/client/responseExportComponent.ts](./src/ui/sidePanel/components/harnessOutput/client/responseExportComponent.md)
+  - [src/ui/sidePanel/components/harnessOutput/client/responseMetricsComponent.ts](./src/ui/sidePanel/components/harnessOutput/client/responseMetricsComponent.md)
   - [src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts](./src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.md)
   - [src/ui/sidePanel/components/mermaid/index.ts](./src/ui/sidePanel/components/mermaid/index.md)
   - [src/ui/sidePanel/components/mermaid/styles.ts & styles.css](./src/ui/sidePanel/components/mermaid/styles.md)

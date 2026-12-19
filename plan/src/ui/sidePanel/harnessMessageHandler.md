@@ -22,7 +22,7 @@ depends_on:
   - src/utils/logger/logger.ts
 used_by:
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: 7fff330db6ce
+doc_hash: 4145ab9519ac
 ---
 
 # `src/ui/sidePanel/harnessMessageHandler.ts`
@@ -50,9 +50,10 @@ Bridges the Zolari side-panel webview with `HarnessSessionManager`, `HarnessRegi
 - `HarnessMessageHandler.constructor(deps)`: Subscribes to `harnessSessionManager.onEvent()` and registers a read-only `vscode.workspace.registerTextDocumentContentProvider('zolari-diff', ...)` serving cached before/after text from `diffVirtualContents`.
 - `HarnessMessageHandler.notifyDiscoveryReady()`: Hydrates persisted conversation state if needed and posts `syncHarnessState` once startup CLI discovery completes.
 - `HarnessMessageHandler.syncToWebview()`: Called on webview `ready`; hydrates persisted messages, posts `syncMessages` (including any in-flight streaming assistant bubble), posts `syncHarnessState`, and replays all unresolved `pendingApprovals` (`toolApprovalRequested`) and `pendingQuestions` (`agentQuestionRequested`).
-- `HarnessMessageHandler.handleWebviewMessage(message)`: Dispatches 10 harness-specific message types (see Webview Messaging table), returning `true` when handled and `false` otherwise.
+- `HarnessMessageHandler.handleWebviewMessage(message)`: Dispatches 12 harness-specific message types (see Webview Messaging table, including `downloadHarnessResponse` and `openHarnessResponseInEditor`), returning `true` when handled and `false` otherwise.
 - `HarnessMessageHandler.handlePromptSubmission(storedMessage)`: Persists the user message to `ConversationStore`, resolves target harness (explicit selection -> active session -> first available probe -> first enabled config), calls `harnessSessionManager.sendPrompt(...)`, tracks `turnToMessageId` and `activeTurn`, posts `turnStarted`, and on failure records an error assistant bubble in-thread while classifying auth errors via `isAuthErrorMessage()`.
 - **Tool call preview & location verification:** `tool.started`, `tool.updated`, and `tool.completed` synchronously extract candidate file locations via `extractRawToolLocationsSync()` (so filenames render immediately with 0 ms latency), forward bounded (`<= 4000` chars), ANSI-stripped `inputPreview` and `outputPreview` strings onto `ToolCallViewModel` (preserved across `diff.proposed` / `diff.applied` updates), and fire-and-forget `verifyAndPatchToolLocations()` via `ToolLocationVerifier` to resolve canonical paths, workspace-relative `displayPath`, and disk `verified` status in the background and push a `toolCallUpdated` patch only when metadata changes.
+- **Raw response export & editor inspection:** `handleDownloadHarnessResponse()` reads the authoritative `ChatMessage` from `MessageStore` (falling back to `fallbackText`, thoughts, or error text), opens `vscode.window.showSaveDialog` pre-filled with `zolari-<harness>-response-<YYYYMMDD-HHMMSS>.txt`, writes UTF-8 via `vscode.workspace.fs.writeFile`, and displays an information toast with an `Open File` action. `handleOpenHarnessResponseInEditor()` opens the raw response in an untitled `plaintext` VS Code editor tab.
 - `HarnessMessageHandler.dispose()`: Disposes event subscription, virtual diff provider, cached maps, and `locationVerifier.clear()`.
 
 <!-- AUTO:REFS:START -->
@@ -80,7 +81,7 @@ Bridges the Zolari side-panel webview with `HarnessSessionManager`, `HarnessRegi
 - **External packages:** `path`, `vscode`
 <!-- AUTO:DEPS:END -->
 
-- **VS Code APIs & Contributions:** `vscode.Disposable`, `vscode.workspace.registerTextDocumentContentProvider('zolari-diff', ...)`, `vscode.workspace.openTextDocument`, `vscode.window.showTextDocument`, `vscode.window.showInformationMessage`, `vscode.commands.executeCommand('vscode.diff', ...)`, `vscode.workspace.workspaceFolders`.
+- **VS Code APIs & Contributions:** `vscode.Disposable`, `vscode.workspace.registerTextDocumentContentProvider('zolari-diff', ...)`, `vscode.workspace.openTextDocument`, `vscode.workspace.fs.writeFile`, `vscode.window.showSaveDialog`, `vscode.window.showTextDocument`, `vscode.window.showInformationMessage`, `vscode.window.showErrorMessage`, `vscode.commands.executeCommand('vscode.diff', ...)`, `vscode.workspace.workspaceFolders`.
 - **State & Storage:** Mutates injected `MessageStore` and `ConversationStore`; keeps transient maps in memory (`diffVirtualContents`, `diffsByToolCallId`, `toolCallsById`, `pendingApprovals`, `pendingQuestions`, `turnToMessageId`, `harnessConnectionStatuses`).
 - **Workspace Trust & Approvals:** Bridges interactive `toolApprovalRequested` / `resolveToolApproval` (supporting `updatedInput` and `feedback`) and `agentQuestionRequested` / `resolveAgentQuestion` between adapters and inline chat cards.
 - **Lifecycle & Disposables:** Implements `vscode.Disposable`; owned and disposed by `ZolariSidePanelProvider.dispose()`.
@@ -98,6 +99,8 @@ Bridges the Zolari side-panel webview with `HarnessSessionManager`, `HarnessRegi
 | `webview -> host` | `resolveAgentQuestion` | `{ requestId, answers }` | `handleResolveAgentQuestion()` |
 | `webview -> host` | `openDiffPreview` | `{ toolCallId }` | `handleOpenDiffPreview()` |
 | `webview -> host` | `runArenaCompare` | `{ leftHarnessId, rightHarnessId, text }` | `handleRunArenaCompare()` |
+| `webview -> host` | `downloadHarnessResponse` | `{ messageId, fallbackText?, harnessId? }` | `handleDownloadHarnessResponse()` |
+| `webview -> host` | `openHarnessResponseInEditor` | `{ messageId, fallbackText?, harnessId? }` | `handleOpenHarnessResponseInEditor()` |
 | `host -> webview` | `syncMessages` | `{ messages }` | `syncToWebview()` |
 | `host -> webview` | `syncHarnessState` | `HarnessStateSnapshot` (active harness, summaries, capabilities, models/modes/efforts/slashCommands, connection/auth/error/turn/usage state) | `postHarnessStateSync()` |
 | `host -> webview` | `turnStarted` | `{ messageId, turnId, harnessId, message }` | `handlePromptSubmission()` |

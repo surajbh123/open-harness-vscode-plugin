@@ -201,7 +201,7 @@ export class VsCodeLmAdapter implements IHarnessAdapter {
 			turnId,
 		});
 
-		void this.streamResponse(model, sessionId, turnId, cts);
+		void this.streamResponse(model, sessionId, turnId, promptText, cts);
 
 		return { turnId };
 	}
@@ -232,11 +232,12 @@ export class VsCodeLmAdapter implements IHarnessAdapter {
 		this.eventEmitter.dispose();
 	}
 
-	/** Streams text fragments from `vscode.lm` and emits normalized deltas and completion. */
+	/** Streams text fragments from `vscode.lm` and emits normalized deltas, token usage, and completion. */
 	private async streamResponse(
 		model: vscode.LanguageModelChat,
 		sessionId: string,
 		turnId: string,
+		promptText: string,
 		cts: vscode.CancellationTokenSource
 	): Promise<void> {
 		let fullText = '';
@@ -284,21 +285,30 @@ export class VsCodeLmAdapter implements IHarnessAdapter {
 
 			this.history.push(vscode.LanguageModelChatMessage.Assistant(fullText));
 
+			const inputTokens = await this.safeCountTokens(model, promptText);
+			const outputTokens = await this.safeCountTokens(model, fullText);
 			const maxTokens = model.maxInputTokens;
-			if (typeof maxTokens === 'number' && maxTokens > 0) {
-				this.eventEmitter.fire({
-					type: 'usage.updated',
-					harnessId: this.id,
-					sessionId,
-					turnId,
-					usage: {
-						contextWindow: {
-							used: Math.min(maxTokens, Math.ceil(fullText.length / 4)),
-							size: maxTokens,
-						},
+			this.eventEmitter.fire({
+				type: 'usage.updated',
+				harnessId: this.id,
+				sessionId,
+				turnId,
+				usage: {
+					turnUsage: {
+						inputTokens,
+						cachedInputTokens: 0,
+						outputTokens,
 					},
-				});
-			}
+					...(typeof maxTokens === 'number' && maxTokens > 0
+						? {
+								contextWindow: {
+									used: Math.min(maxTokens, inputTokens + outputTokens),
+									size: maxTokens,
+								},
+							}
+						: {}),
+				},
+			});
 
 			this.eventEmitter.fire({
 				type: 'turn.completed',
@@ -330,6 +340,25 @@ export class VsCodeLmAdapter implements IHarnessAdapter {
 			}
 			cts.dispose();
 		}
+	}
+
+	/** Counts tokens via the VS Code LM model API with a safe 4-chars-per-token fallback. */
+	private async safeCountTokens(
+		model: vscode.LanguageModelChat,
+		text: string
+	): Promise<number> {
+		if (!text) {
+			return 0;
+		}
+		try {
+			const count = await model.countTokens(text);
+			if (typeof count === 'number' && Number.isFinite(count) && count >= 0) {
+				return count;
+			}
+		} catch {
+			// Fall back to deterministic char-length heuristic when countTokens is unavailable.
+		}
+		return Math.ceil(text.length / 4);
 	}
 
 	/** Returns the currently selected `vscode.lm` chat model or throws if none are available. */

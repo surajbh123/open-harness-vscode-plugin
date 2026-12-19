@@ -24,6 +24,10 @@ export const PROMPT_INPUT_ICONS: Readonly<Record<string, string>> = {
 	refresh: '<svg class="hk-icon hk-icon-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.25 8a5.25 5.25 0 1 1-1.42-3.6"/><path d="M13.25 2.75v2.75H10.5"/></svg>',
 	gauge: '<svg class="hk-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.25a5.5 5.5 0 1 1 10 0"/><path d="M8 9.25 10.75 6.5"/><circle cx="8" cy="10" r="1"/></svg>',
 	copy: '<svg class="hk-icon hk-icon-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5.25" y="5.25" width="8" height="8.5" rx="1.25"/><path d="M10.75 5.25V3.5A1.25 1.25 0 0 0 9.5 2.25H4A1.25 1.25 0 0 0 2.75 3.5v6.25A1.25 1.25 0 0 0 4 11h1.25"/></svg>',
+	download: '<svg class="hk-icon hk-icon-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.25M5.25 7.25 8 10l2.75-2.75"/><path d="M2.75 11.75v1a1 1 0 0 0 1 1h8.5a1 1 0 0 0 1-1v-1"/></svg>',
+	clock: '<svg class="hk-icon hk-icon-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 4.75V8l2.25 1.5"/></svg>',
+	chart: '<svg class="hk-icon hk-icon-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.25 13V9.5M8 13V4.5M12.75 13V7"/></svg>',
+	'file-text': '<svg class="hk-icon hk-icon-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2.25h5.25L12.5 5.5v8.25a.75.75 0 0 1-.75.75H4a.75.75 0 0 1-.75-.75V3A.75.75 0 0 1 4 2.25Z"/><path d="M9 2.25V5.75h3.5M5.25 8.5h5.5M5.25 11h3.75"/></svg>',
 };
 
 /** Returns inline SVG markup for a registered prompt composer icon key, or an empty string if unknown. */

@@ -82,6 +82,12 @@ export interface ChatMessage {
 	toolCalls?: ToolCallRecord[];
 	planSteps?: PlanStepRecord[];
 	usage?: MessageUsageRecord;
+	/** Epoch ms when this assistant turn reached a terminal status. */
+	completedAt?: number;
+	/** Total wall-clock turn duration in milliseconds from start to completion. */
+	durationMs?: number;
+	/** Elapsed milliseconds from turn start until the first streamed text or thought chunk. */
+	firstTokenMs?: number;
 }
 
 /** Backward-compatible alias used across existing side-panel modules. */
@@ -103,9 +109,19 @@ export interface AssistantPlaceholderMeta {
 	modelId?: string;
 }
 
+/** Optional timing metrics captured when finalizing a streaming assistant turn. */
+export interface FinalizeMessageTiming {
+	completedAt?: number;
+	durationMs?: number;
+	firstTokenMs?: number;
+}
+
 /** Patchable turn fields updated incrementally while an assistant turn streams. */
 export type MessageTurnStatePatch = Partial<
-	Pick<ChatMessage, 'toolCalls' | 'planSteps' | 'usage' | 'references'>
+	Pick<
+		ChatMessage,
+		'toolCalls' | 'planSteps' | 'usage' | 'references' | 'completedAt' | 'durationMs' | 'firstTokenMs'
+	>
 >;
 
 /** Clones a context reference list defensively so stored messages stay immutable. */
@@ -317,16 +333,27 @@ export class MessageStore {
 		if (patch.references !== undefined) {
 			message.references = cloneContextList(patch.references);
 		}
+		if (patch.completedAt !== undefined) {
+			message.completedAt = patch.completedAt;
+		}
+		if (patch.durationMs !== undefined) {
+			message.durationMs = patch.durationMs;
+		}
+		if (patch.firstTokenMs !== undefined) {
+			message.firstTokenMs = patch.firstTokenMs;
+		}
 	}
 
 	/**
 	 * Marks a streaming message as completed, cancelled, or errored, records any
-	 * error text, logs a single summary entry, and notifies the finalization hook.
+	 * error text and completion timing metrics, logs a single summary entry, and
+	 * notifies the finalization hook.
 	 */
 	public finalizeMessage(
 		messageId: string,
 		status: Exclude<ChatMessageStatus, 'streaming'>,
-		errorMessage?: string
+		errorMessage?: string,
+		timing?: FinalizeMessageTiming
 	): ChatMessage {
 		const message = this.storedMessages.find((item) => item.id === messageId);
 		if (!message) {
@@ -338,6 +365,14 @@ export class MessageStore {
 			message.errorMessage = errorMessage;
 		}
 
+		const completedAt = timing?.completedAt ?? Date.now();
+		message.completedAt = completedAt;
+		message.durationMs =
+			timing?.durationMs ?? Math.max(0, completedAt - message.timestamp);
+		if (timing?.firstTokenMs !== undefined) {
+			message.firstTokenMs = Math.max(0, timing.firstTokenMs);
+		}
+
 		logger.info(LOG_SCOPES.MESSAGE_STORE, 'Finalized assistant message', () => ({
 			id: message.id,
 			harnessId: message.harnessId,
@@ -345,6 +380,8 @@ export class MessageStore {
 			status,
 			textLength: message.text.length,
 			toolCallCount: message.toolCalls?.length ?? 0,
+			durationMs: message.durationMs,
+			firstTokenMs: message.firstTokenMs,
 		}));
 
 		this.onMessageFinalized?.(message);

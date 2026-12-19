@@ -1,18 +1,26 @@
-/* Completed assistant turn action footer & floating Jump-to-Bottom control */
+/* Completed assistant turn action/telemetry footer & floating Jump-to-Bottom control */
 .hk-response-footer {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin-top: 8px;
+	padding-top: 6px;
+	border-top: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.08));
+}
+
+.hk-response-footer-bar {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 8px;
-	margin-top: 6px;
-	padding-top: 6px;
-	border-top: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.08));
+	flex-wrap: wrap;
+	gap: 6px 8px;
 }
 
 .hk-response-footer-actions {
 	display: inline-flex;
 	align-items: center;
-	gap: 4px;
+	flex-wrap: wrap;
+	gap: 3px;
 }
 
 .hk-response-action-btn {
@@ -26,24 +34,128 @@
 	color: var(--vscode-descriptionForeground);
 	font-family: inherit;
 	font-size: 11px;
+	line-height: 1.4;
 	cursor: pointer;
-	transition: background-color 120ms ease, color 120ms ease;
+	white-space: nowrap;
+	transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
 }
 
-.hk-response-action-btn:hover {
+.hk-response-action-btn:hover:not(:disabled) {
 	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.08));
 	color: var(--vscode-foreground);
 }
 
-.hk-response-action-btn.is-copied {
+.hk-response-action-btn:disabled {
+	opacity: 0.42;
+	cursor: not-allowed;
+}
+
+.hk-response-action-btn.is-copied,
+.hk-response-action-btn.is-triggered {
 	color: var(--vscode-testing-iconPassed, #3fb998);
 }
 
-.hk-response-footer-meta {
+/* Compact telemetry summary toggle button (duration, tokens, cost, tools, timestamp) */
+.hk-response-metrics-toggle {
+	display: inline-flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 4px 6px;
+	padding: 2px 6px;
+	border: 1px solid transparent;
+	border-radius: 5px;
+	background: transparent;
+	color: var(--vscode-descriptionForeground);
+	font-family: inherit;
 	font-size: 10.5px;
+	line-height: 1.4;
+	cursor: pointer;
+	margin-left: auto;
+	transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.hk-response-metrics-toggle:hover,
+.hk-response-metrics-toggle.is-open {
+	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.08));
+	border-color: var(--vscode-panel-border, rgba(255, 255, 255, 0.1));
+	color: var(--vscode-foreground);
+}
+
+.hk-response-metric-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	white-space: nowrap;
+	opacity: 0.88;
+}
+
+.hk-response-metric-pill--time {
+	opacity: 0.65;
+}
+
+.hk-response-metrics-chevron {
+	display: inline-flex;
+	align-items: center;
+	opacity: 0.65;
+	transition: transform 140ms ease;
+}
+
+.hk-response-metrics-toggle.is-open .hk-response-metrics-chevron {
+	transform: rotate(180deg);
+}
+
+/* Expandable per-response telemetry & report breakdown drawer */
+.hk-response-details {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 8px 10px;
+	border-radius: 6px;
+	border: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.1));
+	background-color: var(--vscode-editorWidget-background, rgba(255, 255, 255, 0.03));
+}
+
+.hk-response-details.is-hidden {
+	display: none;
+}
+
+.hk-response-details-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+	gap: 6px 12px;
+}
+
+.hk-response-detail-item {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	min-width: 0;
+}
+
+.hk-response-detail-label {
+	font-size: 9.5px;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
 	color: var(--vscode-descriptionForeground);
 	opacity: 0.78;
+}
+
+.hk-response-detail-value {
+	font-size: 11px;
+	font-weight: 500;
+	color: var(--vscode-foreground);
+	overflow: hidden;
+	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+
+.hk-response-details-actions {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 4px;
+	padding-top: 6px;
+	border-top: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.08));
 }
 
 /* Floating Jump-to-Bottom button when user scrolls up during long/streaming responses */

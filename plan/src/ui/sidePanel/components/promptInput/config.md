@@ -45,7 +45,7 @@ used_by:
   - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
   - src/ui/sidePanel/components/promptInput/index.ts
   - src/ui/sidePanel/components/promptInput/markup.ts
-doc_hash: c05ed68d28b0
+doc_hash: 92fc908d7b20
 ---
 
 # `src/ui/sidePanel/components/promptInput/config.ts`
@@ -58,7 +58,7 @@ Defines the shared TypeScript contract between the extension host and the `promp
 ### Behaviour & Side Effects
 - `DEFAULT_PROMPT_INPUT_CONFIG`: Provides initial composer defaults with `contextDisplayMode: 'chips'`, `headerHint` (`showStatusDot: true`), `topOptions` (`add` dashed button, `agent` harness dropdown, `default` execution mode dropdown), `footerLeftOptions` (`efficiency` model dropdown, `effort` reasoning effort dropdown, `settings` icon button), and `footerRightActions` (`mic` voice input icon).
 - **View Models:** Defines `HarnessConnectionState`, `HarnessItemConnectionStatus`, `HarnessSummaryView`, `HarnessOptionChoiceView`, `HarnessAuthMethodView`, `HarnessCapabilitiesView`, `HarnessStateSnapshot`, `ToolCallViewModel` (including optional `locations` with `displayPath`/`verified` and `inputPreview`/`outputPreview`), `ToolApprovalViewModel`, `AgentQuestionViewModel`, and `TurnUsageSnapshot`.
-- **IPC Message Unions:** Defines `WebviewToExtensionMessage` (24 variants spanning ready/chat, options, selections/context search/attach/drop, external URL open, harness selection/test/refresh/login, turn cancel, tool approval/question resolution, diff preview, image paste, and arena compare) and `ExtensionToWebviewMessage` (17 variants spanning messages/config/context sync, harness state sync, streaming deltas, usage, plan/tool updates, and inline approval/question prompts).
+- **IPC Message Unions:** Defines `WebviewToExtensionMessage` (26 variants spanning ready/chat, options, selections/context search/attach/drop, external URL open, harness selection/test/refresh/login, turn cancel, tool approval/question resolution, diff preview, image paste, arena compare, and raw response `.txt` download/editor open) and `ExtensionToWebviewMessage` (17 variants spanning messages/config/context sync, harness state sync, streaming deltas, usage, plan/tool updates, and inline approval/question prompts).
 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
@@ -74,7 +74,7 @@ Defines the shared TypeScript contract between the extension host and the `promp
 | `ToolCallViewModel` | interface | `src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts`, `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`, `src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
 | `ToolApprovalViewModel` | interface | `src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
 | `AgentQuestionViewModel` | interface | `src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
-| `TurnUsageSnapshot` | interface | _local / re-exported_ |
+| `TurnUsageSnapshot` | interface | `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` |
 | `HarnessStateSnapshot` | interface | `src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts`, `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`, `src/ui/sidePanel/components/promptInput/client/state/composerState.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
 | `PromptOptionItem` | interface | `src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts`, `src/ui/sidePanel/components/promptInput/markup.ts` |
 | `PromptHeaderHint` | interface | _local / re-exported_ |
@@ -100,7 +100,7 @@ Defines the shared TypeScript contract between the extension host and the `promp
 |---|---|---|
 | `webview -> host` | `ready`, `sendMessage`, `optionAction`, `removeChatSelection`, `openSelection` | Chat composer & line selections |
 | `webview -> host` | `searchContext`, `attachContextItem`, `attachDroppedUris`, `openAddContextPicker`, `removeContextItem`, `clearContextItems`, `openContextItem`, `openExternalUrl`, `attachImageData` | Context mentions, tray, link navigation & image attachments |
-| `webview -> host` | `selectHarness`, `testHarnessConnection`, `refreshHarnesses`, `setHarnessOption`, `cancelActiveTurn`, `triggerHarnessLogin`, `resolveToolApproval`, `resolveAgentQuestion`, `openDiffPreview`, `runArenaCompare` | Agent harness lifecycle, approvals & turns |
+| `webview -> host` | `selectHarness`, `testHarnessConnection`, `refreshHarnesses`, `setHarnessOption`, `cancelActiveTurn`, `triggerHarnessLogin`, `resolveToolApproval`, `resolveAgentQuestion`, `openDiffPreview`, `runArenaCompare`, `downloadHarnessResponse`, `openHarnessResponseInEditor` | Agent harness lifecycle, approvals, turns & response export |
 | `host -> webview` | `syncMessages`, `messageAdded`, `updateConfig`, `syncChatSelections`, `syncAttachedContext`, `contextSearchResults`, `contextItemAttached` | Chat history, config & context sync |
 | `host -> webview` | `syncHarnessState`, `turnStarted`, `assistantTextDelta`, `assistantThoughtDelta`, `turnUsageUpdated`, `turnCompleted`, `turnPlanUpdated`, `toolCallUpdated`, `toolApprovalRequested`, `agentQuestionRequested` | Harness state & streaming turn events |
 

@@ -51,6 +51,18 @@ export {
 	type ReadFilesGroupController,
 } from './readFilesGroupComponent';
 export {
+	renderResponseExportActions,
+	type ResponseExportOptions,
+} from './responseExportComponent';
+export {
 	renderResponseFooter,
 	type ResponseFooterOptions,
 } from './responseFooterComponent';
+export {
+	formatCompactTokens,
+	formatDurationMs,
+	formatShortTime,
+	renderResponseMetrics,
+	type ResponseMetricsData,
+	type ResponseMetricsElements,
+} from './responseMetricsComponent';

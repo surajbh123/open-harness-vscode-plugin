@@ -6,7 +6,7 @@ domain: side-panel
 tier: minimal
 status: active
 stability: internal
-summary: Browser barrel re-exporting harnessOutput Markdown parser, streaming renderer, code block, file link, reasoning, grouped read-files, and response footer components.
+summary: Browser barrel re-exporting harnessOutput Markdown parser, streaming renderer, code block, file link, reasoning, grouped read-files, and modular response footer/export/metrics components.
 keywords: [harness-output, barrel, markdown, streaming, webview-ui]
 # --- Auto-managed by docs:sync (do not edit manually) ---
 exports:
@@ -46,8 +46,16 @@ exports:
   - createReadFilesGroup
   - isGroupableReadToolCall
   - ReadFilesGroupController
+  - renderResponseExportActions
+  - ResponseExportOptions
   - renderResponseFooter
   - ResponseFooterOptions
+  - formatCompactTokens
+  - formatDurationMs
+  - formatShortTime
+  - renderResponseMetrics
+  - ResponseMetricsData
+  - ResponseMetricsElements
 depends_on:
   - src/ui/sidePanel/components/harnessOutput/client/blockRegistry.ts
   - src/ui/sidePanel/components/harnessOutput/client/codeBlockComponent.ts
@@ -57,11 +65,13 @@ depends_on:
   - src/ui/sidePanel/components/harnessOutput/client/outputNormalizer.ts
   - src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts
   - src/ui/sidePanel/components/harnessOutput/client/reasoningComponent.ts
+  - src/ui/sidePanel/components/harnessOutput/client/responseExportComponent.ts
   - src/ui/sidePanel/components/harnessOutput/client/responseFooterComponent.ts
+  - src/ui/sidePanel/components/harnessOutput/client/responseMetricsComponent.ts
 used_by:
   - src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts
-doc_hash: 53580d723bae
+doc_hash: 241f32a81872
 ---
 
 # `src/ui/sidePanel/components/harnessOutput/client/index.ts`
@@ -80,7 +90,9 @@ Central browser-bundle barrel exposing all `harnessOutput` webview UI components
 - From `src/ui/sidePanel/components/harnessOutput/client/outputNormalizer.ts`: `createStreamingOutputNormalizer`, `normalizeRawJsonResponse`, `splitEmbeddedThoughts`, `stripAnsiCodes`, `NormalizedStreamChunk`, `SplitEmbeddedThoughtsResult`, `StreamingOutputNormalizer`
 - From `src/ui/sidePanel/components/harnessOutput/client/reasoningComponent.ts`: `createReasoningBlock`, `ReasoningBlockController`
 - From `src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts`: `createReadFilesGroup`, `isGroupableReadToolCall`, `ReadFilesGroupController`
+- From `src/ui/sidePanel/components/harnessOutput/client/responseExportComponent.ts`: `renderResponseExportActions`, `ResponseExportOptions`
 - From `src/ui/sidePanel/components/harnessOutput/client/responseFooterComponent.ts`: `renderResponseFooter`, `ResponseFooterOptions`
+- From `src/ui/sidePanel/components/harnessOutput/client/responseMetricsComponent.ts`: `formatCompactTokens`, `formatDurationMs`, `formatShortTime`, `renderResponseMetrics`, `ResponseMetricsData`, `ResponseMetricsElements`
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
@@ -94,5 +106,7 @@ Central browser-bundle barrel exposing all `harnessOutput` webview UI components
   - `src/ui/sidePanel/components/harnessOutput/client/outputNormalizer.ts` — `createStreamingOutputNormalizer`, `NormalizedStreamChunk`, `normalizeRawJsonResponse`, `splitEmbeddedThoughts`, `SplitEmbeddedThoughtsResult`, `StreamingOutputNormalizer`, `stripAnsiCodes`
   - `src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts` — `createReadFilesGroup`, `isGroupableReadToolCall`, `ReadFilesGroupController`
   - `src/ui/sidePanel/components/harnessOutput/client/reasoningComponent.ts` — `createReasoningBlock`, `ReasoningBlockController`
+  - `src/ui/sidePanel/components/harnessOutput/client/responseExportComponent.ts` — `renderResponseExportActions`, `ResponseExportOptions`
   - `src/ui/sidePanel/components/harnessOutput/client/responseFooterComponent.ts` — `renderResponseFooter`, `ResponseFooterOptions`
+  - `src/ui/sidePanel/components/harnessOutput/client/responseMetricsComponent.ts` — `formatCompactTokens`, `formatDurationMs`, `formatShortTime`, `renderResponseMetrics`, `ResponseMetricsData`, `ResponseMetricsElements`
 <!-- AUTO:DEPS:END -->

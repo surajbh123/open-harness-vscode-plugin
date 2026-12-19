@@ -251,6 +251,9 @@ declare global {
 				break;
 			}
 			case 'turnUsageUpdated': {
+				if (data.messageId) {
+					messageListController.updateTurnUsage(data.messageId, data.usage);
+				}
 				if (
 					data.usage.contextWindowUsed !== undefined &&
 					data.usage.contextWindowSize !== undefined

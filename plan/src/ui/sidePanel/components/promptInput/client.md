@@ -21,7 +21,7 @@ depends_on:
   - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
   - src/ui/sidePanel/components/promptInput/config.ts
 used_by: []
-doc_hash: 0632e011c473
+doc_hash: f964771a7ada
 ---
 
 # `src/ui/sidePanel/components/promptInput/client.ts`
@@ -41,7 +41,7 @@ Webview browser entry point bundled by `esbuild` into `dist/webview/promptInput/
 - **Controller wiring:** Instantiates `createComposerState`, `createOptionsController`, `createMessageListController`, `createMentionPickerController`, `createSlashPickerController`, `createTextareaController` (coordinating mention, dropdown, and slash keyboard hooks), and `attachContextDropZone`.
 - **Top-bar tab coordination:** Listens for `window` custom event `hk-topbar-tab-change` and toggles `#chat-view.is-hidden` only when `actionId === TOP_BAR_ITEM_IDS.BOOKMARKS && bookmarksMode === 'full'`, keeping Chat visible when Bookmarks is in split mode.
 - **Turn lifecycle state:** Updates `state.harness.activeTurn` on `turnStarted` and clears it on `turnCompleted` (only when `turnId` matches), refreshing `#send-button` Send/Stop state on `syncHarnessState`, `turnStarted`, and `turnCompleted`.
-- **Context window usage:** Translates `turnUsageUpdated` messages carrying `contextWindowUsed` and `contextWindowSize` into an `optionsController.applyHarnessState(...)` update so the context meter updates live mid-turn.
+- **Turn & context window usage:** Forwards `turnUsageUpdated` messages carrying `messageId` to `messageListController.updateTurnUsage()` (so per-message response footers capture live or late token/cost updates) and translates `contextWindowUsed` / `contextWindowSize` into an `optionsController.applyHarnessState(...)` update so the context meter updates live mid-turn.
 
 <!-- AUTO:REFS:START -->
 _No TypeScript exports._
@@ -78,7 +78,7 @@ _No TypeScript exports._
 | `host -> webview` | `turnStarted` | `{ messageId, turnId, harnessId, message? }` | Sets `state.harness.activeTurn`, calls `messageListController.handleTurnStarted()`, refreshes Send/Stop button |
 | `host -> webview` | `assistantTextDelta` | `{ messageId, delta }` | `messageListController.appendAssistantTextDelta()` |
 | `host -> webview` | `assistantThoughtDelta` | `{ messageId, delta }` | `messageListController.appendAssistantThoughtDelta()` |
-| `host -> webview` | `turnUsageUpdated` | `{ messageId?, usage }` | Updates `contextWindow` via `optionsController.applyHarnessState()` when `contextWindowUsed` and `contextWindowSize` are defined |
+| `host -> webview` | `turnUsageUpdated` | `{ messageId?, usage }` | Calls `messageListController.updateTurnUsage()` when `messageId` is present, and updates `contextWindow` via `optionsController.applyHarnessState()` when `contextWindowUsed` and `contextWindowSize` are defined |
 | `host -> webview` | `turnPlanUpdated` | `{ messageId, steps }` | `messageListController.updateTurnPlan()` |
 | `host -> webview` | `toolCallUpdated` | `{ messageId, toolCall }` | `messageListController.updateToolCall()` |
 | `host -> webview` | `toolApprovalRequested` | `{ messageId, request }` | `messageListController.showToolApproval()` |

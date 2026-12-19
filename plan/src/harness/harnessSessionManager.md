@@ -25,7 +25,7 @@ depends_on:
   - src/utils/logger/logger.ts
 used_by:
   - src/harness/index.ts
-doc_hash: 00092d6a8879
+doc_hash: 4fd1802b7fde
 ---
 
 # `src/harness/harnessSessionManager.ts`
@@ -62,7 +62,7 @@ SidePanel / HarnessController
 ### Behaviour & Side Effects
 - `setMcpServerProvider(provider?)`: Registers a callback queried during `ensureSession` whenever `capabilities.mcpServerInjection === true` so Zolari's local HTTP MCP server is injected into `startSession` / `resumeSession`.
 - `ensureSession(conversationId, requestedHarnessId?)`: Resolves target harness (explicit arg -> persisted thread `harnessId` -> first `'available'` cached probe -> first enabled config), connects/resumes/starts session, persists `{ harnessId, externalSessionId }` to `ConversationStore`, and applies configured `defaults` (`model`, `mode`, `effort`) via `setSessionOption`. Disposes subscription and adapter if setup fails partway.
-- `sendPrompt(conversationId, input, options?)`: Ensures a session, logs external attached folders via `extractAdditionalDirectories`, prepends and clears any pending cross-harness handoff digest on the wire turn (without altering UI message text), calls `adapter.sendTurn`, optionally creates a streaming assistant placeholder in `options.messageStore`, and tracks `activeTurn`.
+- `sendPrompt(conversationId, input, options?)`: Ensures a session, logs external attached folders via `extractAdditionalDirectories`, prepends and clears any pending cross-harness handoff digest on the wire turn (without altering UI message text), records `startedAt` and calls `adapter.sendTurn`, optionally creates a streaming assistant placeholder in `options.messageStore`, and tracks `activeTurn` (recording `firstTokenAt` on the first non-empty text or thought delta, merging `usage.updated` snapshots including `turnUsage`/`cumulativeUsage`/`costUsd`, backfilling `event.finalText` if streamed text was empty, and passing `{ completedAt, durationMs, firstTokenMs }` into `finalizeMessage` on `turn.completed`).
 - `respawnConversationSession(conversationId)`: Disposes the conversation's pooled process, calls `registry.reloadConfigs()`, and calls `ensureSession(conversationId, previousHarnessId)` so updated startup flags take effect and `resumeSession` reloads prior history when supported.
 - `restartAllSessions()`: Sequentially disposes every pooled session and re-runs `registry.discoverAll()`.
 - `runArenaCompare(options)` / `onArenaEvent(listener)`: Delegates parallel read-only 2-harness comparison runs and progress events to its owned `ArenaRunner`.

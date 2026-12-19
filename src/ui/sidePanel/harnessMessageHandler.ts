@@ -250,6 +250,14 @@ export class HarnessMessageHandler implements vscode.Disposable {
 				);
 				return true;
 			}
+			case 'downloadHarnessResponse': {
+				void this.handleDownloadHarnessResponse(message);
+				return true;
+			}
+			case 'openHarnessResponseInEditor': {
+				void this.handleOpenHarnessResponseInEditor(message);
+				return true;
+			}
 			default:
 				return false;
 		}
@@ -385,7 +393,8 @@ export class HarnessMessageHandler implements vscode.Disposable {
 			const finalized = this.deps.messageStore.finalizeMessage(
 				placeholder.id,
 				side.status,
-				side.errorMessage
+				side.errorMessage,
+				{ durationMs: side.durationMs }
 			);
 			await this.deps.conversationStore.upsertMessage(conversationId, finalized);
 			this.deps.postToWebview({
@@ -682,6 +691,117 @@ export class HarnessMessageHandler implements vscode.Disposable {
 			});
 			await vscode.window.showTextDocument(doc, { preview: true });
 		}
+	}
+
+	/**
+	 * Opens a native VS Code Save dialog and writes a completed assistant turn's raw
+	 * harness response as a UTF-8 `.txt` file.
+	 */
+	private async handleDownloadHarnessResponse(
+		message: Extract<WebviewToExtensionMessage, { type: 'downloadHarnessResponse' }>
+	): Promise<void> {
+		const stored = this.deps.messageStore.getMessageById(message.messageId);
+		const content = this.resolveRawResponseText(stored, message.fallbackText);
+		if (!content) {
+			vscode.window.showInformationMessage('No harness response content is available to save.');
+			return;
+		}
+
+		const harnessSlug = this.sanitizeFilenameSegment(
+			stored?.harnessId ?? message.harnessId ?? 'harness'
+		);
+		const stamp = this.formatFilenameTimestamp(stored?.completedAt ?? stored?.timestamp ?? Date.now());
+		const fileName = `zolari-${harnessSlug}-response-${stamp}.txt`;
+
+		const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri;
+		const defaultUri = workspaceRoot
+			? vscode.Uri.joinPath(workspaceRoot, fileName)
+			: vscode.Uri.file(fileName);
+
+		try {
+			const targetUri = await vscode.window.showSaveDialog({
+				defaultUri,
+				saveLabel: 'Save Response',
+				filters: {
+					'Text Files': ['txt'],
+					'Markdown Files': ['md'],
+					'All Files': ['*'],
+				},
+			});
+			if (!targetUri) {
+				return;
+			}
+			await vscode.workspace.fs.writeFile(targetUri, Buffer.from(content, 'utf8'));
+			const savedName = path.basename(targetUri.fsPath || targetUri.path);
+			const action = await vscode.window.showInformationMessage(
+				`Saved harness response to ${savedName}.`,
+				'Open File'
+			);
+			if (action === 'Open File') {
+				const doc = await vscode.workspace.openTextDocument(targetUri);
+				await vscode.window.showTextDocument(doc, { preview: false });
+			}
+		} catch (error) {
+			const errMsg = error instanceof Error ? error.message : String(error);
+			logger.warn(LOG_SCOPES.SIDE_PANEL, 'Failed to save harness response file', () => ({
+				messageId: message.messageId,
+				error: errMsg,
+			}));
+			vscode.window.showErrorMessage(`Failed to save harness response: ${errMsg}`);
+		}
+	}
+
+	/** Opens a completed assistant turn's raw harness response in an untitled VS Code editor tab. */
+	private async handleOpenHarnessResponseInEditor(
+		message: Extract<WebviewToExtensionMessage, { type: 'openHarnessResponseInEditor' }>
+	): Promise<void> {
+		const stored = this.deps.messageStore.getMessageById(message.messageId);
+		const content = this.resolveRawResponseText(stored, message.fallbackText);
+		if (!content) {
+			vscode.window.showInformationMessage('No harness response content is available to open.');
+			return;
+		}
+		try {
+			const doc = await vscode.workspace.openTextDocument({
+				language: 'plaintext',
+				content,
+			});
+			await vscode.window.showTextDocument(doc, { preview: true });
+		} catch (error) {
+			const errMsg = error instanceof Error ? error.message : String(error);
+			logger.warn(LOG_SCOPES.SIDE_PANEL, 'Failed to open harness response in editor', () => ({
+				messageId: message.messageId,
+				error: errMsg,
+			}));
+		}
+	}
+
+	/** Returns the unmodified raw harness response text, falling back to thoughts or error text if empty. */
+	private resolveRawResponseText(
+		stored: ChatMessage | undefined,
+		fallbackText?: string
+	): string {
+		const rawText = stored?.text || fallbackText || '';
+		if (rawText) {
+			return rawText;
+		}
+		if (stored?.thoughts) {
+			return stored.thoughts;
+		}
+		return stored?.errorMessage ?? '';
+	}
+
+	/** Sanitizes a harness identifier for safe cross-platform export filenames. */
+	private sanitizeFilenameSegment(raw: string): string {
+		const cleaned = raw.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
+		return cleaned || 'harness';
+	}
+
+	/** Formats an epoch timestamp as a compact `YYYYMMDD-HHMMSS` local filename stamp. */
+	private formatFilenameTimestamp(epochMs: number): string {
+		const d = new Date(epochMs);
+		const pad = (n: number): string => String(n).padStart(2, '0');
+		return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
 	}
 
 	/** Forwards normalized events emitted by {@link HarnessSessionManager} to the webview. */

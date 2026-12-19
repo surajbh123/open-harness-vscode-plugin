@@ -1,0 +1,122 @@
+import type { VsCodeWebviewApi } from '../../promptInput/client/state/composerState';
+import { copyTextToClipboard } from './codeBlockComponent';
+
+/** Input options for rendering per-response export and quick-action buttons. */
+export interface ResponseExportOptions {
+	messageId: string;
+	harnessId?: string;
+	getRawText: () => string;
+	hasExportableContent?: boolean;
+	icons: Readonly<Record<string, string>>;
+	vscode: VsCodeWebviewApi;
+}
+
+/** Sets button icon + label content safely without interpolating dynamic strings into HTML. */
+function setActionButtonContent(
+	button: HTMLButtonElement,
+	iconSvg: string | undefined,
+	label: string
+): void {
+	button.replaceChildren();
+	if (iconSvg) {
+		button.insertAdjacentHTML('beforeend', iconSvg);
+	}
+	const span = document.createElement('span');
+	span.textContent = label;
+	button.appendChild(span);
+}
+
+/**
+ * Renders the action buttons bar for a completed assistant response:
+ * 1-click Copy Markdown, Download raw harness response as a `.txt` file,
+ * and Open raw response directly in a VS Code editor tab.
+ */
+export function renderResponseExportActions(options: ResponseExportOptions): HTMLDivElement {
+	const actions = document.createElement('div');
+	actions.className = 'hk-response-footer-actions';
+
+	const hasText = options.hasExportableContent ?? options.getRawText().trim().length > 0;
+
+	// 1. Copy response text
+	const copyBtn = document.createElement('button');
+	copyBtn.type = 'button';
+	copyBtn.className = 'hk-response-action-btn';
+	copyBtn.title = 'Copy response to clipboard';
+	copyBtn.disabled = !hasText;
+	setActionButtonContent(copyBtn, options.icons.copy, 'Copy');
+
+	let copyResetTimer: number | undefined;
+	copyBtn.addEventListener('click', () => {
+		const raw = options.getRawText();
+		if (!raw) {
+			return;
+		}
+		void copyTextToClipboard(raw).then((ok) => {
+			if (!ok) {
+				return;
+			}
+			copyBtn.classList.add('is-copied');
+			setActionButtonContent(copyBtn, options.icons.check, 'Copied');
+
+			if (copyResetTimer !== undefined) {
+				window.clearTimeout(copyResetTimer);
+			}
+			copyResetTimer = window.setTimeout(() => {
+				copyBtn.classList.remove('is-copied');
+				setActionButtonContent(copyBtn, options.icons.copy, 'Copy');
+				copyResetTimer = undefined;
+			}, 1600);
+		});
+	});
+	actions.appendChild(copyBtn);
+
+	// 2. Download raw harness response as .txt via extension host Save dialog
+	const downloadBtn = document.createElement('button');
+	downloadBtn.type = 'button';
+	downloadBtn.className = 'hk-response-action-btn';
+	downloadBtn.title = 'Download raw harness response as .txt file';
+	downloadBtn.disabled = !hasText;
+	setActionButtonContent(downloadBtn, options.icons.download, 'Download .txt');
+
+	let downloadResetTimer: number | undefined;
+	downloadBtn.addEventListener('click', () => {
+		const raw = options.getRawText();
+		options.vscode.postMessage({
+			type: 'downloadHarnessResponse',
+			messageId: options.messageId,
+			...(raw ? { fallbackText: raw } : {}),
+			...(options.harnessId ? { harnessId: options.harnessId } : {}),
+		});
+		downloadBtn.classList.add('is-triggered');
+		setActionButtonContent(downloadBtn, options.icons.check, 'Save…');
+		if (downloadResetTimer !== undefined) {
+			window.clearTimeout(downloadResetTimer);
+		}
+		downloadResetTimer = window.setTimeout(() => {
+			downloadBtn.classList.remove('is-triggered');
+			setActionButtonContent(downloadBtn, options.icons.download, 'Download .txt');
+			downloadResetTimer = undefined;
+		}, 1200);
+	});
+	actions.appendChild(downloadBtn);
+
+	// 3. Open raw harness response in an untitled VS Code editor tab
+	const openRawBtn = document.createElement('button');
+	openRawBtn.type = 'button';
+	openRawBtn.className = 'hk-response-action-btn hk-response-action-btn--icon-label';
+	openRawBtn.title = 'Open raw harness response in editor';
+	openRawBtn.disabled = !hasText;
+	setActionButtonContent(openRawBtn, options.icons['file-text'] ?? options.icons.file, 'Raw');
+	openRawBtn.addEventListener('click', () => {
+		const raw = options.getRawText();
+		options.vscode.postMessage({
+			type: 'openHarnessResponseInEditor',
+			messageId: options.messageId,
+			...(raw ? { fallbackText: raw } : {}),
+			...(options.harnessId ? { harnessId: options.harnessId } : {}),
+		});
+	});
+	actions.appendChild(openRawBtn);
+
+	return actions;
+}

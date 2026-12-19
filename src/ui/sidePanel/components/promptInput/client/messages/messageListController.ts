@@ -8,6 +8,7 @@ import type {
 	HarnessStateSnapshot,
 	ToolApprovalViewModel,
 	ToolCallViewModel,
+	TurnUsageSnapshot,
 } from '../../config';
 import type { ComposerState, VsCodeWebviewApi } from '../state/composerState';
 import {
@@ -21,6 +22,7 @@ import {
 	renderAssistantTurnElement,
 	renderHarnessAuthBanner,
 	updateAssistantTurnPlan,
+	updateAssistantTurnUsage,
 } from './assistantTurnRenderer';
 import { renderMessageTextWithInlineRefs } from './inlineRefsRenderer';
 import {
@@ -43,6 +45,7 @@ export interface MessageListController {
 	appendAssistantThoughtDelta(messageId: string, delta: string): void;
 	updateTurnPlan(messageId: string, steps: ReadonlyArray<{ title: string; status: string }>): void;
 	updateToolCall(messageId: string, toolCall: ToolCallViewModel): void;
+	updateTurnUsage(messageId: string, usage: TurnUsageSnapshot): void;
 	showToolApproval(messageId: string, request: ToolApprovalViewModel): void;
 	showAgentQuestion(messageId: string, request: AgentQuestionViewModel): void;
 	completeAssistantTurn(
@@ -280,6 +283,15 @@ export function createMessageListController(
 		scrollToBottom();
 	}
 
+	/** Updates live or late-arriving token/cost usage metrics on the matching assistant bubble. */
+	function updateTurnUsage(messageId: string, usage: TurnUsageSnapshot): void {
+		const bubble = findMessageElement(messageId);
+		if (!bubble) {
+			return;
+		}
+		updateAssistantTurnUsage(bubble, usage, state, vscode);
+	}
+
 	/** Appends an inline cooperative tool-approval card inside the matching assistant bubble. */
 	function showToolApproval(messageId: string, request: ToolApprovalViewModel): void {
 		const target = findMessageElement(messageId) ?? messageListEl;
@@ -348,6 +360,7 @@ export function createMessageListController(
 		appendAssistantThoughtDelta,
 		updateTurnPlan,
 		updateToolCall,
+		updateTurnUsage,
 		showToolApproval,
 		showAgentQuestion,
 		completeAssistantTurn,

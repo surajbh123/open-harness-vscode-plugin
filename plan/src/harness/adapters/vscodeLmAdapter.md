@@ -20,7 +20,7 @@ depends_on:
 used_by:
   - src/harness/harnessRegistry.ts
   - src/harness/index.ts
-doc_hash: 1356937d4aa9
+doc_hash: 0def145c6f4d
 ---
 
 # `src/harness/adapters/vscodeLmAdapter.ts`
@@ -79,12 +79,12 @@ Zero-CLI fallback harness adapter implementing `IHarnessAdapter` via VS Code's b
 
 ## Performance & Async Behaviour
 - `sendTurn()` returns `{ turnId }` immediately while `streamResponse()` iterates `for await (const chunk of response.text)` asynchronously.
-- Context window usage emitted on `usage.updated` is approximated as `Math.min(maxInputTokens, Math.ceil(fullText.length / 4))` against `model.maxInputTokens`.
+- `usage.updated` computes `turnUsage` (`inputTokens`, `outputTokens`) and `contextWindow` via `model.countTokens()` (with a deterministic `Math.ceil(text.length / 4)` fallback when unavailable).
 
 ## Invariants & Gotchas
 - **Single active turn per adapter instance:** Only one `activeCts` is tracked on the adapter; starting a second concurrent turn without cancelling the first would overwrite `activeCts`.
 - **No disk session resume:** `history` lives purely in memory and resets on every `startSession()` or `dispose()` call (`sessionResume` capability is `false`).
-- **Approximate token metric:** `usage.updated` estimates used tokens from `fullText.length / 4` (assistant response only) because `vscode.lm` does not expose exact prompt/completion token counts on the response stream.
+- **Token counting fallback:** `safeCountTokens()` uses `model.countTokens()` for both prompt and completion text, falling back to `Math.ceil(text.length / 4)` if a provider omits or rejects token counting.
 
 ## Change Coupling
 - **Code siblings:** Implements `IHarnessAdapter` from `src/harness/harnessTypes.ts` and is instantiated by `HarnessRegistry` (`src/harness/harnessRegistry.ts`) for `protocol: 'vscode-lm'`.

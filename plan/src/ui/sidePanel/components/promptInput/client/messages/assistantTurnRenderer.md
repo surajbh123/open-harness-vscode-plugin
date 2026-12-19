@@ -13,6 +13,7 @@ exports:
   - renderAssistantTurnElement
   - appendAssistantTurnTextDelta
   - appendAssistantTurnThoughtDelta
+  - updateAssistantTurnUsage
   - updateAssistantTurnPlan
   - markAssistantTurnThinking
   - finalizeAssistantTurnElement
@@ -27,7 +28,7 @@ depends_on:
 used_by:
   - src/ui/sidePanel/components/promptInput/client/messages/index.ts
   - src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts
-doc_hash: 7cd0a291c64d
+doc_hash: 447d5814e93e
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts`
@@ -51,12 +52,13 @@ Builds and incrementally mutates assistant chat turn bubbles (`role === 'assista
 
 ## Public Contract & References
 ### Behaviour & Side Effects
-- `renderAssistantTurnElement(message, state, vscode)`: Creates `.hk-message-item.hk-message-item--assistant` (`dataset.messageId = message.id`), resolves the harness display name from `state.harness.availableHarnesses` (falling back to `harnessId` or `'Assistant'`), renders optional `modelId`, splits any embedded `<think>` tags from `message.text` via `splitEmbeddedThoughts`, binds `createStreamingMarkdownController` onto `.hk-assistant-body.hk-md-root` (or `'Waiting for response…'` placeholder when streaming with empty text), and hydrates combined `thoughts` via `createReasoningBlock`, `planSteps`, `toolCalls` (with bounded `inputPreview`/`outputPreview`), `errorMessage`, `references`, and completed `renderResponseFooter`.
-- `appendAssistantTurnTextDelta(bubbleEl, delta, state, vscode)`: Passes `delta` through a per-bubble `StreamingOutputNormalizer` (stripping ANSI codes and routing embedded `<think>`/`<thinking>`/`<thought>` chunks into `ReasoningBlock`), removes `.hk-assistant-placeholder`, settles any active Reasoning accordion once prose arrives, appends visible text via `StreamingMarkdownController`, and sets the status indicator to `Streaming…`.
-- `appendAssistantTurnThoughtDelta(bubbleEl, delta, state, vscode)`: Lazily inserts a `ReasoningBlockController` above `.hk-plan-checklist` / `.hk-tool-list` / `.hk-assistant-body`, appends `delta` as streaming Markdown, and marks status as `Thinking…` when already streaming.
+- `renderAssistantTurnElement(message, state, vscode)`: Creates `.hk-message-item.hk-message-item--assistant` (`dataset.messageId = message.id`), records per-bubble turn metadata (`BubbleTurnMeta`: timestamps, timing, raw text, usage, harness/model, tool count) in `turnMetaByBubble`, resolves the harness display name from `state.harness.availableHarnesses` (falling back to `harnessId` or `'Assistant'`), renders optional `modelId`, splits any embedded `<think>` tags from `message.text` via `splitEmbeddedThoughts`, binds `createStreamingMarkdownController` onto `.hk-assistant-body.hk-md-root` (or `'Waiting for response…'` placeholder when streaming with empty text), and hydrates combined `thoughts` via `createReasoningBlock`, `planSteps`, `toolCalls` (with bounded `inputPreview`/`outputPreview`), `errorMessage`, `references`, and the completed `renderResponseFooter` for every non-streaming assistant message.
+- `appendAssistantTurnTextDelta(bubbleEl, delta, state, vscode)`: Captures raw text and first-token timestamp in `turnMetaByBubble`, passes `delta` through a per-bubble `StreamingOutputNormalizer` (stripping ANSI codes and routing embedded `<think>`/`<thinking>`/`<thought>` chunks into `ReasoningBlock`), removes `.hk-assistant-placeholder`, settles any active Reasoning accordion once prose arrives, appends visible text via `StreamingMarkdownController`, and sets the status indicator to `Streaming…`.
+- `appendAssistantTurnThoughtDelta(bubbleEl, delta, state, vscode)`: Records first-token timestamp and `hasThoughts` in `turnMetaByBubble`, lazily inserts a `ReasoningBlockController` above `.hk-plan-checklist` / `.hk-tool-list` / `.hk-assistant-body`, appends `delta` as streaming Markdown, and marks status as `Thinking…` when already streaming.
+- `updateAssistantTurnUsage(bubbleEl, usage, state, vscode)`: Merges live or late-arriving `TurnUsageSnapshot` token/cost metrics into `turnMetaByBubble` and refreshes `.hk-response-footer` immediately if the turn is already finalized.
 - `updateAssistantTurnPlan(bubbleEl, steps)`: Removes `.hk-plan-checklist` when `steps` is empty; otherwise replaces it in place (or inserts before `.hk-assistant-body`) with normalized status rows (`✓` for `completed`/`done`, `▸` for `in_progress`, `○` otherwise).
 - `markAssistantTurnThinking(bubbleEl)`: Sets `.hk-assistant-status` directly to `streaming` + `Thinking…`.
-- `finalizeAssistantTurnElement(bubbleEl, status, finalMessage, errorMessage, state, vscode)`: Flushes any buffered `StreamingOutputNormalizer` text/thought tail, applies terminal status, settles any active Reasoning accordion (hydrating embedded thoughts if needed), strips `.hk-assistant-placeholder`, finalizes `StreamingMarkdownController` against stripped visible text, creates or updates `.hk-assistant-error`, deduplicates `.hk-message-ref-rows--action` quick-action rows, and upserts `.hk-response-footer` (Copy Markdown + usage summary).
+- `finalizeAssistantTurnElement(bubbleEl, status, finalMessage, errorMessage, state, vscode)`: Flushes any buffered `StreamingOutputNormalizer` text/thought tail, applies terminal status, settles any active Reasoning accordion (hydrating embedded thoughts if needed), strips `.hk-assistant-placeholder`, finalizes `StreamingMarkdownController` against stripped visible text, creates or updates `.hk-assistant-error`, deduplicates `.hk-message-ref-rows--action` quick-action rows, reconciles final raw text/usage/timing metadata into `turnMetaByBubble`, and upserts `.hk-response-footer` (Copy, Download `.txt`, Open Raw, and expandable telemetry details) on every finished assistant turn.
 - `renderHarnessAuthBanner(snapshot, state, vscode)`: Builds `.hk-auth-banner` (`dataset.authBanner = 'true'`) listing buttons for `snapshot.authMethods` (or a default `terminal-login` button) that post `triggerHarnessLogin`.
 
 <!-- AUTO:REFS:START -->
@@ -65,6 +67,7 @@ Builds and incrementally mutates assistant chat turn bubbles (`role === 'assista
 | `renderAssistantTurnElement` | `(message: UserMessage, state: ComposerState, vscode: VsCodeWebviewApi) -> HTMLDivElement` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`appendMessage()`) |
 | `appendAssistantTurnTextDelta` | `(bubbleEl: HTMLElement, delta: string, state: ComposerState, vscode: VsCodeWebviewApi) -> void` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`appendAssistantTextDelta()`) |
 | `appendAssistantTurnThoughtDelta` | `(bubbleEl: HTMLElement, delta: string, state: ComposerState, vscode: VsCodeWebviewApi) -> void` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`appendAssistantThoughtDelta()`) |
+| `updateAssistantTurnUsage` | `(bubbleEl: HTMLElement, usage: TurnUsageSnapshot, state: ComposerState, vscode: VsCodeWebviewApi) -> void` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`updateTurnUsage()`) |
 | `updateAssistantTurnPlan` | `(bubbleEl: HTMLElement, steps: ...) -> void` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`updateTurnPlan()`) |
 | `markAssistantTurnThinking` | `(bubbleEl: HTMLElement) -> void` | _entry point / internal_ |
 | `finalizeAssistantTurnElement` | `(6 params) -> void` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`completeAssistantTurn()`) |
@@ -74,12 +77,12 @@ Builds and incrementally mutates assistant chat turn bubbles (`role === 'assista
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
 - **Internal dependencies:**
-  - `src/stateStore/messageStore.ts` — `ChatMessageStatus`, `UserMessage`
+  - `src/stateStore/messageStore.ts` — `ChatMessageStatus`, `MessageUsageRecord`, `UserMessage`
   - `src/ui/sidePanel/components/harnessOutput/client/index.ts` — `createReasoningBlock`, `createStreamingMarkdownController`, `createStreamingOutputNormalizer`, `ReasoningBlockController`, `renderResponseFooter`, `splitEmbeddedThoughts`, `StreamingMarkdownController`, `StreamingOutputNormalizer`
   - `src/ui/sidePanel/components/promptInput/client/messages/referenceRowsRenderer.ts` — `renderQuickActionRows`
   - `src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts` — `upsertToolCallCard`
   - `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` — `ComposerState`, `VsCodeWebviewApi`
-  - `src/ui/sidePanel/components/promptInput/config.ts` — `HarnessStateSnapshot`
+  - `src/ui/sidePanel/components/promptInput/config.ts` — `HarnessStateSnapshot`, `TurnUsageSnapshot`
 <!-- AUTO:DEPS:END -->
 
 - **State & Storage:** Reads `state.harness.availableHarnesses` and `state.icons`; mutates only the passed `bubbleEl` DOM subtree.

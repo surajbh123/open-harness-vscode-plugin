@@ -1,109 +1,68 @@
-import type { MessageUsageRecord } from '../../../../../stateStore/messageStore';
-import { copyTextToClipboard } from './codeBlockComponent';
+import type { ChatMessageStatus, MessageUsageRecord } from '../../../../../stateStore/messageStore';
+import type { VsCodeWebviewApi } from '../../promptInput/client/state/composerState';
+import { renderResponseExportActions } from './responseExportComponent';
+import { renderResponseMetrics } from './responseMetricsComponent';
 
 /** Input options for building a completed assistant response footer bar. */
 export interface ResponseFooterOptions {
+	messageId: string;
+	harnessId?: string;
+	harnessName?: string;
+	modelId?: string;
+	status?: ChatMessageStatus;
 	getRawText: () => string;
+	hasExportableContent?: boolean;
 	usage?: MessageUsageRecord;
+	timestamp?: number;
+	completedAt?: number;
+	durationMs?: number;
+	firstTokenMs?: number;
+	toolCallCount?: number;
 	icons: Readonly<Record<string, string>>;
-}
-
-/** Formats token counts compactly (e.g., `1250` -> `1.3k`). */
-function formatCompactTokens(count: number): string {
-	if (count >= 1_000_000) {
-		return `${(count / 1_000_000).toFixed(1)}M`;
-	}
-	if (count >= 1_000) {
-		return `${(count / 1_000).toFixed(1)}k`;
-	}
-	return String(count);
-}
-
-/** Formats a compact token/cost summary string when turn usage metrics are present. */
-function formatUsageSummary(usage?: MessageUsageRecord): string {
-	if (!usage) {
-		return '';
-	}
-	const parts: string[] = [];
-	if (usage.inputTokens > 0) {
-		parts.push(`${formatCompactTokens(usage.inputTokens)} in`);
-	}
-	if (usage.outputTokens > 0) {
-		parts.push(`${formatCompactTokens(usage.outputTokens)} out`);
-	}
-	if (typeof usage.costUsd === 'number' && usage.costUsd > 0) {
-		parts.push(`$${usage.costUsd.toFixed(usage.costUsd < 0.01 ? 4 : 3)}`);
-	}
-	return parts.join(' · ');
+	vscode: VsCodeWebviewApi;
 }
 
 /**
- * Renders the subtle action and telemetry footer attached to completed assistant turns,
- * providing 1-click Copy Markdown with confirmation feedback and optional token/cost stats.
+ * Renders the modular action and telemetry footer attached to every completed assistant
+ * response, composing {@link renderResponseExportActions} (Copy, Download `.txt`, Open Raw)
+ * and {@link renderResponseMetrics} (duration, tokens spent, cost, tools, timestamp, and
+ * collapsible full-stats drawer).
  */
 export function renderResponseFooter(options: ResponseFooterOptions): HTMLDivElement {
 	const footer = document.createElement('div');
 	footer.className = 'hk-response-footer';
 
-	const left = document.createElement('div');
-	left.className = 'hk-response-footer-actions';
+	const bar = document.createElement('div');
+	bar.className = 'hk-response-footer-bar';
 
-	const copyBtn = document.createElement('button');
-	copyBtn.type = 'button';
-	copyBtn.className = 'hk-response-action-btn';
-	copyBtn.title = 'Copy response as Markdown';
-	if (options.icons.copy) {
-		copyBtn.insertAdjacentHTML('beforeend', options.icons.copy);
-	}
-	const copyText = document.createElement('span');
-	copyText.textContent = 'Copy';
-	copyBtn.appendChild(copyText);
-
-	let resetTimer: number | undefined;
-	copyBtn.addEventListener('click', () => {
-		const raw = options.getRawText();
-		if (!raw) {
-			return;
-		}
-		void copyTextToClipboard(raw).then((ok) => {
-			if (!ok) {
-				return;
-			}
-			copyBtn.classList.add('is-copied');
-			copyBtn.replaceChildren();
-			if (options.icons.check) {
-				copyBtn.insertAdjacentHTML('beforeend', options.icons.check);
-			}
-			const done = document.createElement('span');
-			done.textContent = 'Copied';
-			copyBtn.appendChild(done);
-
-			if (resetTimer !== undefined) {
-				window.clearTimeout(resetTimer);
-			}
-			resetTimer = window.setTimeout(() => {
-				copyBtn.classList.remove('is-copied');
-				copyBtn.replaceChildren();
-				if (options.icons.copy) {
-					copyBtn.insertAdjacentHTML('beforeend', options.icons.copy);
-				}
-				const again = document.createElement('span');
-				again.textContent = 'Copy';
-				copyBtn.appendChild(again);
-				resetTimer = undefined;
-			}, 1600);
-		});
+	const actionsEl = renderResponseExportActions({
+		messageId: options.messageId,
+		harnessId: options.harnessId,
+		getRawText: options.getRawText,
+		hasExportableContent: options.hasExportableContent,
+		icons: options.icons,
+		vscode: options.vscode,
 	});
-	left.appendChild(copyBtn);
-	footer.appendChild(left);
+	bar.appendChild(actionsEl);
 
-	const usageText = formatUsageSummary(options.usage);
-	if (usageText) {
-		const meta = document.createElement('span');
-		meta.className = 'hk-response-footer-meta';
-		meta.textContent = usageText;
-		footer.appendChild(meta);
-	}
+	const metrics = renderResponseMetrics({
+		harnessId: options.harnessId,
+		harnessName: options.harnessName,
+		modelId: options.modelId,
+		status: options.status,
+		usage: options.usage,
+		timestamp: options.timestamp,
+		completedAt: options.completedAt,
+		durationMs: options.durationMs,
+		firstTokenMs: options.firstTokenMs,
+		toolCallCount: options.toolCallCount,
+		getRawText: options.getRawText,
+		icons: options.icons,
+	});
+	bar.appendChild(metrics.summaryButton);
+
+	footer.appendChild(bar);
+	footer.appendChild(metrics.detailsPanel);
 
 	return footer;
 }

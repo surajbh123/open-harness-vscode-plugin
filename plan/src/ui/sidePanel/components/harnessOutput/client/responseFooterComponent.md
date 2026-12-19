@@ -6,28 +6,30 @@ domain: side-panel
 tier: standard
 status: active
 stability: internal
-summary: Renders the completed assistant response action footer with 1-click Copy Markdown feedback and compact token/cost usage stats.
-keywords: [response-footer, copy-markdown, usage-stats, assistant-turn, webview-ui]
+summary: Composes the completed assistant response footer from modular export actions and expandable per-message telemetry sub-components.
+keywords: [response-footer, copy-markdown, download-txt, usage-stats, response-time, assistant-turn, webview-ui]
 # --- Auto-managed by docs:sync (do not edit manually) ---
 exports:
   - ResponseFooterOptions
   - renderResponseFooter
 depends_on:
   - src/stateStore/messageStore.ts
-  - src/ui/sidePanel/components/harnessOutput/client/codeBlockComponent.ts
+  - src/ui/sidePanel/components/harnessOutput/client/responseExportComponent.ts
+  - src/ui/sidePanel/components/harnessOutput/client/responseMetricsComponent.ts
+  - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
 used_by:
   - src/ui/sidePanel/components/harnessOutput/client/index.ts
-doc_hash: 78d5bef8f57e
+doc_hash: dfbb10ec4f7d
 ---
 
 # `src/ui/sidePanel/components/harnessOutput/client/responseFooterComponent.ts`
 
 ## Purpose
-Attaches a lightweight footer bar to completed assistant turns so users can copy the full raw Markdown response in one click and view optional token/USD usage metrics.
+Attaches a modular action and telemetry footer bar to every completed assistant turn, composing `responseExportComponent` (Copy, Download raw `.txt`, Open Raw in Editor) and `responseMetricsComponent` (response time, tokens spent, USD cost, tool call count, completion clock time, expandable Response Details drawer, and Copy Stats).
 
 ## Public Contract & References
 ### Behaviour & Side Effects
-- `renderResponseFooter(options)`: Builds `.hk-response-footer` with a `Copy` button (reading `options.getRawText()`, copying via `copyTextToClipboard`, and showing `Copied` confirmation for 1.6 s) and a compact right-aligned usage summary (`in` / `out` / `$cost`) whenever non-zero usage metadata is available.
+- `renderResponseFooter(options)`: Builds `.hk-response-footer` with a top `.hk-response-footer-bar` combining `renderResponseExportActions(...)` on the left and `renderResponseMetrics(...).summaryButton` on the right, followed by the collapsible `.hk-response-details` telemetry panel below.
 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
@@ -39,6 +41,8 @@ Attaches a lightweight footer bar to completed assistant turns so users can copy
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
 - **Internal dependencies:**
-  - `src/stateStore/messageStore.ts` — `MessageUsageRecord`
-  - `src/ui/sidePanel/components/harnessOutput/client/codeBlockComponent.ts` — `copyTextToClipboard`
+  - `src/stateStore/messageStore.ts` — `ChatMessageStatus`, `MessageUsageRecord`
+  - `src/ui/sidePanel/components/harnessOutput/client/responseExportComponent.ts` — `renderResponseExportActions`
+  - `src/ui/sidePanel/components/harnessOutput/client/responseMetricsComponent.ts` — `renderResponseMetrics`
+  - `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` — `VsCodeWebviewApi`
 <!-- AUTO:DEPS:END -->

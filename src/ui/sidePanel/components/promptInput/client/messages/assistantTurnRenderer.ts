@@ -1,4 +1,8 @@
-import type { ChatMessageStatus, UserMessage } from '../../../../../../stateStore/messageStore';
+import type {
+	ChatMessageStatus,
+	MessageUsageRecord,
+	UserMessage,
+} from '../../../../../../stateStore/messageStore';
 import {
 	createReasoningBlock,
 	createStreamingMarkdownController,
@@ -9,14 +13,33 @@ import {
 	type StreamingMarkdownController,
 	type StreamingOutputNormalizer,
 } from '../../../harnessOutput/client';
-import type { HarnessStateSnapshot } from '../../config';
+import type { HarnessStateSnapshot, TurnUsageSnapshot } from '../../config';
 import type { ComposerState, VsCodeWebviewApi } from '../state/composerState';
 import { renderQuickActionRows } from './referenceRowsRenderer';
 import { upsertToolCallCard } from './toolCallCardRenderer';
 
+interface BubbleTurnMeta {
+	messageId: string;
+	harnessId?: string;
+	harnessName?: string;
+	modelId?: string;
+	status?: ChatMessageStatus;
+	startedAt: number;
+	firstTokenAt?: number;
+	completedAt?: number;
+	durationMs?: number;
+	firstTokenMs?: number;
+	usage?: MessageUsageRecord;
+	rawText?: string;
+	hasThoughts?: boolean;
+	errorMessage?: string;
+	toolCallCount?: number;
+}
+
 const bodyControllers = new WeakMap<HTMLElement, StreamingMarkdownController>();
 const reasoningControllers = new WeakMap<HTMLElement, ReasoningBlockController>();
 const streamNormalizers = new WeakMap<HTMLElement, StreamingOutputNormalizer>();
+const turnMetaByBubble = new WeakMap<HTMLElement, BubbleTurnMeta>();
 
 /** Serializes a persisted tool call input/output payload into a bounded string preview. */
 function serializePersistedToolPayload(payload: unknown): string | undefined {
@@ -144,19 +167,39 @@ function getOrCreateReasoningController(
 /** Appends or replaces the completed assistant response action/telemetry footer. */
 function upsertResponseFooter(
 	bubbleEl: HTMLElement,
+	meta: BubbleTurnMeta,
 	getRawText: () => string,
-	usage: UserMessage['usage'],
-	state: ComposerState
+	state: ComposerState,
+	vscode: VsCodeWebviewApi
 ): void {
 	const existing = bubbleEl.querySelector('.hk-response-footer');
-	if (!getRawText().trim()) {
-		existing?.remove();
-		return;
-	}
+	const raw = getRawText();
+	const hasExportableContent =
+		raw.trim().length > 0 || Boolean(meta.hasThoughts) || Boolean(meta.errorMessage);
+	const domToolCount = bubbleEl.querySelectorAll('.hk-tool-card, .hk-read-file-item').length;
+	const resolvedToolCount =
+		meta.toolCallCount !== undefined && meta.toolCallCount > 0
+			? meta.toolCallCount
+			: domToolCount > 0
+				? domToolCount
+				: undefined;
+
 	const footer = renderResponseFooter({
+		messageId: meta.messageId,
+		harnessId: meta.harnessId,
+		harnessName: meta.harnessName,
+		modelId: meta.modelId,
+		status: meta.status,
 		getRawText,
-		usage,
+		hasExportableContent,
+		usage: meta.usage,
+		timestamp: meta.startedAt,
+		completedAt: meta.completedAt,
+		durationMs: meta.durationMs,
+		firstTokenMs: meta.firstTokenMs,
+		toolCallCount: resolvedToolCount,
 		icons: state.icons,
+		vscode,
 	});
 	if (existing) {
 		existing.replaceWith(footer);
@@ -179,6 +222,25 @@ export function renderAssistantTurnElement(
 	item.className = 'hk-message-item hk-message-item--assistant';
 	item.dataset.messageId = message.id;
 
+	const harnessName = resolveHarnessName(state, message.harnessId);
+	const bubbleMeta: BubbleTurnMeta = {
+		messageId: message.id,
+		harnessId: message.harnessId,
+		harnessName,
+		modelId: message.modelId,
+		status: message.status,
+		startedAt: message.timestamp || Date.now(),
+		completedAt: message.completedAt,
+		durationMs: message.durationMs,
+		firstTokenMs: message.firstTokenMs,
+		usage: message.usage,
+		rawText: message.text,
+		hasThoughts: Boolean(message.thoughts?.trim()),
+		errorMessage: message.errorMessage,
+		toolCallCount: message.toolCalls?.length,
+	};
+	turnMetaByBubble.set(item, bubbleMeta);
+
 	const header = document.createElement('div');
 	header.className = 'hk-assistant-header';
 
@@ -187,7 +249,7 @@ export function renderAssistantTurnElement(
 
 	const badge = document.createElement('span');
 	badge.className = 'hk-assistant-badge';
-	badge.textContent = resolveHarnessName(state, message.harnessId);
+	badge.textContent = harnessName;
 	headerLeft.appendChild(badge);
 
 	if (message.modelId) {
@@ -270,12 +332,14 @@ export function renderAssistantTurnElement(
 		item.appendChild(renderQuickActionRows(message.references, state.icons, vscode));
 	}
 
-	if (message.status !== 'streaming' && displayBodyText.length > 0) {
+	if (message.status !== 'streaming') {
+		bubbleMeta.hasThoughts = combinedThoughts.length > 0;
 		upsertResponseFooter(
 			item,
-			() => bodyController?.getText() ?? displayBodyText,
-			message.usage,
-			state
+			bubbleMeta,
+			() => bubbleMeta.rawText || bodyController?.getText() || displayBodyText,
+			state,
+			vscode
 		);
 	}
 
@@ -292,6 +356,14 @@ export function appendAssistantTurnTextDelta(
 	const body = bubbleEl.querySelector<HTMLElement>('.hk-assistant-body');
 	if (!body) {
 		return;
+	}
+
+	const meta = turnMetaByBubble.get(bubbleEl);
+	if (meta && delta) {
+		if (meta.firstTokenAt === undefined) {
+			meta.firstTokenAt = Date.now();
+		}
+		meta.rawText = `${meta.rawText ?? ''}${delta}`;
 	}
 
 	const normalized = getOrCreateStreamNormalizer(bubbleEl).push(delta);
@@ -326,12 +398,62 @@ export function appendAssistantTurnThoughtDelta(
 	state: ComposerState,
 	vscode: VsCodeWebviewApi
 ): void {
+	const meta = turnMetaByBubble.get(bubbleEl);
+	if (meta && delta) {
+		if (meta.firstTokenAt === undefined) {
+			meta.firstTokenAt = Date.now();
+		}
+		meta.hasThoughts = true;
+	}
+
 	const reasoning = getOrCreateReasoningController(bubbleEl, state, vscode);
 	reasoning.appendDelta(delta);
 
 	const statusEl = bubbleEl.querySelector<HTMLElement>('.hk-assistant-status');
 	if (statusEl && statusEl.classList.contains('hk-assistant-status--streaming')) {
 		renderStatusIndicator(statusEl, 'streaming', true);
+	}
+}
+
+/** Records live or late-arriving token/cost usage on an assistant bubble and refreshes its footer once finalized. */
+export function updateAssistantTurnUsage(
+	bubbleEl: HTMLElement,
+	usage: TurnUsageSnapshot,
+	state: ComposerState,
+	vscode: VsCodeWebviewApi
+): void {
+	const meta = turnMetaByBubble.get(bubbleEl);
+	if (!meta) {
+		return;
+	}
+	const prev = meta.usage;
+	const merged: MessageUsageRecord = {
+		inputTokens: usage.inputTokens > 0 ? usage.inputTokens : (prev?.inputTokens ?? 0),
+		cachedInputTokens:
+			usage.cachedInputTokens > 0 ? usage.cachedInputTokens : (prev?.cachedInputTokens ?? 0),
+		outputTokens: usage.outputTokens > 0 ? usage.outputTokens : (prev?.outputTokens ?? 0),
+		...(usage.reasoningTokens !== undefined
+			? { reasoningTokens: usage.reasoningTokens }
+			: prev?.reasoningTokens !== undefined
+				? { reasoningTokens: prev.reasoningTokens }
+				: {}),
+		...(usage.costUsd !== undefined
+			? { costUsd: usage.costUsd }
+			: prev?.costUsd !== undefined
+				? { costUsd: prev.costUsd }
+				: {}),
+	};
+	meta.usage = merged;
+
+	if (meta.status && meta.status !== 'streaming') {
+		const bodyController = bodyControllers.get(bubbleEl);
+		upsertResponseFooter(
+			bubbleEl,
+			meta,
+			() => meta.rawText || bodyController?.getText() || '',
+			state,
+			vscode
+		);
 	}
 }
 
@@ -458,11 +580,48 @@ export function finalizeAssistantTurnElement(
 		}
 	}
 
+	const existingMeta = turnMetaByBubble.get(bubbleEl);
+	const completedAt = finalMessage?.completedAt ?? Date.now();
+	const startedAt = finalMessage?.timestamp ?? existingMeta?.startedAt ?? completedAt;
+	const durationMs =
+		finalMessage?.durationMs ??
+		existingMeta?.durationMs ??
+		Math.max(0, completedAt - startedAt);
+	const firstTokenMs =
+		finalMessage?.firstTokenMs ??
+		existingMeta?.firstTokenMs ??
+		(existingMeta?.firstTokenAt !== undefined
+			? Math.max(0, existingMeta.firstTokenAt - startedAt)
+			: undefined);
+	const mergedHarnessId = finalMessage?.harnessId ?? existingMeta?.harnessId;
+	const mergedMeta: BubbleTurnMeta = {
+		messageId: finalMessage?.id ?? existingMeta?.messageId ?? bubbleEl.dataset.messageId ?? '',
+		harnessId: mergedHarnessId,
+		harnessName: resolveHarnessName(state, mergedHarnessId),
+		modelId: finalMessage?.modelId ?? existingMeta?.modelId,
+		status,
+		startedAt,
+		firstTokenAt: existingMeta?.firstTokenAt,
+		completedAt,
+		durationMs,
+		firstTokenMs,
+		usage: finalMessage?.usage ?? existingMeta?.usage,
+		rawText: finalMessage?.text || existingMeta?.rawText || bodyController?.getText() || '',
+		hasThoughts:
+			Boolean(finalMessage?.thoughts?.trim()) ||
+			Boolean(splitFinal?.embeddedThoughts) ||
+			Boolean(existingMeta?.hasThoughts),
+		errorMessage: resolvedError,
+		toolCallCount: finalMessage?.toolCalls?.length ?? existingMeta?.toolCallCount,
+	};
+	turnMetaByBubble.set(bubbleEl, mergedMeta);
+
 	upsertResponseFooter(
 		bubbleEl,
-		() => bodyController?.getText() ?? finalMessage?.text ?? '',
-		finalMessage?.usage,
-		state
+		mergedMeta,
+		() => mergedMeta.rawText || bodyController?.getText() || '',
+		state,
+		vscode
 	);
 }
 

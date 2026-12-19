@@ -17,7 +17,8 @@ depends_on:
 used_by:
   - src/ui/sidePanel/components/harnessOutput/client/blockRegistry.ts
   - src/ui/sidePanel/components/harnessOutput/client/index.ts
-  - src/ui/sidePanel/components/harnessOutput/client/responseFooterComponent.ts
+  - src/ui/sidePanel/components/harnessOutput/client/responseExportComponent.ts
+  - src/ui/sidePanel/components/harnessOutput/client/responseMetricsComponent.ts
 doc_hash: 7a05c7251e6a
 ---
 
@@ -34,7 +35,7 @@ Provides the fenced code block card component and shared clipboard copy helper f
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
-| `copyTextToClipboard` | `(text: string) -> Promise<boolean>` | `src/ui/sidePanel/components/harnessOutput/client/responseFooterComponent.ts` (`renderResponseFooter()`); `src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts` (`renderToolCallCard()`) |
+| `copyTextToClipboard` | `(text: string) -> Promise<boolean>` | `src/ui/sidePanel/components/harnessOutput/client/responseExportComponent.ts` (`renderResponseExportActions()`); `src/ui/sidePanel/components/harnessOutput/client/responseMetricsComponent.ts` (`populateDetails()`); `src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts` (`renderToolCallCard()`) |
 | `renderCodeBlockComponent` | `(block: CodeBlockNode, icons: Readonly<Record<string, string>>) -> HTMLDivElement` | `src/ui/sidePanel/components/harnessOutput/client/blockRegistry.ts` (`createDefaultBlockRendererRegistry()`) |
 <!-- AUTO:REFS:END -->
 

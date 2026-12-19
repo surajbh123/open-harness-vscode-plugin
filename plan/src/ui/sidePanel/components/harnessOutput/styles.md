@@ -22,7 +22,7 @@ exports:
 depends_on: []
 used_by:
   - src/ui/sidePanel/components/harnessOutput/index.ts
-doc_hash: 9226800deafd
+doc_hash: 3892f431d766
 ---
 
 # `src/ui/sidePanel/components/harnessOutput/styles.ts`
@@ -36,7 +36,7 @@ Generates the `<link rel="stylesheet">` tag loading the `esbuild`-bundled `dist/
 - `styles/codeBlock.css`: Fenced code block cards (`.hk-md-codeblock`, language header, streaming state, Wrap/Copy buttons, CSP-safe syntax token colors, and diff `+`/`-`/`@@` line highlighting).
 - `styles/fileLink.css`: Inline clickable file link pills (`.hk-md-file-pill` with file icon and line-range badge) and external HTTP(S) link anchors (`.hk-md-link`).
 - `styles/reasoning.css`: Upgraded collapsible Reasoning/Thinking accordion (`.hk-reasoning`, rotating chevron, live thinking pulse, collapsed preview snippet, and Markdown body).
-- `styles/responseFooter.css`: Completed assistant turn footer bar (`.hk-response-footer`, Copy action, compact usage summary) and sticky floating Jump-to-Bottom button (`.hk-scroll-bottom-btn`).
+- `styles/responseFooter.css`: Completed assistant turn footer bar (`.hk-response-footer`, `.hk-response-footer-bar`, export action buttons, clickable `.hk-response-metrics-toggle` telemetry pills, expandable `.hk-response-details` stats grid) and sticky floating Jump-to-Bottom button (`.hk-scroll-bottom-btn`).
 - `styles/readFilesGroup.css`: Minimalistic borderless Read Files section (`.hk-read-group`, single-line header summary with inline status, bulleted `.hk-read-file-*` rows, and eye `View` links).
 
 ## Public Contract & References

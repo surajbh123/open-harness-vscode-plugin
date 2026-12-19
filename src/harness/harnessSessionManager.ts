@@ -43,6 +43,8 @@ interface ActiveTurnContext {
 	messageId?: string;
 	messageStore?: MessageStore;
 	toolCalls: Map<string, ToolCallRecord>;
+	startedAt: number;
+	firstTokenAt?: number;
 }
 
 /** Pending coalesced text/thought delta buffers for a conversation turn. */
@@ -340,6 +342,7 @@ export class HarnessSessionManager {
 			})
 		);
 
+		const turnStartedAt = Date.now();
 		const { turnId } = await pooled.adapter.sendTurn(pooled.sessionInfo.sessionId, wireInput);
 		let messageId: string | undefined;
 
@@ -358,6 +361,7 @@ export class HarnessSessionManager {
 			messageId,
 			messageStore: options?.messageStore,
 			toolCalls: new Map(),
+			startedAt: turnStartedAt,
 		};
 
 		return { turnId, messageId };
@@ -580,10 +584,27 @@ export class HarnessSessionManager {
 						toolCalls: [...activeTurn.toolCalls.values()],
 					});
 				}
-			} else if (event.type === 'usage.updated' && event.usage.turnUsage) {
-				activeTurn.messageStore.updateMessageTurnState(activeTurn.messageId, {
-					usage: event.usage.turnUsage,
-				});
+			} else if (event.type === 'usage.updated') {
+				const incoming = event.usage.turnUsage ?? event.usage.cumulativeUsage;
+				const existingUsage = activeTurn.messageStore.getMessageById(
+					activeTurn.messageId
+				)?.usage;
+				const mergedCostUsd =
+					event.usage.costUsd ?? incoming?.costUsd ?? existingUsage?.costUsd;
+				const mergedReasoning =
+					incoming?.reasoningTokens ?? existingUsage?.reasoningTokens;
+				if (incoming || mergedCostUsd !== undefined) {
+					activeTurn.messageStore.updateMessageTurnState(activeTurn.messageId, {
+						usage: {
+							inputTokens: incoming?.inputTokens ?? existingUsage?.inputTokens ?? 0,
+							cachedInputTokens:
+								incoming?.cachedInputTokens ?? existingUsage?.cachedInputTokens ?? 0,
+							outputTokens: incoming?.outputTokens ?? existingUsage?.outputTokens ?? 0,
+							...(mergedReasoning !== undefined ? { reasoningTokens: mergedReasoning } : {}),
+							...(mergedCostUsd !== undefined ? { costUsd: mergedCostUsd } : {}),
+						},
+					});
+				}
 			}
 		}
 
@@ -592,16 +613,31 @@ export class HarnessSessionManager {
 				| ReturnType<MessageStore['finalizeMessage']>
 				| undefined;
 			if (activeTurn?.messageStore && activeTurn.messageId) {
+				const existingMessage = activeTurn.messageStore.getMessageById(activeTurn.messageId);
+				if (event.finalText && existingMessage && existingMessage.text.length === 0) {
+					activeTurn.messageStore.appendMessageDelta(
+						activeTurn.messageId,
+						'text',
+						event.finalText
+					);
+				}
 				const finalStatus =
 					event.status === 'success'
 						? 'completed'
 						: event.status === 'cancelled'
 							? 'cancelled'
 							: 'error';
+				const completedAt = Date.now();
+				const durationMs = Math.max(0, completedAt - activeTurn.startedAt);
+				const firstTokenMs =
+					activeTurn.firstTokenAt !== undefined
+						? Math.max(0, activeTurn.firstTokenAt - activeTurn.startedAt)
+						: undefined;
 				finalizedMessage = activeTurn.messageStore.finalizeMessage(
 					activeTurn.messageId,
 					finalStatus,
-					event.error
+					event.error,
+					{ completedAt, durationMs, firstTokenMs }
 				);
 				void this.conversationStore.upsertMessage(pooled.conversationId, finalizedMessage);
 			}
@@ -657,6 +693,10 @@ export class HarnessSessionManager {
 				textDelta: '',
 				thoughtDelta: '',
 			};
+		}
+
+		if (event.delta && pooled.activeTurn && pooled.activeTurn.firstTokenAt === undefined) {
+			pooled.activeTurn.firstTokenAt = Date.now();
 		}
 
 		if (event.type === 'assistant.thought.delta') {

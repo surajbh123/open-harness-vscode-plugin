@@ -24,7 +24,7 @@ depends_on:
   - src/ui/sidePanel/components/promptInput/config.ts
 used_by:
   - src/ui/sidePanel/components/promptInput/client/messages/index.ts
-doc_hash: 90f3ffc6af01
+doc_hash: 202c29b1f635
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`
@@ -48,7 +48,7 @@ Owns all `#message-list` DOM lifecycle operations in the side-panel webview — 
 - `syncMessages(messages)`: Removes only `.hk-message-item` nodes (preserving `.hk-auth-banner` and `.hk-scroll-bottom-btn`), reveals `emptyState` when empty/undefined, otherwise appends every message in order and scrolls to bottom.
 - `handleTurnStarted(messageId, turnId, harnessId, placeholder?)`: Creates a streaming assistant placeholder `UserMessage` if `placeholder` is omitted, appends it via `appendMessage`, and force-scrolls to the new turn.
 - `appendAssistantTextDelta` / `appendAssistantThoughtDelta`: Locate the bubble by `dataset.messageId` (no-op if missing), forward `state` and `vscode` to `assistantTurnRenderer`, and schedule a post-frame `requestAnimationFrame` scroll sync when pinned to bottom.
-- `updateTurnPlan` / `updateToolCall`: Locate the bubble by `dataset.messageId`, delegate in-place DOM updates, and respect sticky scroll pin state.
+- `updateTurnPlan` / `updateToolCall` / `updateTurnUsage`: Locate the bubble by `dataset.messageId`, delegate in-place DOM or footer telemetry updates, and respect sticky scroll pin state.
 - `showToolApproval` / `showAgentQuestion`: Targets the matching assistant bubble or falls back to `messageListEl`, deduplicates via `CSS.escape(request.requestId)`, appends the card, and auto-scrolls.
 - `completeAssistantTurn(messageId, status, finalMessage?, errorMessage?)`: Finalizes the existing bubble in place via `finalizeAssistantTurnElement` (or appends `finalMessage` if no bubble exists) and auto-scrolls.
 - `syncAuthBanner(snapshot)`: Replaces any existing `.hk-auth-banner` using `renderHarnessAuthBanner`; when shown, hides `emptyState`, appends the banner at the bottom of `#message-list`, and auto-scrolls.
@@ -66,12 +66,12 @@ Owns all `#message-list` DOM lifecycle operations in the side-panel webview — 
   - `src/stateStore/context/contextTypes.ts` — `formatLineRange`, `getFileBaseName`
   - `src/stateStore/messageStore.ts` — `ChatMessageStatus`, `UserMessage`
   - `src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts` — `renderAgentQuestionCard`, `renderToolApprovalCard`
-  - `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts` — `appendAssistantTurnTextDelta`, `appendAssistantTurnThoughtDelta`, `finalizeAssistantTurnElement`, `renderAssistantTurnElement`, `renderHarnessAuthBanner`, `updateAssistantTurnPlan`
+  - `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts` — `appendAssistantTurnTextDelta`, `appendAssistantTurnThoughtDelta`, `finalizeAssistantTurnElement`, `renderAssistantTurnElement`, `renderHarnessAuthBanner`, `updateAssistantTurnPlan`, `updateAssistantTurnUsage`
   - `src/ui/sidePanel/components/promptInput/client/messages/inlineRefsRenderer.ts` — `renderMessageTextWithInlineRefs`
   - `src/ui/sidePanel/components/promptInput/client/messages/referenceRowsRenderer.ts` — `renderQuickActionRows`, `renderUserContextRows`
   - `src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts` — `upsertToolCallCard`
   - `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` — `ComposerState`, `VsCodeWebviewApi`
-  - `src/ui/sidePanel/components/promptInput/config.ts` — `AgentQuestionViewModel`, `HarnessStateSnapshot`, `ToolApprovalViewModel`, `ToolCallViewModel`
+  - `src/ui/sidePanel/components/promptInput/config.ts` — `AgentQuestionViewModel`, `HarnessStateSnapshot`, `ToolApprovalViewModel`, `ToolCallViewModel`, `TurnUsageSnapshot`
 <!-- AUTO:DEPS:END -->
 
 - **State & Storage:** Reads `state.icons` and `state.harness` (via delegated renderers); maintains rendered state exclusively in the `#message-list` DOM (`dataset.messageId`, `data-approval-request-id`, `data-question-request-id`).

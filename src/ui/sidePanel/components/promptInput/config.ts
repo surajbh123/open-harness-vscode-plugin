@@ -285,6 +285,18 @@ export type WebviewToExtensionMessage =
 			leftHarnessId: string;
 			rightHarnessId: string;
 			text: string;
+	  }
+	| {
+			type: 'downloadHarnessResponse';
+			messageId: string;
+			fallbackText?: string;
+			harnessId?: string;
+	  }
+	| {
+			type: 'openHarnessResponseInEditor';
+			messageId: string;
+			fallbackText?: string;
+			harnessId?: string;
 	  };
 
 export type ExtensionToWebviewMessage =

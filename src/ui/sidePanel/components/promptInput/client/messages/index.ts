@@ -10,6 +10,7 @@ export {
 	renderAssistantTurnElement,
 	renderHarnessAuthBanner,
 	updateAssistantTurnPlan,
+	updateAssistantTurnUsage,
 } from './assistantTurnRenderer';
 export { renderMessageTextWithInlineRefs } from './inlineRefsRenderer';
 export {

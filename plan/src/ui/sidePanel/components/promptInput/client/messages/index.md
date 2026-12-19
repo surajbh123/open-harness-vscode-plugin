@@ -19,6 +19,7 @@ exports:
   - renderAssistantTurnElement
   - renderHarnessAuthBanner
   - updateAssistantTurnPlan
+  - updateAssistantTurnUsage
   - renderMessageTextWithInlineRefs
   - MessageListController
   - createMessageListController
@@ -35,7 +36,7 @@ depends_on:
   - src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts
 used_by:
   - src/ui/sidePanel/components/promptInput/client.ts
-doc_hash: 3c10c65b8698
+doc_hash: 0f407b8f0106
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/messages/index.ts`
@@ -48,7 +49,7 @@ Re-exports the `#message-list` webview rendering modules (approval/question card
 <!-- AUTO:REFS:START -->
 **Re-exports:**
 - From `src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts`: `renderAgentQuestionCard`, `renderToolApprovalCard`
-- From `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts`: `appendAssistantTurnTextDelta`, `appendAssistantTurnThoughtDelta`, `finalizeAssistantTurnElement`, `markAssistantTurnThinking`, `renderAssistantTurnElement`, `renderHarnessAuthBanner`, `updateAssistantTurnPlan`
+- From `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts`: `appendAssistantTurnTextDelta`, `appendAssistantTurnThoughtDelta`, `finalizeAssistantTurnElement`, `markAssistantTurnThinking`, `renderAssistantTurnElement`, `renderHarnessAuthBanner`, `updateAssistantTurnPlan`, `updateAssistantTurnUsage`
 - From `src/ui/sidePanel/components/promptInput/client/messages/inlineRefsRenderer.ts`: `renderMessageTextWithInlineRefs`
 - From `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`: `MessageListController`, `createMessageListController`
 - From `src/ui/sidePanel/components/promptInput/client/messages/referenceRowsRenderer.ts`: `renderQuickActionRows`, `renderUserContextRows`
@@ -59,7 +60,7 @@ Re-exports the `#message-list` webview rendering modules (approval/question card
 <!-- AUTO:DEPS:START -->
 - **Internal dependencies:**
   - `src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts` — `renderAgentQuestionCard`, `renderToolApprovalCard`
-  - `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts` — `appendAssistantTurnTextDelta`, `appendAssistantTurnThoughtDelta`, `finalizeAssistantTurnElement`, `markAssistantTurnThinking`, `renderAssistantTurnElement`, `renderHarnessAuthBanner`, `updateAssistantTurnPlan`
+  - `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts` — `appendAssistantTurnTextDelta`, `appendAssistantTurnThoughtDelta`, `finalizeAssistantTurnElement`, `markAssistantTurnThinking`, `renderAssistantTurnElement`, `renderHarnessAuthBanner`, `updateAssistantTurnPlan`, `updateAssistantTurnUsage`
   - `src/ui/sidePanel/components/promptInput/client/messages/inlineRefsRenderer.ts` — `renderMessageTextWithInlineRefs`
   - `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` — `createMessageListController`, `MessageListController`
   - `src/ui/sidePanel/components/promptInput/client/messages/referenceRowsRenderer.ts` — `renderQuickActionRows`, `renderUserContextRows`

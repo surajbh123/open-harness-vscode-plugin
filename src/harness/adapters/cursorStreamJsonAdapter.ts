@@ -351,6 +351,39 @@ export class CursorStreamJsonAdapter implements IHarnessAdapter {
 				this.sessionInfo = { ...this.sessionInfo, sessionId: frameSessionId };
 				this.emitSessionReady();
 			}
+			const usage = frame.usage as Record<string, unknown> | undefined;
+			const costUsd =
+				typeof frame.total_cost_usd === 'number'
+					? frame.total_cost_usd
+					: typeof frame.cost_usd === 'number'
+						? frame.cost_usd
+						: undefined;
+			if (usage || costUsd !== undefined) {
+				this.eventEmitter.fire({
+					type: 'usage.updated',
+					harnessId: this.id,
+					sessionId: frameSessionId,
+					turnId,
+					usage: {
+						...(usage
+							? {
+									turnUsage: {
+										inputTokens: Number(usage.input_tokens ?? usage.inputTokens ?? 0),
+										cachedInputTokens: Number(
+											usage.cache_read_input_tokens ??
+												usage.cached_input_tokens ??
+												usage.cachedInputTokens ??
+												0
+										),
+										outputTokens: Number(usage.output_tokens ?? usage.outputTokens ?? 0),
+										...(costUsd !== undefined ? { costUsd } : {}),
+									},
+								}
+							: {}),
+						...(costUsd !== undefined ? { costUsd } : {}),
+					},
+				});
+			}
 			const isError = frame.is_error === true || frame.subtype === 'error';
 			this.activeTurnId = undefined;
 			this.eventEmitter.fire({
