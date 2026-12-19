@@ -20,6 +20,7 @@ exports:
 depends_on:
   - src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts
   - src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts
+used_by_count: 1
 used_by:
   - src/ui/sidePanel/components/promptInput/client.ts
 doc_hash: 387926c65e5e
@@ -40,7 +41,7 @@ Barrel module re-exporting the composer toolbar options controller and prompt te
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts` — `createOptionsController`, `OptionsController`, `OptionsControllerElements`
   - `src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts` — `createTextareaController`, `TextareaController`, `TextareaDropdownHooks`, `TextareaMentionHooks`
 <!-- AUTO:DEPS:END -->

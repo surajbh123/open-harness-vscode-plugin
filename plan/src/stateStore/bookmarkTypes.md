@@ -14,15 +14,20 @@ exports:
   - BookmarkItem
   - TrashedBookmarkItem
   - BookmarkStoreSnapshot
-depends_on:
+depends_on: []
+type_depends_on:
   - src/stateStore/lineStore.ts
+used_by_count: 9
 used_by:
+  - src/harness/mcp/zolariIdeMcpServer.ts
   - src/stateStore/bookmarkStore.ts
   - src/ui/sidePanel/bookmarksMessageHandler.ts
   - src/ui/sidePanel/components/bookmarks/client/listRenderer.ts
   - src/ui/sidePanel/components/bookmarks/client/previewPane.ts
   - src/ui/sidePanel/components/bookmarks/client/state.ts
+  - src/ui/sidePanel/components/bookmarks/client/toolbarController.ts
   - src/ui/sidePanel/components/bookmarks/config.ts
+  - src/ui/sidePanel/sidePanelProvider.ts
 doc_hash: fee418d2ff4d
 ---
 
@@ -44,7 +49,8 @@ Defines the shared, browser-safe TypeScript interfaces (`BookmarkCategory`, `Boo
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:** None.
+- **Internal type-only dependencies:**
   - `src/stateStore/lineStore.ts` — `SelectedLineChunk`
 <!-- AUTO:DEPS:END -->
 

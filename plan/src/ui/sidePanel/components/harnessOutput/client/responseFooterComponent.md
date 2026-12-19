@@ -13,13 +13,16 @@ exports:
   - ResponseFooterOptions
   - renderResponseFooter
 depends_on:
-  - src/stateStore/messageStore.ts
   - src/ui/sidePanel/components/harnessOutput/client/responseExportComponent.ts
   - src/ui/sidePanel/components/harnessOutput/client/responseMetricsComponent.ts
+type_depends_on:
+  - src/stateStore/messageTypes.ts
   - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
+used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/harnessOutput/client/index.ts
-doc_hash: dfbb10ec4f7d
+  - src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts
+doc_hash: 48a045db0517
 ---
 
 # `src/ui/sidePanel/components/harnessOutput/client/responseFooterComponent.ts`
@@ -40,9 +43,10 @@ Attaches a modular action and telemetry footer bar to every completed assistant 
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
-  - `src/stateStore/messageStore.ts` — `ChatMessageStatus`, `MessageUsageRecord`
+- **Internal runtime dependencies:**
   - `src/ui/sidePanel/components/harnessOutput/client/responseExportComponent.ts` — `renderResponseExportActions`
   - `src/ui/sidePanel/components/harnessOutput/client/responseMetricsComponent.ts` — `renderResponseMetrics`
+- **Internal type-only dependencies:**
+  - `src/stateStore/messageTypes.ts` — `ChatMessageStatus`, `MessageUsageRecord`
   - `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` — `VsCodeWebviewApi`
 <!-- AUTO:DEPS:END -->

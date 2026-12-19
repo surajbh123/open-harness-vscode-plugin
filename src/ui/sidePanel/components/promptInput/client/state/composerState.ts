@@ -3,7 +3,7 @@ import type {
 	ContextSearchCandidate,
 	ContextTrigger,
 } from '../../../../../../stateStore/context/contextTypes';
-import type { PromptOptionValue } from '../../../../../../stateStore/messageStore';
+import type { PromptOptionValue } from '../../../../../../stateStore/messageTypes';
 import type {
 	ContextDisplayMode,
 	HarnessStateSnapshot,

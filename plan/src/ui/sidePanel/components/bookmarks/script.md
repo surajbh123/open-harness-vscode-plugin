@@ -13,8 +13,10 @@ exports:
   - getBookmarksScript
 depends_on:
   - src/ui/sidePanel/components/bookmarks/config.ts
+used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/bookmarks/index.ts
+  - src/ui/sidePanel/sidePanelProvider.ts
 doc_hash: 0227fab01e3f
 ---
 
@@ -31,12 +33,12 @@ Generates the nonce-protected inline bootstrap `<script>` (serializing initial `
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
-| `getBookmarksScript` | `(4 params) -> string` | `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.getHtmlForWebview()`) |
+| `getBookmarksScript` | `(webview, extensionUri, nonce, initialConfig?) -> string` | `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.getHtmlForWebview()`) |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/ui/sidePanel/components/bookmarks/config.ts` — `BookmarksConfig`, `DEFAULT_BOOKMARKS_CONFIG`
 - **External packages:** `vscode`
 <!-- AUTO:DEPS:END -->

@@ -14,8 +14,10 @@ exports:
   - AntigravityConversationPatch
   - AntigravityMetadataSyncOptions
   - AntigravityMetadataSync
-depends_on:
+depends_on: []
+type_depends_on:
   - src/harness/harnessDiagnosticsChannel.ts
+used_by_count: 1
 used_by:
   - src/harness/index.ts
 doc_hash: cd0fa2cbedf2
@@ -45,6 +47,7 @@ Optional Connect HTTP+JSON client for Antigravity's local Language Server `produ
 | `AntigravityConversationPatch` | interface | _local / re-exported_ |
 | `AntigravityMetadataSyncOptions` | interface | _local / re-exported_ |
 | `AntigravityMetadataSync` | class | _entry point / unused_ |
+| `.constructor` | `(diagnostics?: HarnessDiagnosticsChannel, options?: AntigravityMetadataSyncOptions)` | *constructed via `AntigravityMetadataSync`* |
 | `.isAvailable` | `() -> boolean` | _internal / unused_ |
 | `.listConversations` | `() -> Promise<AntigravityConversationMetadata[]>` | _internal / unused_ |
 | `.getConversation` | `(conversationId: string) -> Promise<AntigravityConversationMetadata \| undefined>` | _internal / unused_ |
@@ -54,7 +57,8 @@ Optional Connect HTTP+JSON client for Antigravity's local Language Server `produ
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:** None.
+- **Internal type-only dependencies:**
   - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`
 - **External packages:** `http`
 <!-- AUTO:DEPS:END -->

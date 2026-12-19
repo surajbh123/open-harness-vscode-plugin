@@ -13,12 +13,14 @@ exports:
   - renderMessageTextWithInlineRefs
 depends_on:
   - src/stateStore/context/contextTypes.ts
-  - src/stateStore/messageStore.ts
+type_depends_on:
+  - src/stateStore/messageTypes.ts
   - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
+used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/promptInput/client/messages/index.ts
   - src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts
-doc_hash: c064a45e383a
+doc_hash: 01e8004ea71c
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/messages/inlineRefsRenderer.ts`
@@ -41,14 +43,15 @@ Renders submitted `UserMessage.text` into a message bubble container using plain
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
-| `renderMessageTextWithInlineRefs` | `(4 params) -> void` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`appendMessage()`) |
+| `renderMessageTextWithInlineRefs` | `(container, message, icons, vscode) -> void` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`appendMessage()`) |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/stateStore/context/contextTypes.ts` — `ContextReference`, `formatLineRange`
-  - `src/stateStore/messageStore.ts` — `UserMessage`
+- **Internal type-only dependencies:**
+  - `src/stateStore/messageTypes.ts` — `UserMessage`
   - `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` — `VsCodeWebviewApi`
 <!-- AUTO:DEPS:END -->
 
@@ -68,5 +71,5 @@ Renders submitted `UserMessage.text` into a message bubble container using plain
 - **Label formatting by kind:** Folders display `ref.relativePath || ref.displayName`, line selections display `${ref.displayName} • ${formatLineRange(startLine, endLine)}`, and files display `ref.displayName`.
 
 ## Change Coupling
-- **Code siblings:** `UserMessage` shape in `src/stateStore/messageStore.ts`, `ContextReference` / `formatLineRange` in `src/stateStore/context/contextTypes.ts`, `openContextItem` message contract in `src/ui/sidePanel/components/promptInput/config.ts` and `src/ui/sidePanel/context/contextMessageHandler.ts`, and callers in `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`.
+- **Code siblings:** `UserMessage` shape in `src/stateStore/messageTypes.ts`, `ContextReference` / `formatLineRange` in `src/stateStore/context/contextTypes.ts`, `openContextItem` message contract in `src/ui/sidePanel/components/promptInput/config.ts` and `src/ui/sidePanel/context/contextMessageHandler.ts`, and callers in `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`.
 - **Companion assets:** `.hk-inline-ref`, `.hk-inline-ref--folder|--file|--lines`, `.hk-inline-ref-icon`, `.hk-inline-ref-label`, and `.hk-inline-ref-arrow` classes in `src/ui/sidePanel/components/promptInput/styles/messageRefs.css`.

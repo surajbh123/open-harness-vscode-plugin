@@ -17,7 +17,10 @@ depends_on:
   - src/ui/sidePanel/components/bookmarks/client/state.ts
   - src/ui/sidePanel/components/bookmarks/client/toolbarController.ts
   - src/ui/sidePanel/components/bookmarks/config.ts
-used_by: []
+used_by_count: 2
+used_by:
+  - src/ui/sidePanel/components/promptInput/client.ts
+  - src/ui/sidePanel/components/topBar/client.ts
 doc_hash: 8325aae2d3b4
 ---
 
@@ -57,7 +60,7 @@ _No TypeScript exports._
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `TOP_BAR_ITEM_IDS`
   - `src/ui/sidePanel/components/bookmarks/client/listRenderer.ts` — `createListRenderer`
   - `src/ui/sidePanel/components/bookmarks/client/previewPane.ts` — `createPreviewPane`

@@ -22,12 +22,18 @@ depends_on:
   - src/harness/adapters/codexAppServerAdapter.ts
   - src/harness/adapters/cursorStreamJsonAdapter.ts
   - src/harness/adapters/vscodeLmAdapter.ts
+type_depends_on:
   - src/harness/harnessDiagnosticsChannel.ts
   - src/harness/harnessTypes.ts
+used_by_count: 7
 used_by:
+  - src/extension.ts
   - src/harness/arenaRunner.ts
   - src/harness/harnessSessionManager.ts
   - src/harness/index.ts
+  - src/ui/sidePanel/harnessMessageHandler.ts
+  - src/ui/sidePanel/index.ts
+  - src/ui/sidePanel/sidePanelProvider.ts
 doc_hash: ebdaa9e72d11
 ---
 
@@ -69,6 +75,7 @@ Layer 1: BUILTIN_HARNESS_PRESETS (8 presets)
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `HarnessRegistry` | class | `src/extension.ts` (`activate()`); `src/harness/arenaRunner.ts` (`ArenaRunner`, `ArenaRunner.constructor()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager`, `HarnessSessionManager.constructor()`); `src/ui/sidePanel/harnessMessageHandler.ts`; `src/ui/sidePanel/index.ts`; `src/ui/sidePanel/sidePanelProvider.ts` |
+| `.constructor` | `(context: vscode.ExtensionContext, diagnostics: HarnessDiagnosticsChannel)` | *constructed via `HarnessRegistry`* |
 | `.reloadConfigs` | `() -> Promise<readonly ResolvedHarnessConfig[]>` | `src/extension.ts` (`activate()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.respawnConversationSession()`) |
 | `.getConfigs` | `() -> readonly ResolvedHarnessConfig[]` | `src/extension.ts` (`activate()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.pickDefaultHarnessId()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.buildHarnessSummaryList()`, `HarnessMessageHandler.resolveTargetHarnessId()`) |
 | `.getConfig` | `(harnessId: HarnessId) -> ResolvedHarnessConfig \| undefined` | `src/harness/arenaRunner.ts` (`ArenaRunner.runSingleSide()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.ensureSession()`, `HarnessSessionManager.touchIdleTimer()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.getHarnessDisplayName()`, `HarnessMessageHandler.handleTestHarnessConnection()`) |
@@ -80,7 +87,7 @@ Layer 1: BUILTIN_HARNESS_PRESETS (8 presets)
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `HARNESS_CONFIG`
   - `src/harness/adapters/acpHarnessAdapter.ts` — `AcpHarnessAdapter`
   - `src/harness/adapters/agyStreamJsonAdapter.ts` — `AgyStreamJsonAdapter`
@@ -88,6 +95,7 @@ Layer 1: BUILTIN_HARNESS_PRESETS (8 presets)
   - `src/harness/adapters/codexAppServerAdapter.ts` — `CodexAppServerAdapter`
   - `src/harness/adapters/cursorStreamJsonAdapter.ts` — `CursorStreamJsonAdapter`
   - `src/harness/adapters/vscodeLmAdapter.ts` — `VsCodeLmAdapter`
+- **Internal type-only dependencies:**
   - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`
   - `src/harness/harnessTypes.ts` — `HarnessConfigEntry`, `HarnessId`, `HarnessProbeResult`, `IHarnessAdapter`, `ResolvedHarnessConfig`
 - **External packages:** `crypto`, `fs/promises`, `path`, `vscode`

@@ -14,11 +14,13 @@ exports:
   - PreviewPaneController
   - createPreviewPane
 depends_on:
-  - src/stateStore/bookmarkTypes.ts
   - src/ui/sidePanel/components/bookmarks/client/formatters.ts
   - src/ui/sidePanel/components/bookmarks/client/state.ts
-  - src/ui/sidePanel/components/bookmarks/config.ts
   - src/ui/sidePanel/components/bookmarks/icons.ts
+type_depends_on:
+  - src/stateStore/bookmarkTypes.ts
+  - src/ui/sidePanel/components/bookmarks/config.ts
+used_by_count: 1
 used_by:
   - src/ui/sidePanel/components/bookmarks/client.ts
 doc_hash: e779c09999ba
@@ -49,12 +51,13 @@ Wires DOM listeners and renders the Full Mode bottom Code Preview Pane (`#bookma
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
-  - `src/stateStore/bookmarkTypes.ts` — `BookmarkItem`
+- **Internal runtime dependencies:**
   - `src/ui/sidePanel/components/bookmarks/client/formatters.ts` — `buildHighlightedCodeFragment`, `formatLineRange`, `getFileBaseName`
   - `src/ui/sidePanel/components/bookmarks/client/state.ts` — `BookmarksClientState`, `isTrashViewActive`
-  - `src/ui/sidePanel/components/bookmarks/config.ts` — `BookmarksWebviewToExtensionMessage`
   - `src/ui/sidePanel/components/bookmarks/icons.ts` — `BOOKMARKS_ICONS`
+- **Internal type-only dependencies:**
+  - `src/stateStore/bookmarkTypes.ts` — `BookmarkItem`
+  - `src/ui/sidePanel/components/bookmarks/config.ts` — `BookmarksWebviewToExtensionMessage`
 <!-- AUTO:DEPS:END -->
 
 - **DOM Element Contract:** Queries 11 IDs emitted by `src/ui/sidePanel/components/bookmarks/markup.ts` (`bookmarks-preview-pane`, `bookmarks-preview-title`, `bookmarks-preview-file`, `bookmarks-preview-range`, `bookmarks-preview-wrap-btn`, `bookmarks-preview-copy-btn`, `bookmarks-preview-code`, `bookmarks-preview-note-input`, `bookmarks-preview-open-btn`, `bookmarks-preview-send-btn`, `bookmarks-preview-send-label`).

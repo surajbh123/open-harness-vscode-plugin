@@ -20,10 +20,13 @@ depends_on:
   - src/ui/sidePanel/components/harnessOutput/client/fileLinkComponent.ts
   - src/ui/sidePanel/components/harnessOutput/client/markdownParser.ts
   - src/ui/sidePanel/components/harnessOutput/client/outputNormalizer.ts
+type_depends_on:
   - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
+used_by_count: 3
 used_by:
   - src/ui/sidePanel/components/harnessOutput/client/index.ts
   - src/ui/sidePanel/components/harnessOutput/client/reasoningComponent.ts
+  - src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts
 doc_hash: 63a111fbb927
 ---
 
@@ -53,11 +56,12 @@ Renders parsed `MarkdownBlock` and `MarkdownInlineNode` ASTs into pure DOM nodes
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/ui/sidePanel/components/harnessOutput/client/blockRegistry.ts` — `BlockRendererHelpers`, `BlockRendererRegistry`, `createDefaultBlockRendererRegistry`
   - `src/ui/sidePanel/components/harnessOutput/client/fileLinkComponent.ts` — `isSafeExternalHref`, `parseFileLinkTarget`, `parseInlineCodeFileRef`, `renderExternalLinkAnchor`, `renderFileLinkPill`
   - `src/ui/sidePanel/components/harnessOutput/client/markdownParser.ts` — `MarkdownBlock`, `MarkdownInlineNode`, `parseMarkdownBlocks`
   - `src/ui/sidePanel/components/harnessOutput/client/outputNormalizer.ts` — `normalizeRawJsonResponse`, `stripAnsiCodes`
+- **Internal type-only dependencies:**
   - `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` — `VsCodeWebviewApi`
 <!-- AUTO:DEPS:END -->
 

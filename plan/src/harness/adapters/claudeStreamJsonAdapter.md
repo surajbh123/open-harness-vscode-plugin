@@ -18,6 +18,7 @@ depends_on:
   - src/harness/harnessTypes.ts
   - src/harness/promptContextTranslator.ts
   - src/utils/logger/logger.ts
+used_by_count: 2
 used_by:
   - src/harness/harnessRegistry.ts
   - src/harness/index.ts
@@ -60,23 +61,27 @@ Native Anthropic Claude Code bidirectional NDJSON `stream-json` + control-protoc
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
-| `ClaudeStreamJsonAdapter` | class | `src/harness/harnessRegistry.ts` (`HarnessRegistry.instantiateAdapter()`) |
-| `.onEvent` | `(listener: (event: NormalizedHarnessEvent) => void) -> vscode.Disposable` | _internal / unused_ |
-| `.probe` | `() -> Promise<HarnessProbeResult>` | _internal / unused_ |
-| `.connect` | `(options: HarnessConnectOptions) -> Promise<HarnessCapabilities>` | _internal / unused_ |
-| `.startSession` | `(config: HarnessSessionConfig) -> Promise<HarnessSessionInfo>` | _internal / unused_ |
-| `.resumeSession` | `(sessionId: string, config: HarnessSessionConfig) -> Promise<HarnessSessionInfo>` | _internal / unused_ |
-| `.forkSession` | `(sessionId: string) -> Promise<HarnessSessionInfo>` | _internal / unused_ |
-| `.setSessionOption` | `(_sessionId: string, key: 'model' \| 'mode' \| 'effort' \| string, value: string \| boolean) -> Promise<void>` | _internal / unused_ |
-| `.sendTurn` | `(sessionId: string, input: NormalizedTurnInput) -> Promise<{ turnId: string }>` | _internal / unused_ |
-| `.cancelTurn` | `(_sessionId: string, _turnId?: string) -> Promise<void>` | _internal / unused_ |
-| `.resolveInteraction` | `(requestId: string, resolution: ApprovalResolution \| UserQuestionResolution) -> Promise<void>` | _internal / unused_ |
-| `.dispose` | `() -> Promise<void>` | _internal / unused_ |
+| `ClaudeStreamJsonAdapter` | class (implements `IHarnessAdapter`) | `src/harness/harnessRegistry.ts` (`HarnessRegistry.instantiateAdapter()`) |
+| `.constructor` | `(config: ResolvedHarnessConfig, diagnostics: HarnessDiagnosticsChannel)` | *constructed via `ClaudeStreamJsonAdapter`* |
+| `.id` | `readonly HarnessId` | *implements `IHarnessAdapter`* |
+| `.displayName` | `readonly string` | *implements `IHarnessAdapter`* |
+| `.protocol` | `readonly HarnessProtocol` | *implements `IHarnessAdapter`* |
+| `.onEvent` | `(listener: (event: NormalizedHarnessEvent) => void) -> vscode.Disposable` | *via `IHarnessAdapter`*: `src/harness/arenaRunner.ts` (`ArenaRunner.runSingleSide()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.ensureSession()`) |
+| `.probe` | `() -> Promise<HarnessProbeResult>` | *via `IHarnessAdapter`*: `src/harness/harnessRegistry.ts` (`HarnessRegistry.discoverAll()`) |
+| `.connect` | `(options: HarnessConnectOptions) -> Promise<HarnessCapabilities>` | *via `IHarnessAdapter`*: `src/harness/arenaRunner.ts` (`ArenaRunner.runSingleSide()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.ensureSession()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleTestHarnessConnection()`) |
+| `.startSession` | `(config: HarnessSessionConfig) -> Promise<HarnessSessionInfo>` | *via `IHarnessAdapter`*: `src/harness/arenaRunner.ts` (`ArenaRunner.runSingleSide()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.ensureSession()`) |
+| `.resumeSession` | `(sessionId: string, config: HarnessSessionConfig) -> Promise<HarnessSessionInfo>` | *via `IHarnessAdapter`*: `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.ensureSession()`) |
+| `.forkSession` | `(sessionId: string) -> Promise<HarnessSessionInfo>` | *implements `IHarnessAdapter`* |
+| `.setSessionOption` | `(_sessionId: string, key: 'model' \| 'mode' \| 'effort' \| string, value: string \| boolean) -> Promise<void>` | *via `IHarnessAdapter`*: `src/harness/arenaRunner.ts` (`ArenaRunner.runSingleSide()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.ensureSession()`, `HarnessSessionManager.setSessionOption()`) |
+| `.sendTurn` | `(sessionId: string, input: NormalizedTurnInput) -> Promise<{ turnId: string }>` | *via `IHarnessAdapter`*: `src/harness/arenaRunner.ts` (`ArenaRunner.runSingleSide()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.sendPrompt()`) |
+| `.cancelTurn` | `(_sessionId: string, _turnId?: string) -> Promise<void>` | *via `IHarnessAdapter`*: `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.cancelActiveTurn()`) |
+| `.resolveInteraction` | `(requestId: string, resolution: ApprovalResolution \| UserQuestionResolution) -> Promise<void>` | *via `IHarnessAdapter`*: `src/harness/arenaRunner.ts` (`ArenaRunner.runSingleSide()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.resolveInteraction()`) |
+| `.dispose` | `() -> Promise<void>` | *via `IHarnessAdapter`*: `src/harness/arenaRunner.ts` (`ArenaRunner.cancelAll()`, `ArenaRunner.runSingleSide()`); `src/harness/harnessRegistry.ts` (`HarnessRegistry.discoverAll()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.disposeConversationSession()`, `HarnessSessionManager.ensureSession()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleTestHarnessConnection()`) |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `LOG_SCOPES`
   - `src/harness/executableResolver.ts` — `buildSpawnEnv`, `buildSpawnSpec`, `probeCommandVersion`, `resolveExecutable`
   - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`, `redactPayload`

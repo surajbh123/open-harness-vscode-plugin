@@ -2,7 +2,7 @@ import {
 	formatLineRange,
 	getFileBaseName,
 } from '../../../../../../stateStore/context/contextTypes';
-import type { ChatMessageStatus, UserMessage } from '../../../../../../stateStore/messageStore';
+import type { ChatMessageStatus, UserMessage } from '../../../../../../stateStore/messageTypes';
 import type {
 	AgentQuestionViewModel,
 	HarnessStateSnapshot,

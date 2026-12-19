@@ -25,6 +25,7 @@ depends_on:
   - src/ui/launcher/index.ts
   - src/ui/sidePanel/index.ts
   - src/utils/logger/logger.ts
+used_by_count: 0
 used_by: []
 doc_hash: 380209544d79
 ---
@@ -52,7 +53,7 @@ Serves as the VS Code extension entry point (`activate` and `deactivate`), insta
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/chunkSelector/index.ts` — `registerChunkSelector`
   - `src/constants.ts` — `COMMANDS`, `LOG_SCOPES`, `UI_TEXT`
   - `src/harness/index.ts` — `HarnessDiagnosticsChannel`, `HarnessRegistry`, `HarnessSessionManager`, `ZolariIdeMcpServer`

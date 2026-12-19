@@ -12,9 +12,11 @@ keywords: [tool-approval, agent-question, cooperative-gate, webview-ui, resolve-
 exports:
   - renderToolApprovalCard
   - renderAgentQuestionCard
-depends_on:
+depends_on: []
+type_depends_on:
   - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
   - src/ui/sidePanel/components/promptInput/config.ts
+used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/promptInput/client/messages/index.ts
   - src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts
@@ -46,7 +48,8 @@ Renders inline cooperative tool-approval cards (`Allow Once`, `Allow for Session
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:** None.
+- **Internal type-only dependencies:**
   - `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` — `ComposerState`, `VsCodeWebviewApi`
   - `src/ui/sidePanel/components/promptInput/config.ts` — `AgentQuestionViewModel`, `ToolApprovalViewModel`
 <!-- AUTO:DEPS:END -->

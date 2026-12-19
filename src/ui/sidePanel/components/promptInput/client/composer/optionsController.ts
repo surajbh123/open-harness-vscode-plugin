@@ -1,5 +1,5 @@
 import { UI_TEXT } from '../../../../../../constants';
-import type { PromptOptionValue } from '../../../../../../stateStore/messageStore';
+import type { PromptOptionValue } from '../../../../../../stateStore/messageTypes';
 import type {
 	HarnessItemConnectionStatus,
 	HarnessStateSnapshot,

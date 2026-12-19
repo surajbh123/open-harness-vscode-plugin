@@ -15,8 +15,10 @@ exports:
 depends_on:
   - src/stateStore/context/contextTypes.ts
   - src/ui/sidePanel/components/harnessOutput/client/index.ts
+type_depends_on:
   - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
   - src/ui/sidePanel/components/promptInput/config.ts
+used_by_count: 3
 used_by:
   - src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/messages/index.ts
@@ -43,14 +45,15 @@ Renders and updates live tool execution cards inside assistant turn bubbles, con
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `renderToolCallCard` | `(toolCall: ToolCallViewModel, state: ComposerState, vscode: VsCodeWebviewApi) -> HTMLDivElement` | _entry point / internal_ |
-| `upsertToolCallCard` | `(4 params) -> void` | `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts` (`renderAssistantTurnElement()`); `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`updateToolCall()`) |
+| `upsertToolCallCard` | `(bubbleEl, toolCall, state, vscode) -> void` | `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts` (`renderAssistantTurnElement()`); `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`updateToolCall()`) |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/stateStore/context/contextTypes.ts` — `getFileBaseName`
   - `src/ui/sidePanel/components/harnessOutput/client/index.ts` — `copyTextToClipboard`, `createReadFilesGroup`, `isGroupableReadToolCall`, `ReadFilesGroupController`, `stripAnsiCodes`
+- **Internal type-only dependencies:**
   - `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` — `ComposerState`, `VsCodeWebviewApi`
   - `src/ui/sidePanel/components/promptInput/config.ts` — `ToolCallViewModel`
 <!-- AUTO:DEPS:END -->

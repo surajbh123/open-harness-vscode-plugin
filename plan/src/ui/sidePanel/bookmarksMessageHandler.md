@@ -14,11 +14,13 @@ exports:
   - handleBookmarksWebviewMessage
 depends_on:
   - src/constants.ts
+  - src/utils/logger/logger.ts
+type_depends_on:
   - src/stateStore/bookmarkStore.ts
   - src/stateStore/bookmarkTypes.ts
   - src/stateStore/lineStore.ts
   - src/ui/sidePanel/components/bookmarks/index.ts
-  - src/utils/logger/logger.ts
+used_by_count: 1
 used_by:
   - src/ui/sidePanel/sidePanelProvider.ts
 doc_hash: 2f6fe4325a23
@@ -49,13 +51,14 @@ Processes all bookmarks-specific webview messages on the extension host—coveri
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `LOG_SCOPES`
+  - `src/utils/logger/logger.ts` — `logger`
+- **Internal type-only dependencies:**
   - `src/stateStore/bookmarkStore.ts` — `BookmarkStore`
   - `src/stateStore/bookmarkTypes.ts` — `BookmarkItem`
   - `src/stateStore/lineStore.ts` — `LineStore`, `SelectedLineChunk`
   - `src/ui/sidePanel/components/bookmarks/index.ts` — `BookmarksWebviewToExtensionMessage`
-  - `src/utils/logger/logger.ts` — `logger`
 - **External packages:** `crypto`
 <!-- AUTO:DEPS:END -->
 

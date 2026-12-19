@@ -21,6 +21,7 @@ exports:
 depends_on:
   - src/constants.ts
   - src/utils/logger/logger.ts
+used_by_count: 7
 used_by:
   - src/harness/adapters/acpHarnessAdapter.ts
   - src/harness/adapters/agyStreamJsonAdapter.ts
@@ -67,7 +68,7 @@ Resolves external agent CLI commands against explicit paths or `PATH`/`PATHEXT`,
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `LOG_SCOPES`
   - `src/utils/logger/logger.ts` — `logger`
 - **External packages:** `child_process`, `fs/promises`, `path`

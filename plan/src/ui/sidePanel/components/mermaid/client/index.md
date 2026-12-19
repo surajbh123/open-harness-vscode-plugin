@@ -15,6 +15,7 @@ exports:
   - MermaidDiagramOptions
 depends_on:
   - src/ui/sidePanel/components/mermaid/client/mermaidRenderer.ts
+used_by_count: 1
 used_by:
   - src/ui/sidePanel/components/harnessOutput/client/blockRegistry.ts
 doc_hash: 63ad3447b8ce
@@ -33,6 +34,6 @@ Browser-side public entry point for the `mermaid` component, re-exporting `rende
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/ui/sidePanel/components/mermaid/client/mermaidRenderer.ts` — `MermaidDiagramOptions`, `parseSafeSvgElement`, `renderMermaidDiagramCard`
 <!-- AUTO:DEPS:END -->

@@ -23,6 +23,7 @@ depends_on:
   - src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionParser.ts
   - src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerController.ts
   - src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerView.ts
+used_by_count: 1
 used_by:
   - src/ui/sidePanel/components/promptInput/client.ts
 doc_hash: f80a016a67a6
@@ -44,7 +45,7 @@ Re-exports the public symbols of the floating `@` / `@F:` / `@@` context mention
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionParser.ts` — `ActiveMentionMatch`, `detectMentionTrigger`, `insertMentionToken`, `reconcileTrackedMentions`, `resolvePendingMentionId`
   - `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerController.ts` — `createMentionPickerController`, `MentionPickerController`
   - `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerView.ts` — `getFlattenedCandidates`, `renderMentionPickerView`

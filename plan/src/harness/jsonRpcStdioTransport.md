@@ -21,6 +21,7 @@ depends_on:
   - src/harness/executableResolver.ts
   - src/harness/harnessDiagnosticsChannel.ts
   - src/utils/logger/logger.ts
+used_by_count: 3
 used_by:
   - src/harness/adapters/acpHarnessAdapter.ts
   - src/harness/adapters/codexAppServerAdapter.ts
@@ -68,8 +69,12 @@ Stderr:   child.stderr --(StringDecoder utf8)--> drainStderrLines() --> HarnessD
 | `JsonRpcIncomingRequest` | interface | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts` |
 | `JsonRpcErrorObject` | interface | _local / re-exported_ |
 | `JsonRpcRemoteError` | class | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.handleServerRequest()`, `AcpHarnessAdapter.maybeEmitAuthRequired()`) |
+| `JsonRpcRemoteError.constructor` | `(error: JsonRpcErrorObject)` | *constructed via `JsonRpcRemoteError`* |
+| `JsonRpcRemoteError.code` | `readonly number` | `src/harness/adapters/acpHarnessAdapter.ts` |
+| `JsonRpcRemoteError.data` | `readonly unknown` | _internal / unused_ |
 | `JsonRpcStdioTransportOptions` | interface | _local / re-exported_ |
 | `JsonRpcStdioTransport` | class | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter`, `AcpHarnessAdapter.connect()`, `AcpHarnessAdapter.requireTransport()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter`, `CodexAppServerAdapter.connect()`, `CodexAppServerAdapter.requireTransport()`) |
+| `JsonRpcStdioTransport.constructor` | `(options: JsonRpcStdioTransportOptions)` | *constructed via `JsonRpcStdioTransport`* |
 | `JsonRpcStdioTransport.isAlive` | `() -> boolean` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.cancelTurn()`, `AcpHarnessAdapter.connect()`, `AcpHarnessAdapter.requireTransport()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter.requireTransport()`) |
 | `JsonRpcStdioTransport.onNotification` | `(listener: (notification: JsonRpcNotification) => void) -> () => void` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.connect()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter.connect()`) |
 | `JsonRpcStdioTransport.onExit` | `(listener: ...) -> () => void` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.connect()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter.connect()`) |
@@ -81,7 +86,7 @@ Stderr:   child.stderr --(StringDecoder utf8)--> drainStderrLines() --> HarnessD
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `LOG_SCOPES`
   - `src/harness/executableResolver.ts` — `buildSpawnEnv`, `SpawnSpec`
   - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`, `redactPayload`

@@ -34,6 +34,7 @@ depends_on:
   - src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts
   - src/ui/sidePanel/components/promptInput/client/messages/referenceRowsRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts
+used_by_count: 1
 used_by:
   - src/ui/sidePanel/components/promptInput/client.ts
 doc_hash: 0f407b8f0106
@@ -58,7 +59,7 @@ Re-exports the `#message-list` webview rendering modules (approval/question card
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts` — `renderAgentQuestionCard`, `renderToolApprovalCard`
   - `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts` — `appendAssistantTurnTextDelta`, `appendAssistantTurnThoughtDelta`, `finalizeAssistantTurnElement`, `markAssistantTurnThinking`, `renderAssistantTurnElement`, `renderHarnessAuthBanner`, `updateAssistantTurnPlan`, `updateAssistantTurnUsage`
   - `src/ui/sidePanel/components/promptInput/client/messages/inlineRefsRenderer.ts` — `renderMessageTextWithInlineRefs`

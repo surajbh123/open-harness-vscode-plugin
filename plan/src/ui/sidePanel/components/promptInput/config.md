@@ -31,21 +31,23 @@ exports:
   - DEFAULT_PROMPT_INPUT_CONFIG
 depends_on:
   - src/constants.ts
-  - src/stateStore/context/index.ts
+type_depends_on:
+  - src/stateStore/context/contextTypes.ts
   - src/stateStore/lineStore.ts
-  - src/stateStore/messageStore.ts
+  - src/stateStore/messageTypes.ts
+used_by_count: 16
 used_by:
   - src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts
   - src/ui/sidePanel/components/promptInput/client.ts
   - src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts
+  - src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts
   - src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts
   - src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts
+  - src/ui/sidePanel/components/promptInput/client/slashPicker/slashPickerController.ts
   - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
-  - src/ui/sidePanel/components/promptInput/index.ts
-  - src/ui/sidePanel/components/promptInput/markup.ts
-doc_hash: 92fc908d7b20
+doc_hash: 002d40d606b4
 ---
 
 # `src/ui/sidePanel/components/promptInput/config.ts`
@@ -86,11 +88,12 @@ Defines the shared TypeScript contract between the extension host and the `promp
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `UI_TEXT`
-  - `src/stateStore/context/index.ts` — `ContextAttachmentCandidate`, `ContextReference`, `ContextReferenceKind`, `ContextSearchCandidate`, `ContextTrigger`, `InlineMentionSpan`
+- **Internal type-only dependencies:**
+  - `src/stateStore/context/contextTypes.ts` — `ContextAttachmentCandidate`, `ContextReference`, `ContextReferenceKind`, `ContextSearchCandidate`, `ContextTrigger`, `InlineMentionSpan`
   - `src/stateStore/lineStore.ts` — `SelectedLineChunk`
-  - `src/stateStore/messageStore.ts` — `PromptOptionValue`, `UserMessage`
+  - `src/stateStore/messageTypes.ts` — `PromptOptionValue`, `UserMessage`
 <!-- AUTO:DEPS:END -->
 
 - **Runtime Sharing:** Imported by both extension-host TypeScript modules and browser-bundled webview scripts; depends only on shared `UI_TEXT` constants and type-only store imports.
@@ -105,8 +108,8 @@ Defines the shared TypeScript contract between the extension host and the `promp
 | `host -> webview` | `syncHarnessState`, `turnStarted`, `assistantTextDelta`, `assistantThoughtDelta`, `turnUsageUpdated`, `turnCompleted`, `turnPlanUpdated`, `toolCallUpdated`, `toolApprovalRequested`, `agentQuestionRequested` | Harness state & streaming turn events |
 
 ## Invariants & Gotchas
-- **Runtime boundary:** Shared contract imported into webview bundles; never import `vscode` or Node modules here, and keep store imports type-only (`SelectedLineChunk`, `PromptOptionValue`, `UserMessage`, context types).
-- **Option ID stability:** `DEFAULT_PROMPT_INPUT_CONFIG` option IDs (`add`, `agent`, `default`, `efficiency`, `effort`, `settings`, `mic`) are referenced directly by webview controllers (`optionDropdown.ts`, `harnessUiController.ts`, `client.ts`) and host option handlers; renaming an ID requires coordinated updates across both runtimes.
+- **Runtime boundary:** Shared contract imported into webview bundles; never import `vscode` or Node modules here, and keep store imports type-only from shared type modules (`src/stateStore/context/contextTypes.ts`, `src/stateStore/lineStore.ts`, `src/stateStore/messageTypes.ts`).
+- **Option ID stability:** `DEFAULT_PROMPT_INPUT_CONFIG` option IDs (`add`, `agent`, `default`, `efficiency`, `effort`, `settings`, `mic`) are referenced directly by webview controllers (`optionsController.ts`, `client.ts`) and host option handlers; renaming an ID requires coordinated updates across both runtimes.
 - **Barrel export parity:** `HarnessItemConnectionStatus` is exported from this file directly and is not re-exported from `promptInput/index.ts`; consumers outside `promptInput` needing it should import from `./config` or re-export it via `index.ts`.
 
 ## Change Coupling

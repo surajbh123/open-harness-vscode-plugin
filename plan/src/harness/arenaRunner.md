@@ -16,14 +16,17 @@ exports:
   - ArenaProgressEvent
   - ArenaRunOptions
   - ArenaRunner
-depends_on:
+depends_on: []
+type_depends_on:
   - src/harness/harnessDiagnosticsChannel.ts
   - src/harness/harnessRegistry.ts
   - src/harness/harnessTypes.ts
   - src/stateStore/messageStore.ts
+used_by_count: 3
 used_by:
   - src/harness/harnessSessionManager.ts
   - src/harness/index.ts
+  - src/ui/sidePanel/harnessMessageHandler.ts
 doc_hash: 902371f50752
 ---
 
@@ -69,6 +72,7 @@ HarnessSessionManager.runArenaCompare(options) --> ArenaRunner.runComparison()
 | `ArenaProgressEvent` | type | `src/harness/harnessSessionManager.ts` |
 | `ArenaRunOptions` | interface | `src/harness/harnessSessionManager.ts` |
 | `ArenaRunner` | class | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager`, `HarnessSessionManager.constructor()`) |
+| `.constructor` | `(registry: HarnessRegistry, diagnostics: HarnessDiagnosticsChannel)` | *constructed via `ArenaRunner`* |
 | `.onEvent` | `(listener: (event: ArenaProgressEvent) => void) -> vscode.Disposable` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.onArenaEvent()`) |
 | `.runComparison` | `(options: ArenaRunOptions) -> Promise<ArenaRunResult>` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.runArenaCompare()`) |
 | `.cancelAll` | `() -> Promise<void>` | _internal / unused_ |
@@ -77,7 +81,8 @@ HarnessSessionManager.runArenaCompare(options) --> ArenaRunner.runComparison()
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:** None.
+- **Internal type-only dependencies:**
   - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`
   - `src/harness/harnessRegistry.ts` — `HarnessRegistry`
   - `src/harness/harnessTypes.ts` — `HarnessId`, `IHarnessAdapter`, `NormalizedHarnessEvent`, `NormalizedTurnInput`

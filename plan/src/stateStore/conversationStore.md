@@ -16,8 +16,10 @@ exports:
   - ConversationStore
 depends_on:
   - src/constants.ts
-  - src/stateStore/messageStore.ts
   - src/utils/logger/logger.ts
+type_depends_on:
+  - src/stateStore/messageStore.ts
+used_by_count: 5
 used_by:
   - src/extension.ts
   - src/harness/harnessSessionManager.ts
@@ -54,6 +56,7 @@ Persists multiple Zolari conversation threads and active thread selection across
 | `CreateConversationOptions` | interface | _local / re-exported_ |
 | `UpdateConversationMetadata` | interface | _local / re-exported_ |
 | `ConversationStore` | class | `src/extension.ts` (`activate()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager`, `HarnessSessionManager.constructor()`); `src/ui/sidePanel/harnessMessageHandler.ts`; `src/ui/sidePanel/index.ts`; `src/ui/sidePanel/sidePanelProvider.ts` |
+| `.constructor` | `(context: vscode.ExtensionContext)` | *constructed via `ConversationStore`* |
 | `.initialize` | `() -> Promise<void>` | `src/extension.ts` (`activate()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.hydrateConversationIfNeeded()`) |
 | `.createThread` | `(options?: CreateConversationOptions) -> Promise<ConversationThread>` | _internal / unused_ |
 | `.getActiveThread` | `() -> ConversationThread \| undefined` | _internal / unused_ |
@@ -69,10 +72,11 @@ Persists multiple Zolari conversation threads and active thread selection across
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `HARNESS_CONFIG`, `LOG_SCOPES`
-  - `src/stateStore/messageStore.ts` — `ChatMessage`
   - `src/utils/logger/logger.ts` — `logger`
+- **Internal type-only dependencies:**
+  - `src/stateStore/messageStore.ts` — `ChatMessage`
 - **External packages:** `crypto`, `fs/promises`, `path`, `vscode`
 <!-- AUTO:DEPS:END -->
 

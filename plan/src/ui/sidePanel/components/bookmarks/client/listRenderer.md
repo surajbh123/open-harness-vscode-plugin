@@ -15,11 +15,13 @@ exports:
   - createListRenderer
 depends_on:
   - src/constants.ts
-  - src/stateStore/bookmarkTypes.ts
   - src/ui/sidePanel/components/bookmarks/client/formatters.ts
   - src/ui/sidePanel/components/bookmarks/client/state.ts
-  - src/ui/sidePanel/components/bookmarks/config.ts
   - src/ui/sidePanel/components/bookmarks/icons.ts
+type_depends_on:
+  - src/stateStore/bookmarkTypes.ts
+  - src/ui/sidePanel/components/bookmarks/config.ts
+used_by_count: 1
 used_by:
   - src/ui/sidePanel/components/bookmarks/client.ts
 doc_hash: a78931c807ea
@@ -52,13 +54,14 @@ Renders `#bookmarks-list` with distinct Split Mode and Full Mode layouts, includ
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `BOOKMARKS_FILTER_IDS`
-  - `src/stateStore/bookmarkTypes.ts` — `BookmarkItem`, `TrashedBookmarkItem`
   - `src/ui/sidePanel/components/bookmarks/client/formatters.ts` — `formatLineRange`, `getFileBaseName`, `getSnippetSummary`
   - `src/ui/sidePanel/components/bookmarks/client/state.ts` — `BookmarksClientState`, `getFilteredActiveBookmarks`, `getFilteredTrashedBookmarks`, `groupBookmarksByCategory`, `groupBookmarksByFile`, `isTrashViewActive`
-  - `src/ui/sidePanel/components/bookmarks/config.ts` — `BookmarksWebviewToExtensionMessage`
   - `src/ui/sidePanel/components/bookmarks/icons.ts` — `BOOKMARKS_ICONS`
+- **Internal type-only dependencies:**
+  - `src/stateStore/bookmarkTypes.ts` — `BookmarkItem`, `TrashedBookmarkItem`
+  - `src/ui/sidePanel/components/bookmarks/config.ts` — `BookmarksWebviewToExtensionMessage`
 <!-- AUTO:DEPS:END -->
 
 ### Webview Messaging

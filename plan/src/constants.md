@@ -32,6 +32,7 @@ exports:
   - LOG_SCOPES
   - HARNESS_CONFIG
 depends_on: []
+used_by_count: 44
 used_by:
   - src/chunkSelector/storeSelectedLines.ts
   - src/extension.ts
@@ -43,7 +44,7 @@ used_by:
   - src/harness/executableResolver.ts
   - src/harness/harnessDiagnosticsChannel.ts
   - src/harness/harnessRegistry.ts
-doc_hash: cc1ae49132c3
+doc_hash: f00bd4cd9da5
 ---
 
 # `src/constants.ts`

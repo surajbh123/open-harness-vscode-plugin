@@ -11,6 +11,7 @@ keywords: [esbuild, bundler, production, dev-flag, logger-stripping, webview-ass
 # --- Auto-managed by docs:sync (do not edit manually) ---
 exports: []
 depends_on: []
+used_by_count: 0
 used_by: []
 doc_hash: 4f20d5f1cdbe
 ---
@@ -23,7 +24,7 @@ Configures and runs dual `esbuild` build contexts: `extensionCtx` (Node CJS bund
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:** None.
+- **Internal runtime dependencies:** None.
 - **External packages:** `esbuild`, `fs`, `path`
 <!-- AUTO:DEPS:END -->
 

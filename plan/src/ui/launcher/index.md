@@ -23,6 +23,7 @@ depends_on:
   - src/ui/launcher/statusBar.ts
   - src/ui/sidePanel/index.ts
   - src/utils/logger/logger.ts
+used_by_count: 1
 used_by:
   - src/extension.ts
 doc_hash: bdddefd83f32
@@ -53,7 +54,7 @@ Entry point for the Zolari launcher UI, binding `Zolari.openWindow` (triggered b
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `COMMANDS`, `LOG_SCOPES`, `STATUS_BAR`
   - `src/ui/launcher/statusBar.ts` — `createLauncherStatusBarItem`, `STATUS_BAR_ITEM_ID`, `STATUS_BAR_PRIORITY`
   - `src/ui/sidePanel/index.ts` — `toggleSidePanel`

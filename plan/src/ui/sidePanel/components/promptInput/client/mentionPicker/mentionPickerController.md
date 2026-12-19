@@ -16,8 +16,11 @@ depends_on:
   - src/stateStore/context/contextTypes.ts
   - src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionParser.ts
   - src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerView.ts
+type_depends_on:
   - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
+used_by_count: 2
 used_by:
+  - src/ui/sidePanel/components/promptInput/client.ts
   - src/ui/sidePanel/components/promptInput/client/mentionPicker/index.ts
 doc_hash: 4354476fd03f
 ---
@@ -53,15 +56,16 @@ Orchestrates the floating `@`, `@F:`, and `@@` mention picker lifecycle in the w
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `MentionPickerController` | interface | _local / re-exported_ |
-| `createMentionPickerController` | `(5 params) -> MentionPickerController` | `src/ui/sidePanel/components/promptInput/client.ts` |
+| `createMentionPickerController` | `(state, pickerEl, textarea, vscode, onTextareaMutated) -> MentionPickerController` | `src/ui/sidePanel/components/promptInput/client.ts` |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/stateStore/context/contextTypes.ts` — `ContextReference`, `ContextSearchCandidate`, `ContextTrigger`, `formatMentionToken`
   - `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionParser.ts` — `detectMentionTrigger`, `insertMentionToken`, `reconcileTrackedMentions`, `resolvePendingMentionId`
   - `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerView.ts` — `getFlattenedCandidates`, `renderMentionPickerView`
+- **Internal type-only dependencies:**
   - `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` — `ComposerState`, `VsCodeWebviewApi`
 <!-- AUTO:DEPS:END -->
 

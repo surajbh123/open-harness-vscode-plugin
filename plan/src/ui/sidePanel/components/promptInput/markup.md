@@ -15,8 +15,10 @@ depends_on:
   - src/constants.ts
   - src/ui/sidePanel/components/promptInput/config.ts
   - src/ui/sidePanel/components/promptInput/icons.ts
+used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/promptInput/index.ts
+  - src/ui/sidePanel/sidePanelProvider.ts
 doc_hash: 1e67c652ef98
 ---
 
@@ -39,7 +41,7 @@ Generates the initial HTML markup for the Chat view (`#chat-view`), scrollable m
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `UI_TEXT`
   - `src/ui/sidePanel/components/promptInput/config.ts` — `DEFAULT_PROMPT_INPUT_CONFIG`, `PromptInputConfig`, `PromptOptionItem`
   - `src/ui/sidePanel/components/promptInput/icons.ts` — `getPromptInputIconSvg`

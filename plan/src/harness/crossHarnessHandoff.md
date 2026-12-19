@@ -13,9 +13,11 @@ exports:
   - MAX_HANDOFF_DIGEST_BYTES
   - HandoffSynthesisInput
   - buildCrossHarnessHandoffDigest
-depends_on:
+depends_on: []
+type_depends_on:
   - src/harness/harnessTypes.ts
   - src/stateStore/messageStore.ts
+used_by_count: 2
 used_by:
   - src/harness/harnessSessionManager.ts
   - src/harness/index.ts
@@ -51,7 +53,8 @@ Synthesizes a deterministic, byte-bounded (`~16 KB` default) `<handoff_context>`
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:** None.
+- **Internal type-only dependencies:**
   - `src/harness/harnessTypes.ts` — `HarnessId`
   - `src/stateStore/messageStore.ts` — `ChatMessage`, `PlanStepRecord`
 <!-- AUTO:DEPS:END -->

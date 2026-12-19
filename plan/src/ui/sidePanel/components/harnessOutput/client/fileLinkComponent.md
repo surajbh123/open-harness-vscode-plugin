@@ -18,8 +18,10 @@ exports:
   - renderExternalLinkAnchor
 depends_on:
   - src/stateStore/context/contextTypes.ts
+type_depends_on:
   - src/ui/sidePanel/components/harnessOutput/client/markdownParser.ts
   - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
+used_by_count: 3
 used_by:
   - src/ui/sidePanel/components/harnessOutput/client/index.ts
   - src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts
@@ -47,14 +49,15 @@ Transforms verbose `file:///` URIs (such as `file:///s:/.../SuccessService.java#
 | `isSafeExternalHref` | `(href: string) -> boolean` | `src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts` (`renderInlineNodes()`) |
 | `parseFileLinkTarget` | `(rawHref: string) -> ParsedFileLinkTarget \| null` | `src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts` (`renderInlineNodes()`); `src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts` (`extractReadTarget()`) |
 | `parseInlineCodeFileRef` | `(codeText: string) -> ParsedFileLinkTarget \| null` | `src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts` (`renderInlineNodes()`) |
-| `renderFileLinkPill` | `(4 params) -> HTMLButtonElement` | `src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts` (`renderInlineNodes()`) |
-| `renderExternalLinkAnchor` | `(5 params) -> HTMLAnchorElement` | `src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts` (`renderInlineNodes()`) |
+| `renderFileLinkPill` | `(target, rawLabelText, icons, vscode) -> HTMLButtonElement` | `src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts` (`renderInlineNodes()`) |
+| `renderExternalLinkAnchor` | `(href, children, renderInlines, icons, vscode) -> HTMLAnchorElement` | `src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts` (`renderInlineNodes()`) |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/stateStore/context/contextTypes.ts` — `formatLineRange`, `getFileBaseName`
+- **Internal type-only dependencies:**
   - `src/ui/sidePanel/components/harnessOutput/client/markdownParser.ts` — `MarkdownInlineNode`
   - `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` — `VsCodeWebviewApi`
 <!-- AUTO:DEPS:END -->

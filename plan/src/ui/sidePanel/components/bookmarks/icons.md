@@ -12,6 +12,7 @@ keywords: [bookmarks, icons, svg, webview-assets]
 exports:
   - BOOKMARKS_ICONS
 depends_on: []
+used_by_count: 4
 used_by:
   - src/ui/sidePanel/components/bookmarks/client/listRenderer.ts
   - src/ui/sidePanel/components/bookmarks/client/previewPane.ts

@@ -31,17 +31,18 @@ exports:
   - extractSnippetPreview
   - formatMentionToken
 depends_on: []
+used_by_count: 27
 used_by:
+  - src/harness/crossHarnessHandoff.ts
+  - src/harness/harnessSessionManager.ts
+  - src/harness/harnessTypes.ts
+  - src/harness/promptContextTranslator.ts
   - src/stateStore/context/contextStore.ts
   - src/stateStore/context/index.ts
+  - src/stateStore/messageStore.ts
+  - src/stateStore/messageTypes.ts
   - src/ui/sidePanel/components/harnessOutput/client/fileLinkComponent.ts
   - src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts
-  - src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts
-  - src/ui/sidePanel/components/promptInput/client/contextTray/compactChipsRenderer.ts
-  - src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionParser.ts
-  - src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerController.ts
-  - src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerView.ts
-  - src/ui/sidePanel/components/promptInput/client/messages/inlineRefsRenderer.ts
 doc_hash: 909478f10d7c
 ---
 
@@ -66,17 +67,17 @@ Defines the discriminated `ContextReference` data contracts (`folder`, `file`, `
 | `ContextReferenceKind` | type | `src/ui/sidePanel/components/promptInput/config.ts` |
 | `ImageContextMimeType` | type | `src/ui/sidePanel/context/contextMessageHandler.ts` |
 | `ContextTrigger` | type | `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionParser.ts`, `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerController.ts`, `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerView.ts`, `src/ui/sidePanel/components/promptInput/client/state/composerState.ts`, `src/ui/sidePanel/components/promptInput/config.ts`, `src/ui/sidePanel/context/contextSearchService.ts` |
-| `ChatMessageRole` | type | `src/stateStore/messageStore.ts` |
+| `ChatMessageRole` | type | `src/stateStore/messageTypes.ts` |
 | `BaseContextReference` | interface | _local / re-exported_ |
 | `FolderContextReference` | interface | `src/harness/promptContextTranslator.ts`, `src/stateStore/context/contextStore.ts` |
 | `FileContextReference` | interface | `src/harness/promptContextTranslator.ts`, `src/stateStore/context/contextStore.ts` |
 | `LinesContextReference` | interface | `src/harness/promptContextTranslator.ts`, `src/stateStore/context/contextStore.ts`, `src/ui/sidePanel/components/promptInput/client/messages/referenceRowsRenderer.ts` |
 | `ImageContextReference` | interface | `src/stateStore/context/contextStore.ts` |
-| `ContextReference` | type | `src/harness/harnessTypes.ts`, `src/harness/promptContextTranslator.ts`, `src/stateStore/context/contextStore.ts`, `src/stateStore/messageStore.ts`, `src/ui/sidePanel/components/promptInput/client/contextTray/compactChipsRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerController.ts`, `src/ui/sidePanel/components/promptInput/client/messages/inlineRefsRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/messages/referenceRowsRenderer.ts`, *(+5 more)* |
+| `ContextReference` | type | `src/harness/harnessTypes.ts`, `src/harness/promptContextTranslator.ts`, `src/stateStore/context/contextStore.ts`, `src/stateStore/messageStore.ts`, `src/stateStore/messageTypes.ts`, `src/ui/sidePanel/components/promptInput/client/contextTray/compactChipsRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerController.ts`, `src/ui/sidePanel/components/promptInput/client/messages/inlineRefsRenderer.ts`, *(+6 more)* |
 | `ContextSearchCandidate` | interface | `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerController.ts`, `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerView.ts`, `src/ui/sidePanel/components/promptInput/client/state/composerState.ts`, `src/ui/sidePanel/components/promptInput/config.ts`, `src/ui/sidePanel/context/contextSearchService.ts` |
 | `ContextAttachmentCandidate` | interface | `src/ui/sidePanel/components/promptInput/config.ts`, `src/ui/sidePanel/context/metadataResolver.ts` |
 | `ContextNavigationTarget` | interface | `src/ui/sidePanel/context/contextNavigator.ts` |
-| `InlineMentionSpan` | interface | `src/harness/harnessTypes.ts`, `src/stateStore/messageStore.ts`, `src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts`, `src/ui/sidePanel/components/promptInput/config.ts` |
+| `InlineMentionSpan` | interface | `src/harness/harnessTypes.ts`, `src/stateStore/messageStore.ts`, `src/stateStore/messageTypes.ts`, `src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts`, `src/ui/sidePanel/components/promptInput/config.ts` |
 | `getFileBaseName` | `(filePath: string) -> string` | `src/stateStore/context/contextStore.ts` (`ContextStore.addLineChunks()`); `src/ui/sidePanel/components/harnessOutput/client/fileLinkComponent.ts` (`buildFilePillLabel()`); `src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts` (`formatFileRowLabel()`); `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`appendMessage()`); `src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts` (`renderToolCallCard()`); `src/ui/sidePanel/context/metadataResolver.ts` (`resolveContextAttachment()`); *(+1 more files)* |
 | `formatLineRange` | `(startLine: number, endLine: number) -> string` | `src/ui/sidePanel/components/harnessOutput/client/fileLinkComponent.ts` (`renderFileLinkPill()`); `src/ui/sidePanel/components/promptInput/client/contextTray/compactChipsRenderer.ts` (`formatChipLabel()`, `renderCompactContextChips()`); `src/ui/sidePanel/components/promptInput/client/messages/inlineRefsRenderer.ts` (`buildInlineRefPill()`, `formatInlinePillLabel()`); `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`appendMessage()`); `src/ui/sidePanel/components/promptInput/client/messages/referenceRowsRenderer.ts` (`buildReferenceRow()`); `src/ui/sidePanel/context/contextSearchService.ts` (`referenceToCandidate()`) |
 | `normalizePathForKey` | `(filePath: string) -> string` | _entry point / internal_ |

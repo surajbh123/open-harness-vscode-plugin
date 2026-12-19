@@ -17,6 +17,7 @@ depends_on:
   - src/stateStore/context/index.ts
   - src/ui/sidePanel/context/workspaceIndex.ts
   - src/utils/logger/logger.ts
+used_by_count: 2
 used_by:
   - src/ui/sidePanel/context/contextMessageHandler.ts
   - src/ui/sidePanel/context/index.ts
@@ -49,7 +50,7 @@ Lazily resolves metadata (`fileCount`, `lineCount`, `languageId`, `snippetPrevie
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `LOG_SCOPES`
   - `src/stateStore/context/index.ts` — `ContextAttachmentCandidate`, `extractSnippetPreview`, `getFileBaseName`, `NewContextReference`
   - `src/ui/sidePanel/context/workspaceIndex.ts` — `toWorkspaceRelativePath`, `WorkspaceIndex`

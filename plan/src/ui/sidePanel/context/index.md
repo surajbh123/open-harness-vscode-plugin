@@ -33,6 +33,7 @@ depends_on:
   - src/ui/sidePanel/context/contextSearchService.ts
   - src/ui/sidePanel/context/metadataResolver.ts
   - src/ui/sidePanel/context/workspaceIndex.ts
+used_by_count: 1
 used_by:
   - src/ui/sidePanel/sidePanelProvider.ts
 doc_hash: 93e158d7f323
@@ -56,7 +57,7 @@ Public barrel entry point for the extension-host context engine, re-exporting th
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/ui/sidePanel/context/contextMessageHandler.ts` — `ContextMessageHandlerDeps`, `handleContextWebviewMessage`
   - `src/ui/sidePanel/context/contextNavigator.ts` — `openContextItem`, `openExternalUrl`, `openFileInEditor`, `openSelectionInEditor`, `revealFolderInExplorer`
   - `src/ui/sidePanel/context/contextSearchService.ts` — `ContextSearchDeps`, `ContextSearchResult`, `searchContext`

@@ -14,8 +14,10 @@ keywords: [mermaid, styles, css, diagrams, webview-uri]
 exports:
   - getMermaidStyles
 depends_on: []
+used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/mermaid/index.ts
+  - src/ui/sidePanel/sidePanelProvider.ts
 doc_hash: 8bfd183a1b43
 ---
 
@@ -36,6 +38,6 @@ Generates the `<link rel="stylesheet">` tag loading the `esbuild`-bundled `dist/
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:** None.
+- **Internal runtime dependencies:** None.
 - **External packages:** `vscode`
 <!-- AUTO:DEPS:END -->

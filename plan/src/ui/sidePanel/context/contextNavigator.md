@@ -17,11 +17,14 @@ exports:
   - openExternalUrl
 depends_on:
   - src/constants.ts
-  - src/stateStore/context/index.ts
   - src/utils/logger/logger.ts
+type_depends_on:
+  - src/stateStore/context/index.ts
+used_by_count: 3
 used_by:
   - src/ui/sidePanel/context/contextMessageHandler.ts
   - src/ui/sidePanel/context/index.ts
+  - src/ui/sidePanel/sidePanelProvider.ts
 doc_hash: 1612ef96bf4c
 ---
 
@@ -51,10 +54,11 @@ Executes IDE navigation actions triggered when users click attached context chip
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `LOG_SCOPES`
-  - `src/stateStore/context/index.ts` — `ContextNavigationTarget`
   - `src/utils/logger/logger.ts` — `logger`
+- **Internal type-only dependencies:**
+  - `src/stateStore/context/index.ts` — `ContextNavigationTarget`
 - **External packages:** `path`, `vscode`
 <!-- AUTO:DEPS:END -->
 

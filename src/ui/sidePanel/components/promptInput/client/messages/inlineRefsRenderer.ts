@@ -2,7 +2,7 @@ import {
 	ContextReference,
 	formatLineRange,
 } from '../../../../../../stateStore/context/contextTypes';
-import type { UserMessage } from '../../../../../../stateStore/messageStore';
+import type { UserMessage } from '../../../../../../stateStore/messageTypes';
 import type { VsCodeWebviewApi } from '../state/composerState';
 
 /** Formats the display text inside an inline clickable mention pill. */

@@ -12,8 +12,10 @@ keywords: [mermaid, bootstrap, webview-script, csp-nonce, lazy-load]
 exports:
   - getMermaidScript
 depends_on: []
+used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/mermaid/index.ts
+  - src/ui/sidePanel/sidePanelProvider.ts
 doc_hash: 3d338839be07
 ---
 
@@ -34,6 +36,6 @@ Emits an inline nonce-protected `<script>` assigning `window.__hkMermaidBootstra
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:** None.
+- **Internal runtime dependencies:** None.
 - **External packages:** `vscode`
 <!-- AUTO:DEPS:END -->

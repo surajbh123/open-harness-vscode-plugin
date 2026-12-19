@@ -1,4 +1,4 @@
-import type { ChatMessageStatus, MessageUsageRecord } from '../../../../../stateStore/messageStore';
+import type { ChatMessageStatus, MessageUsageRecord } from '../../../../../stateStore/messageTypes';
 import { copyTextToClipboard } from './codeBlockComponent';
 
 /** Telemetry and turn-metadata payload consumed by {@link renderResponseMetrics}. */

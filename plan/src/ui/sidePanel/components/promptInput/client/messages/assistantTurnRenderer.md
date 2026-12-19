@@ -19,16 +19,18 @@ exports:
   - finalizeAssistantTurnElement
   - renderHarnessAuthBanner
 depends_on:
-  - src/stateStore/messageStore.ts
   - src/ui/sidePanel/components/harnessOutput/client/index.ts
   - src/ui/sidePanel/components/promptInput/client/messages/referenceRowsRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts
+type_depends_on:
+  - src/stateStore/messageTypes.ts
   - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
   - src/ui/sidePanel/components/promptInput/config.ts
+used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/promptInput/client/messages/index.ts
   - src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts
-doc_hash: 447d5814e93e
+doc_hash: 8e7a2fa6ae2e
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts`
@@ -70,17 +72,18 @@ Builds and incrementally mutates assistant chat turn bubbles (`role === 'assista
 | `updateAssistantTurnUsage` | `(bubbleEl: HTMLElement, usage: TurnUsageSnapshot, state: ComposerState, vscode: VsCodeWebviewApi) -> void` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`updateTurnUsage()`) |
 | `updateAssistantTurnPlan` | `(bubbleEl: HTMLElement, steps: ...) -> void` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`updateTurnPlan()`) |
 | `markAssistantTurnThinking` | `(bubbleEl: HTMLElement) -> void` | _entry point / internal_ |
-| `finalizeAssistantTurnElement` | `(6 params) -> void` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`completeAssistantTurn()`) |
+| `finalizeAssistantTurnElement` | `(bubbleEl, status, finalMessage, errorMessage, state, vscode) -> void` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`completeAssistantTurn()`) |
 | `renderHarnessAuthBanner` | `(snapshot: HarnessStateSnapshot, state: ComposerState, vscode: VsCodeWebviewApi) -> HTMLDivElement \| null` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`syncAuthBanner()`) |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
-  - `src/stateStore/messageStore.ts` — `ChatMessageStatus`, `MessageUsageRecord`, `UserMessage`
+- **Internal runtime dependencies:**
   - `src/ui/sidePanel/components/harnessOutput/client/index.ts` — `createReasoningBlock`, `createStreamingMarkdownController`, `createStreamingOutputNormalizer`, `ReasoningBlockController`, `renderResponseFooter`, `splitEmbeddedThoughts`, `StreamingMarkdownController`, `StreamingOutputNormalizer`
   - `src/ui/sidePanel/components/promptInput/client/messages/referenceRowsRenderer.ts` — `renderQuickActionRows`
   - `src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts` — `upsertToolCallCard`
+- **Internal type-only dependencies:**
+  - `src/stateStore/messageTypes.ts` — `ChatMessageStatus`, `MessageUsageRecord`, `UserMessage`
   - `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` — `ComposerState`, `VsCodeWebviewApi`
   - `src/ui/sidePanel/components/promptInput/config.ts` — `HarnessStateSnapshot`, `TurnUsageSnapshot`
 <!-- AUTO:DEPS:END -->
@@ -111,5 +114,5 @@ Builds and incrementally mutates assistant chat turn bubbles (`role === 'assista
 - **Plan step CSS class normalization:** Step status classes use `step.status.toLowerCase()` verbatim (`.hk-plan-step--${normalizedStatus}`), matching `completed`, `done`, `in_progress`, and pending styles in `agentTurn.css`.
 
 ## Change Coupling
-- **Code siblings:** `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`, `referenceRowsRenderer.ts`, and `toolCallCardRenderer.ts`; `UserMessage` / `ChatMessageStatus` in `src/stateStore/messageStore.ts`; `HarnessStateSnapshot` and `triggerHarnessLogin` in `src/ui/sidePanel/components/promptInput/config.ts`.
+- **Code siblings:** `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`, `referenceRowsRenderer.ts`, and `toolCallCardRenderer.ts`; `UserMessage` / `ChatMessageStatus` in `src/stateStore/messageTypes.ts`; `HarnessStateSnapshot` and `triggerHarnessLogin` in `src/ui/sidePanel/components/promptInput/config.ts`.
 - **Companion assets:** `.hk-message-item--assistant`, `.hk-assistant-*`, `.hk-streaming-pulse`, `.hk-thought-*`, `.hk-plan-*`, and `.hk-auth-banner*` classes in `src/ui/sidePanel/components/promptInput/styles/agentTurn.css`; `alert` and `terminal` icon keys in `src/ui/sidePanel/components/promptInput/icons.ts`.

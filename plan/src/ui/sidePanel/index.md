@@ -51,10 +51,8 @@ exports:
   - ZolariSidePanelProvider
 depends_on:
   - src/constants.ts
-  - src/harness/index.ts
   - src/stateStore/bookmarkStore.ts
   - src/stateStore/context/index.ts
-  - src/stateStore/conversationStore.ts
   - src/stateStore/lineStore.ts
   - src/stateStore/messageStore.ts
   - src/ui/sidePanel/components/bookmarks/index.ts
@@ -62,6 +60,10 @@ depends_on:
   - src/ui/sidePanel/components/topBar/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
   - src/utils/logger/logger.ts
+type_depends_on:
+  - src/harness/index.ts
+  - src/stateStore/conversationStore.ts
+used_by_count: 2
 used_by:
   - src/extension.ts
   - src/ui/launcher/index.ts
@@ -106,12 +108,10 @@ Entry point and lifecycle manager for the Zolari Secondary Side Bar view (`regis
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `LOG_SCOPES`, `SIDE_PANEL`
-  - `src/harness/index.ts` — `HarnessRegistry`, `HarnessSessionManager`
   - `src/stateStore/bookmarkStore.ts` — `BookmarkItem`, `BookmarkStore`
   - `src/stateStore/context/index.ts` — `ContextReference`, `ContextReferenceKind`, `ContextStore`, `FileContextReference`, `FolderContextReference`, `InlineMentionSpan`, `LinesContextReference`
-  - `src/stateStore/conversationStore.ts` — `ConversationStore`
   - `src/stateStore/lineStore.ts` — `LineStore`, `SelectedLineChunk`
   - `src/stateStore/messageStore.ts` — `MessageStore`, `PromptOptionValue`, `UserMessage`
   - `src/ui/sidePanel/components/bookmarks/index.ts` — `BookmarksConfig`, `DEFAULT_BOOKMARKS_CONFIG`
@@ -119,6 +119,9 @@ Entry point and lifecycle manager for the Zolari Secondary Side Bar view (`regis
   - `src/ui/sidePanel/components/topBar/index.ts` — `DEFAULT_TOP_BAR_CONFIG`, `TopBarConfig`, `TopBarItem`, `TopBarItemVariant`
   - `src/ui/sidePanel/sidePanelProvider.ts` — `SidePanelHarnessServices`, `ZolariSidePanelProvider`
   - `src/utils/logger/logger.ts` — `logger`
+- **Internal type-only dependencies:**
+  - `src/harness/index.ts` — `HarnessRegistry`, `HarnessSessionManager`
+  - `src/stateStore/conversationStore.ts` — `ConversationStore`
 - **External packages:** `vscode`
 <!-- AUTO:DEPS:END -->
 
@@ -133,4 +136,4 @@ Entry point and lifecycle manager for the Zolari Secondary Side Bar view (`regis
 
 ## Change Coupling
 - **Manifest (`package.json`):** `SIDE_PANEL_CONTAINER_ID` (`zolari-side-panel`) and `SIDE_PANEL_VIEW_ID` (`Zolari.sidePanelView`) in `src/constants.ts` must stay aligned with `contributes.viewsContainers.secondarySidebar` and `contributes.views` in `package.json`.
-- **Code siblings:** Called by `src/extension.ts` during `activate()` and by window toggle commands in `src/ui/window.ts`.
+- **Code siblings:** Called by `src/extension.ts` during `activate()` and by toggle commands in `src/ui/launcher/index.ts`.

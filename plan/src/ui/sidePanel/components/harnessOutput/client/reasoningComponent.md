@@ -14,8 +14,10 @@ exports:
   - createReasoningBlock
 depends_on:
   - src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts
+used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/harnessOutput/client/index.ts
+  - src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts
 doc_hash: 49dc86ae8c5a
 ---
 
@@ -37,6 +39,6 @@ Renders harness thinking/reasoning streams inside an expandable `<details class=
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts` — `createStreamingMarkdownController`, `MarkdownRenderContext`, `StreamingMarkdownController`
 <!-- AUTO:DEPS:END -->

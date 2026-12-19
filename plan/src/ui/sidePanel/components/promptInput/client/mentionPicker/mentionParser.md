@@ -15,9 +15,11 @@ exports:
   - reconcileTrackedMentions
   - insertMentionToken
   - resolvePendingMentionId
-depends_on:
+depends_on: []
+type_depends_on:
   - src/stateStore/context/contextTypes.ts
   - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
+used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/promptInput/client/mentionPicker/index.ts
   - src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerController.ts
@@ -43,13 +45,14 @@ Provides text parsing, edit-offset reconciliation, token insertion, and pending-
 | `ActiveMentionMatch` | interface | _local / re-exported_ |
 | `detectMentionTrigger` | `(text: string, caretIndex: number) -> ActiveMentionMatch \| null` | `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerController.ts` (`handleInput()`) |
 | `reconcileTrackedMentions` | `(previousText: string, nextText: string, mentions: readonly TrackedMention[]) -> TrackedMention[]` | `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerController.ts` (`handleInput()`) |
-| `insertMentionToken` | `(6 params) -> TrackedMention[]` | `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerController.ts` (`selectCandidate()`) |
+| `insertMentionToken` | `(textarea, match, tokenLabel, contextId, pendingMentionId, mentions) -> TrackedMention[]` | `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerController.ts` (`selectCandidate()`) |
 | `resolvePendingMentionId` | `(mentions: readonly TrackedMention[], pendingMentionId: string, finalContextId: string) -> TrackedMention[]` | `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerController.ts` (`handleContextItemAttached()`) |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:** None.
+- **Internal type-only dependencies:**
   - `src/stateStore/context/contextTypes.ts` — `ContextTrigger`
   - `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` — `TrackedMention`
 <!-- AUTO:DEPS:END -->

@@ -14,8 +14,10 @@ exports:
 depends_on:
   - src/ui/sidePanel/components/promptInput/config.ts
   - src/ui/sidePanel/components/promptInput/icons.ts
+used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/promptInput/index.ts
+  - src/ui/sidePanel/sidePanelProvider.ts
 doc_hash: 3cfc06feca23
 ---
 
@@ -32,12 +34,12 @@ Generates the nonce-protected `<script>` tags that serialize initial `PromptInpu
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
-| `getPromptInputScript` | `(4 params) -> string` | `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.getHtmlForWebview()`) |
+| `getPromptInputScript` | `(webview, extensionUri, nonce, initialConfig?) -> string` | `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.getHtmlForWebview()`) |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/ui/sidePanel/components/promptInput/config.ts` — `DEFAULT_PROMPT_INPUT_CONFIG`, `PromptInputConfig`
   - `src/ui/sidePanel/components/promptInput/icons.ts` — `PROMPT_INPUT_ICONS`
 - **External packages:** `vscode`

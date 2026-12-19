@@ -14,7 +14,9 @@ exports:
   - parseSafeSvgElement
   - renderMermaidDiagramCard
 depends_on: []
+used_by_count: 2
 used_by:
+  - src/ui/sidePanel/components/harnessOutput/client/blockRegistry.ts
   - src/ui/sidePanel/components/mermaid/client/index.ts
 doc_hash: 306426f5a886
 ---

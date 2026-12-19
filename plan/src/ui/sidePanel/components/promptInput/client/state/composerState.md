@@ -17,10 +17,12 @@ exports:
   - createInitialHarnessClientState
   - ComposerState
   - createComposerState
-depends_on:
+depends_on: []
+type_depends_on:
   - src/stateStore/context/contextTypes.ts
-  - src/stateStore/messageStore.ts
+  - src/stateStore/messageTypes.ts
   - src/ui/sidePanel/components/promptInput/config.ts
+used_by_count: 23
 used_by:
   - src/ui/sidePanel/components/harnessOutput/client/blockRegistry.ts
   - src/ui/sidePanel/components/harnessOutput/client/fileLinkComponent.ts
@@ -32,7 +34,7 @@ used_by:
   - src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts
   - src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts
   - src/ui/sidePanel/components/promptInput/client/contextTray/compactChipsRenderer.ts
-doc_hash: 2b616079a640
+doc_hash: 946ff24fc8fd
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/state/composerState.ts`
@@ -60,9 +62,10 @@ Defines the shared mutable webview state container (`ComposerState`), typed VS C
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:** None.
+- **Internal type-only dependencies:**
   - `src/stateStore/context/contextTypes.ts` — `ContextReference`, `ContextSearchCandidate`, `ContextTrigger`
-  - `src/stateStore/messageStore.ts` — `PromptOptionValue`
+  - `src/stateStore/messageTypes.ts` — `PromptOptionValue`
   - `src/ui/sidePanel/components/promptInput/config.ts` — `ContextDisplayMode`, `HarnessStateSnapshot`, `PromptInputConfig`, `WebviewToExtensionMessage`
 <!-- AUTO:DEPS:END -->
 

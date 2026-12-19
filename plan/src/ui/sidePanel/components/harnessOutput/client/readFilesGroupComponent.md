@@ -16,10 +16,13 @@ exports:
 depends_on:
   - src/stateStore/context/contextTypes.ts
   - src/ui/sidePanel/components/harnessOutput/client/fileLinkComponent.ts
+type_depends_on:
   - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
   - src/ui/sidePanel/components/promptInput/config.ts
+used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/harnessOutput/client/index.ts
+  - src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts
 doc_hash: fc77cf6da0ae
 ---
 
@@ -52,9 +55,10 @@ Consolidates consecutive `read` tool calls inside an assistant turn bubble into 
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/stateStore/context/contextTypes.ts` — `getFileBaseName`
   - `src/ui/sidePanel/components/harnessOutput/client/fileLinkComponent.ts` — `parseFileLinkTarget`
+- **Internal type-only dependencies:**
   - `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` — `ComposerState`, `VsCodeWebviewApi`
   - `src/ui/sidePanel/components/promptInput/config.ts` — `ToolCallViewModel`
 <!-- AUTO:DEPS:END -->

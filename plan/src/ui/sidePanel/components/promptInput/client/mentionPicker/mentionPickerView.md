@@ -14,8 +14,10 @@ exports:
   - renderMentionPickerView
 depends_on:
   - src/constants.ts
+type_depends_on:
   - src/stateStore/context/contextTypes.ts
   - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
+used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/promptInput/client/mentionPicker/index.ts
   - src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerController.ts
@@ -41,13 +43,14 @@ Builds and updates the floating `#mention-picker` popover DOM above the composer
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `getFlattenedCandidates` | `(state: ComposerState) -> ContextSearchCandidate[]` | `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerController.ts` (`handleKeyDown()`) |
-| `renderMentionPickerView` | `(5 params) -> void` | `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerController.ts` (`render()`) |
+| `renderMentionPickerView` | `(pickerEl, textarea, state, onHoverIndex, onSelectCandidate) -> void` | `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerController.ts` (`render()`) |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `UI_TEXT`
+- **Internal type-only dependencies:**
   - `src/stateStore/context/contextTypes.ts` — `ContextSearchCandidate`, `ContextTrigger`
   - `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` — `ComposerState`
 <!-- AUTO:DEPS:END -->

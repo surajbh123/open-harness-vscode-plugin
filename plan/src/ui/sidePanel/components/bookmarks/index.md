@@ -26,6 +26,7 @@ depends_on:
   - src/ui/sidePanel/components/bookmarks/markup.ts
   - src/ui/sidePanel/components/bookmarks/script.ts
   - src/ui/sidePanel/components/bookmarks/styles.ts
+used_by_count: 3
 used_by:
   - src/ui/sidePanel/bookmarksMessageHandler.ts
   - src/ui/sidePanel/index.ts
@@ -51,7 +52,7 @@ Public barrel module re-exporting the Bookmarks component's configuration types/
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/ui/sidePanel/components/bookmarks/config.ts` — `BookmarksConfig`, `BookmarksExtensionToWebviewMessage`, `BookmarksGroupBy`, `BookmarksViewMode`, `BookmarksWebviewToExtensionMessage`, `DEFAULT_BOOKMARKS_CONFIG`
   - `src/ui/sidePanel/components/bookmarks/icons.ts` — `BOOKMARKS_ICONS`
   - `src/ui/sidePanel/components/bookmarks/markup.ts` — `getBookmarksMarkup`

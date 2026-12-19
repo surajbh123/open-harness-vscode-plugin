@@ -11,11 +11,17 @@ keywords: [bookmarks, state-store, persistence, categories, trash, tags, workspa
 # --- Auto-managed by docs:sync (do not edit manually) ---
 exports:
   - BookmarkStore
+  - BookmarkCategory
+  - BookmarkItem
+  - BookmarkStoreSnapshot
+  - TrashedBookmarkItem
 depends_on:
   - src/constants.ts
+  - src/utils/logger/logger.ts
+type_depends_on:
   - src/stateStore/bookmarkTypes.ts
   - src/stateStore/lineStore.ts
-  - src/utils/logger/logger.ts
+used_by_count: 7
 used_by:
   - src/chunkSelector/index.ts
   - src/chunkSelector/storeSelectedLines.ts
@@ -31,7 +37,7 @@ doc_hash: 1b29f0cedcbe
 
 ## Purpose
 Manages Zolari code bookmarks, custom categories, active destination routing (`New bookmarks save here`), normalized `#tags`, editable notes, and soft-deleted Trash recovery, persisting workspace snapshots to `ExtensionContext.storageUri/bookmarks.json` with `workspaceState` fallback.
-- **Out of scope:** Shared browser-safe bookmark interfaces (`src/stateStore/bookmarkTypes.ts`), extracting active editor selections (`src/chunkSelector/storeSelectedLines.ts`), and webview message handling (`src/ui/sidePanel/bookmarks/bookmarksMessageHandler.ts`).
+- **Out of scope:** Shared browser-safe bookmark interfaces (`src/stateStore/bookmarkTypes.ts`), extracting active editor selections (`src/chunkSelector/storeSelectedLines.ts`), and webview message handling (`src/ui/sidePanel/bookmarksMessageHandler.ts`).
 
 ## State Machine & Lifecycle
 - **Initialization lifecycle:** `constructed (default 'general' category active)` -> `initialize()` (idempotent guard via `this.initialized`) -> `hydrated` -> `flush()` on extension deactivation.
@@ -58,6 +64,7 @@ Manages Zolari code bookmarks, custom categories, active destination routing (`N
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `BookmarkStore` | class | `src/chunkSelector/index.ts` (`module`, `registerChunkSelector()`); `src/chunkSelector/storeSelectedLines.ts` (`appendChunksToStore()`, `createAddSelectionToBookmarksHandler()`, `module`); `src/extension.ts` (`activate()`, `module`); `src/harness/mcp/zolariIdeMcpServer.ts`; `src/ui/sidePanel/bookmarksMessageHandler.ts`; `src/ui/sidePanel/index.ts` (`module`, `registerSidePanel()`); *(+1 more files)* |
+| `.constructor` | `(context?: vscode.ExtensionContext)` | *constructed via `BookmarkStore`* |
 | `.initialize` | `() -> Promise<void>` | `src/extension.ts` (`activate()`) |
 | `.flush` | `() -> Promise<void>` | `src/extension.ts` (`deactivate()`) |
 | `.getCategories` | `() -> readonly BookmarkCategory[]` | _internal / unused_ |
@@ -79,15 +86,19 @@ Manages Zolari code bookmarks, custom categories, active destination routing (`N
 | `.getBookmarks` | `() -> readonly BookmarkItem[]` | _internal / unused_ |
 | `.getTrashedBookmarks` | `() -> readonly TrashedBookmarkItem[]` | _internal / unused_ |
 | `.getSnapshot` | `() -> BookmarkStoreSnapshot` | `src/harness/mcp/zolariIdeMcpServer.ts` (`ZolariIdeMcpServer.executeTool()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.postBookmarksSync()`) |
+
+**Re-exports:**
+- From `src/stateStore/bookmarkTypes.ts` *(type-only)*: `BookmarkCategory`, `BookmarkItem`, `BookmarkStoreSnapshot`, `TrashedBookmarkItem`
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `BOOKMARK_STORAGE`, `DEFAULT_BOOKMARK_CATEGORY`, `LOG_SCOPES`
+  - `src/utils/logger/logger.ts` — `logger`
+- **Internal type-only dependencies:**
   - `src/stateStore/bookmarkTypes.ts` — `BookmarkCategory`, `BookmarkItem`, `BookmarkStoreSnapshot`, `TrashedBookmarkItem`
   - `src/stateStore/lineStore.ts` — `SelectedLineChunk`
-  - `src/utils/logger/logger.ts` — `logger`
 - **External packages:** `crypto`, `fs/promises`, `path`, `vscode`
 <!-- AUTO:DEPS:END -->
 
@@ -118,5 +129,5 @@ Manages Zolari code bookmarks, custom categories, active destination routing (`N
 - **Platform quirks:** Windows AV/indexer file locks can cause `fs.rename(tempPath, filePath)` to fail; the `catch` fallback to direct `fs.writeFile` preserves data durability.
 
 ## Change Coupling
-- **Code siblings:** Re-exports all types from `src/stateStore/bookmarkTypes.ts`; consumes `BOOKMARK_STORAGE`, `DEFAULT_BOOKMARK_CATEGORY`, and `LOG_SCOPES.BOOKMARK_STORE` from `src/constants.ts`; wired in `src/extension.ts` (`initialize()` / `flush()`), `src/chunkSelector/storeSelectedLines.ts`, and `src/ui/sidePanel/bookmarks/bookmarksMessageHandler.ts`.
+- **Code siblings:** Re-exports all types from `src/stateStore/bookmarkTypes.ts`; consumes `BOOKMARK_STORAGE`, `DEFAULT_BOOKMARK_CATEGORY`, and `LOG_SCOPES.BOOKMARK_STORE` from `src/constants.ts`; wired in `src/extension.ts` (`initialize()` / `flush()`), `src/chunkSelector/storeSelectedLines.ts`, and `src/ui/sidePanel/bookmarksMessageHandler.ts`.
 - **Migration:** Changing `PersistedBookmarkStoreState` or `BookmarkItem` fields requires updating `hydrateCategory` / `hydrateBookmarkItem` / `hydrateTrashedBookmarkItem` and bumping `BOOKMARK_STORAGE.SCHEMA_VERSION` in `src/constants.ts` if breaking.

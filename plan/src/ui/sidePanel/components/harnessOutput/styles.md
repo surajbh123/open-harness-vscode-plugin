@@ -20,8 +20,10 @@ keywords: [harness-output, styles, css, markdown, code-block, file-link, reasoni
 exports:
   - getHarnessOutputStyles
 depends_on: []
+used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/harnessOutput/index.ts
+  - src/ui/sidePanel/sidePanelProvider.ts
 doc_hash: 3892f431d766
 ---
 
@@ -48,7 +50,7 @@ Generates the `<link rel="stylesheet">` tag loading the `esbuild`-bundled `dist/
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:** None.
+- **Internal runtime dependencies:** None.
 - **External packages:** `vscode`
 <!-- AUTO:DEPS:END -->
 

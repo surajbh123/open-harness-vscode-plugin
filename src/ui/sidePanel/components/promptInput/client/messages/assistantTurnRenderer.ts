@@ -2,7 +2,7 @@ import type {
 	ChatMessageStatus,
 	MessageUsageRecord,
 	UserMessage,
-} from '../../../../../../stateStore/messageStore';
+} from '../../../../../../stateStore/messageTypes';
 import {
 	createReasoningBlock,
 	createStreamingMarkdownController,

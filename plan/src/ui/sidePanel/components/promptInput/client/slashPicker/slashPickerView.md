@@ -12,8 +12,10 @@ keywords: [slash-picker, slash-commands, popover, dom-renderer, xss-safe]
 exports:
   - SlashCommandEntry
   - renderSlashPickerView
-depends_on:
+depends_on: []
+type_depends_on:
   - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
+used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/promptInput/client/slashPicker/index.ts
   - src/ui/sidePanel/components/promptInput/client/slashPicker/slashPickerController.ts
@@ -37,12 +39,13 @@ Renders the floating `#slash-picker` popover DOM above the prompt composer displ
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `SlashCommandEntry` | interface | `src/ui/sidePanel/components/promptInput/client/slashPicker/slashPickerController.ts` |
-| `renderSlashPickerView` | `(7 params) -> void` | `src/ui/sidePanel/components/promptInput/client/slashPicker/slashPickerController.ts` (`render()`) |
+| `renderSlashPickerView` | `(pickerEl, commands, activeIndex, query, state, onSelect, onHover) -> void` | `src/ui/sidePanel/components/promptInput/client/slashPicker/slashPickerController.ts` (`render()`) |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:** None.
+- **Internal type-only dependencies:**
   - `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` — `ComposerState`
 <!-- AUTO:DEPS:END -->
 

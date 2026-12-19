@@ -18,6 +18,7 @@ exports:
 depends_on:
   - src/constants.ts
   - src/utils/logger/logger.ts
+used_by_count: 1
 used_by:
   - src/ui/launcher/index.ts
 doc_hash: 9be125236670
@@ -43,7 +44,7 @@ Creates, configures, and immediately displays the bottom-right **Zolari** VS Cod
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `LOG_SCOPES`, `STATUS_BAR`
   - `src/utils/logger/logger.ts` — `logger`
 - **External packages:** `vscode`

@@ -22,8 +22,10 @@ exports:
   - groupBookmarksByFile
 depends_on:
   - src/constants.ts
+type_depends_on:
   - src/stateStore/bookmarkTypes.ts
   - src/ui/sidePanel/components/bookmarks/config.ts
+used_by_count: 4
 used_by:
   - src/ui/sidePanel/components/bookmarks/client.ts
   - src/ui/sidePanel/components/bookmarks/client/listRenderer.ts
@@ -58,14 +60,15 @@ Defines the in-memory `BookmarksClientState` structure and pure filtering, group
 | `reconcileStateAfterSync` | `(state: BookmarksClientState) -> void` | `src/ui/sidePanel/components/bookmarks/client.ts` (`module`, `setViewMode()`) |
 | `getFilteredActiveBookmarks` | `(state: BookmarksClientState) -> BookmarkItem[]` | `src/ui/sidePanel/components/bookmarks/client/listRenderer.ts` (`render()`); `src/ui/sidePanel/components/bookmarks/client/toolbarController.ts` (`render()`) |
 | `getFilteredTrashedBookmarks` | `(state: BookmarksClientState) -> TrashedBookmarkItem[]` | `src/ui/sidePanel/components/bookmarks/client/listRenderer.ts` (`render()`); `src/ui/sidePanel/components/bookmarks/client/toolbarController.ts` (`render()`) |
-| `groupBookmarksByCategory` | `(3 params) -> CategoryBookmarkGroup[]` | `src/ui/sidePanel/components/bookmarks/client/listRenderer.ts` (`render()`) |
+| `groupBookmarksByCategory` | `(categories, bookmarks, explicitCategoryId?) -> CategoryBookmarkGroup[]` | `src/ui/sidePanel/components/bookmarks/client/listRenderer.ts` (`render()`) |
 | `groupBookmarksByFile` | `(bookmarks: readonly BookmarkItem[]) -> FileBookmarkGroup[]` | `src/ui/sidePanel/components/bookmarks/client/listRenderer.ts` (`buildCategoryCard()`) |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `BOOKMARKS_FILTER_IDS`, `DEFAULT_BOOKMARK_CATEGORY`
+- **Internal type-only dependencies:**
   - `src/stateStore/bookmarkTypes.ts` — `BookmarkCategory`, `BookmarkItem`, `TrashedBookmarkItem`
   - `src/ui/sidePanel/components/bookmarks/config.ts` — `BookmarksConfig`, `BookmarksGroupBy`, `BookmarksViewMode`
 <!-- AUTO:DEPS:END -->

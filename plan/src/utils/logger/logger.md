@@ -21,6 +21,7 @@ exports:
   - logger
 depends_on:
   - src/constants.ts
+used_by_count: 25
 used_by:
   - src/chunkSelector/storeSelectedLines.ts
   - src/extension.ts
@@ -66,7 +67,7 @@ Provides Zolari's single unified structured logger (`debug`, `info`, `warn`, `er
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `APP_NAME`, `LOG_SCOPES`, `LOGGING_CONFIG`
 - **External packages:** `fs`, `path`, `vscode`
 <!-- AUTO:DEPS:END -->

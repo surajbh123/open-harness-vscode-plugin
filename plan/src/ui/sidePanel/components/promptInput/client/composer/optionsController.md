@@ -15,12 +15,15 @@ exports:
   - createOptionsController
 depends_on:
   - src/constants.ts
-  - src/stateStore/messageStore.ts
+type_depends_on:
+  - src/stateStore/messageTypes.ts
   - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
   - src/ui/sidePanel/components/promptInput/config.ts
+used_by_count: 2
 used_by:
+  - src/ui/sidePanel/components/promptInput/client.ts
   - src/ui/sidePanel/components/promptInput/client/composer/index.ts
-doc_hash: 73ec0ccd4e7d
+doc_hash: 67d8e0af4aa2
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts`
@@ -48,14 +51,15 @@ Manages declarative composer toolbar controls (`+ Add`, `Agent`, `Default`, `Mod
 | --- | --- | --- |
 | `OptionsControllerElements` | interface | _local / re-exported_ |
 | `OptionsController` | interface | _local / re-exported_ |
-| `createOptionsController` | `(4 params) -> OptionsController` | `src/ui/sidePanel/components/promptInput/client.ts` |
+| `createOptionsController` | `(state, elements, vscode, onDisplayModeChange) -> OptionsController` | `src/ui/sidePanel/components/promptInput/client.ts` |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `UI_TEXT`
-  - `src/stateStore/messageStore.ts` — `PromptOptionValue`
+- **Internal type-only dependencies:**
+  - `src/stateStore/messageTypes.ts` — `PromptOptionValue`
   - `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` — `ComposerState`, `VsCodeWebviewApi`
   - `src/ui/sidePanel/components/promptInput/config.ts` — `HarnessItemConnectionStatus`, `HarnessStateSnapshot`, `PromptInputConfig`, `PromptOptionItem`
 <!-- AUTO:DEPS:END -->

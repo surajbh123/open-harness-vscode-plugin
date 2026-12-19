@@ -20,6 +20,7 @@ depends_on:
   - src/ui/sidePanel/components/promptInput/client/slashPicker/slashParser.ts
   - src/ui/sidePanel/components/promptInput/client/slashPicker/slashPickerController.ts
   - src/ui/sidePanel/components/promptInput/client/slashPicker/slashPickerView.ts
+used_by_count: 1
 used_by:
   - src/ui/sidePanel/components/promptInput/client.ts
 doc_hash: d9498ab2bf71
@@ -41,7 +42,7 @@ Re-exports the public symbols of the floating `/` slash-command and skill picker
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/ui/sidePanel/components/promptInput/client/slashPicker/slashParser.ts` — `ActiveSlashTrigger`, `detectSlashTrigger`
   - `src/ui/sidePanel/components/promptInput/client/slashPicker/slashPickerController.ts` — `createSlashPickerController`, `SlashPickerController`
   - `src/ui/sidePanel/components/promptInput/client/slashPicker/slashPickerView.ts` — `renderSlashPickerView`, `SlashCommandEntry`

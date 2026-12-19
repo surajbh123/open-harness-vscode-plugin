@@ -16,6 +16,7 @@ exports:
   - VerifiedToolLocation
 depends_on:
   - src/ui/sidePanel/toolLocations/toolLocationVerifier.ts
+used_by_count: 1
 used_by:
   - src/ui/sidePanel/harnessMessageHandler.ts
 doc_hash: 3c939a41cf9a
@@ -34,6 +35,6 @@ Public barrel entry point for the `toolLocations` host service folder, re-export
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/ui/sidePanel/toolLocations/toolLocationVerifier.ts` — `extractRawToolLocationsSync`, `ToolLocationCandidateInput`, `ToolLocationVerifier`, `VerifiedToolLocation`
 <!-- AUTO:DEPS:END -->

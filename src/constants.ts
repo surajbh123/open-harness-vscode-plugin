@@ -155,12 +155,8 @@ export const UI_TEXT = {
 	BOOKMARK_SEND_SELECTED_LABEL: 'Send Selected to Chat',
 	SELECTION_REMOVE_TOOLTIP: 'Remove selection',
 	SEND_MESSAGE_TOOLTIP: 'Send message',
-	CONTEXT_TRAY_TITLE: 'Attached Context',
 	CONTEXT_CLEAR_ALL: 'Clear All',
 	CONTEXT_CLEAR_ALL_TOOLTIP: 'Remove all attached context items',
-	CONTEXT_COMPACT_LABEL: 'Compact',
-	CONTEXT_EXPAND_LABEL: 'Cards',
-	CONTEXT_TOGGLE_VIEW_TOOLTIP: 'Toggle between rich cards and compact chips',
 	CONTEXT_REMOVE_TOOLTIP: 'Remove from context',
 	CONTEXT_DROP_HINT: 'Drop files or folders to attach',
 	MENTION_HINT_AT: 'Reference workspace file... (type @F: for folders, @@ for context)',
@@ -194,9 +190,8 @@ export const LOG_SCOPES = {
 	HARNESS: 'harness',
 } as const;
 
-/** Configuration, diagnostics channel, and persistence keys for the universal agent harness runtime. */
+/** Configuration and persistence keys for the universal agent harness runtime. */
 export const HARNESS_CONFIG = {
-	DIAGNOSTICS_CHANNEL_NAME: `${APP_NAME}: Agent Harness`,
 	SETTINGS_SECTION: 'zolari',
 	HARNESSES_SETTING_KEY: 'harnesses',
 	WORKSPACE_CONFIG_REL_PATH: '.zolari/harnesses.json',

@@ -16,6 +16,7 @@ exports:
 depends_on:
   - src/stateStore/context/index.ts
   - src/ui/sidePanel/context/workspaceIndex.ts
+used_by_count: 2
 used_by:
   - src/ui/sidePanel/context/contextMessageHandler.ts
   - src/ui/sidePanel/context/index.ts
@@ -48,7 +49,7 @@ Executes `@` (workspace files), `@F:` (workspace folders), and `@@` (attached co
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/stateStore/context/index.ts` — `ContextReference`, `ContextSearchCandidate`, `ContextStore`, `ContextTrigger`, `formatLineRange`, `getContextDedupeKey`
   - `src/ui/sidePanel/context/workspaceIndex.ts` — `WorkspaceIndex`
 <!-- AUTO:DEPS:END -->

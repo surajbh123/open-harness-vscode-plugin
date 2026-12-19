@@ -30,6 +30,7 @@ depends_on:
   - src/chunkSelector/storeSelectedLines.ts
   - src/stateStore/bookmarkStore.ts
   - src/stateStore/lineStore.ts
+used_by_count: 1
 used_by:
   - src/extension.ts
 doc_hash: c3af7321e750
@@ -60,7 +61,7 @@ Wires the `chunkSelector` feature into VS Code by registering `Zolari.addSelecti
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/chunkSelector/storeSelectedLines.ts` — `ADD_SELECTION_TO_BOOKMARKS_COMMAND`, `ADD_SELECTION_TO_CHAT_COMMAND`, `createAddSelectionToBookmarksHandler`, `createAddSelectionToChatHandler`, `extractSelectedLineChunks`, `OnChunksAddedCallback`, `SelectionStore`, `SelectionTarget`
   - `src/stateStore/bookmarkStore.ts` — `BookmarkItem`, `BookmarkStore`
   - `src/stateStore/lineStore.ts` — `LineStore`, `SelectedLineChunk`

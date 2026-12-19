@@ -13,6 +13,7 @@ exports:
   - PROMPT_INPUT_ICONS
   - getPromptInputIconSvg
 depends_on: []
+used_by_count: 3
 used_by:
   - src/ui/sidePanel/components/promptInput/index.ts
   - src/ui/sidePanel/components/promptInput/markup.ts

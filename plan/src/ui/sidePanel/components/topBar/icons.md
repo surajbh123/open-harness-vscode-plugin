@@ -13,6 +13,7 @@ exports:
   - TOP_BAR_ICONS
   - getTopBarIconSvg
 depends_on: []
+used_by_count: 3
 used_by:
   - src/ui/sidePanel/components/topBar/index.ts
   - src/ui/sidePanel/components/topBar/markup.ts

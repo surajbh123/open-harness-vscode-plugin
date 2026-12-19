@@ -27,6 +27,7 @@ depends_on:
   - src/ui/sidePanel/components/topBar/markup.ts
   - src/ui/sidePanel/components/topBar/script.ts
   - src/ui/sidePanel/components/topBar/styles.ts
+used_by_count: 2
 used_by:
   - src/ui/sidePanel/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
@@ -51,7 +52,7 @@ Public barrel entry point for the `topBar` side panel UI component, re-exporting
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/ui/sidePanel/components/topBar/config.ts` — `DEFAULT_TOP_BAR_CONFIG`, `TopBarConfig`, `TopBarExtensionToWebviewMessage`, `TopBarItem`, `TopBarItemVariant`, `TopBarWebviewToExtensionMessage`
   - `src/ui/sidePanel/components/topBar/icons.ts` — `getTopBarIconSvg`, `TOP_BAR_ICONS`
   - `src/ui/sidePanel/components/topBar/markup.ts` — `getTopBarMarkup`

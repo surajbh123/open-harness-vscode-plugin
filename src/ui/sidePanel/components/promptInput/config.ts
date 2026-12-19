@@ -6,9 +6,9 @@ import type {
 	ContextSearchCandidate,
 	ContextTrigger,
 	InlineMentionSpan,
-} from '../../../../stateStore/context';
-import { SelectedLineChunk } from '../../../../stateStore/lineStore';
-import { PromptOptionValue, UserMessage } from '../../../../stateStore/messageStore';
+} from '../../../../stateStore/context/contextTypes';
+import type { SelectedLineChunk } from '../../../../stateStore/lineStore';
+import type { PromptOptionValue, UserMessage } from '../../../../stateStore/messageTypes';
 
 export type PromptOptionVariant = 'dashed' | 'pill' | 'dropdown' | 'icon';
 export type ContextDisplayMode = 'both' | 'tray' | 'chips';

@@ -39,6 +39,7 @@ depends_on:
   - src/ui/sidePanel/components/promptInput/markup.ts
   - src/ui/sidePanel/components/promptInput/script.ts
   - src/ui/sidePanel/components/promptInput/styles.ts
+used_by_count: 2
 used_by:
   - src/ui/sidePanel/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
@@ -63,7 +64,7 @@ Public barrel module for the `promptInput` side-panel component, re-exporting de
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/ui/sidePanel/components/promptInput/config.ts` — `AgentQuestionViewModel`, `ContextDisplayMode`, `DEFAULT_PROMPT_INPUT_CONFIG`, `ExtensionToWebviewMessage`, `HarnessAuthMethodView`, `HarnessCapabilitiesView`, `HarnessConnectionState`, `HarnessOptionChoiceView` *(+10 more)*
   - `src/ui/sidePanel/components/promptInput/icons.ts` — `getPromptInputIconSvg`, `PROMPT_INPUT_ICONS`
   - `src/ui/sidePanel/components/promptInput/markup.ts` — `getPromptInputMarkup`

@@ -12,15 +12,19 @@ keywords: [prompt-input, webview-entry, ipc-router, message-dispatch, composer-o
 exports: []
 depends_on:
   - src/constants.ts
-  - src/ui/sidePanel/components/bookmarks/config.ts
   - src/ui/sidePanel/components/promptInput/client/composer/index.ts
   - src/ui/sidePanel/components/promptInput/client/contextTray/index.ts
   - src/ui/sidePanel/components/promptInput/client/mentionPicker/index.ts
   - src/ui/sidePanel/components/promptInput/client/messages/index.ts
   - src/ui/sidePanel/components/promptInput/client/slashPicker/index.ts
   - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
+type_depends_on:
+  - src/ui/sidePanel/components/bookmarks/config.ts
   - src/ui/sidePanel/components/promptInput/config.ts
-used_by: []
+used_by_count: 2
+used_by:
+  - src/ui/sidePanel/components/bookmarks/client.ts
+  - src/ui/sidePanel/components/topBar/client.ts
 doc_hash: f964771a7ada
 ---
 
@@ -49,15 +53,16 @@ _No TypeScript exports._
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `TOP_BAR_ITEM_IDS`, `UI_TEXT`
-  - `src/ui/sidePanel/components/bookmarks/config.ts` — `BookmarksViewMode`
   - `src/ui/sidePanel/components/promptInput/client/composer/index.ts` — `createOptionsController`, `createTextareaController`
   - `src/ui/sidePanel/components/promptInput/client/contextTray/index.ts` — `attachContextDropZone`, `renderAttachedContext`
   - `src/ui/sidePanel/components/promptInput/client/mentionPicker/index.ts` — `createMentionPickerController`
   - `src/ui/sidePanel/components/promptInput/client/messages/index.ts` — `createMessageListController`
   - `src/ui/sidePanel/components/promptInput/client/slashPicker/index.ts` — `createSlashPickerController`
   - `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` — `createComposerState`, `VsCodeWebviewApi`
+- **Internal type-only dependencies:**
+  - `src/ui/sidePanel/components/bookmarks/config.ts` — `BookmarksViewMode`
   - `src/ui/sidePanel/components/promptInput/config.ts` — `ExtensionToWebviewMessage`, `PromptInputConfig`, `WebviewToExtensionMessage`
 <!-- AUTO:DEPS:END -->
 

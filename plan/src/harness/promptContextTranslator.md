@@ -13,9 +13,11 @@ exports:
   - translateToAcpContentBlocks
   - translateToXmlEnvelope
   - extractAdditionalDirectories
-depends_on:
+depends_on: []
+type_depends_on:
   - src/harness/harnessTypes.ts
   - src/stateStore/context/index.ts
+used_by_count: 8
 used_by:
   - src/harness/adapters/acpHarnessAdapter.ts
   - src/harness/adapters/agyStreamJsonAdapter.ts
@@ -59,10 +61,12 @@ Translates Zolari's `NormalizedTurnInput` (prompt text plus `file`, `folder`, an
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:** None.
+- **Internal type-only dependencies:**
   - `src/harness/harnessTypes.ts` — `NormalizedTurnInput`
   - `src/stateStore/context/index.ts` — `ContextReference`, `FileContextReference`, `FolderContextReference`, `LinesContextReference`
-- **External packages:** `@agentclientprotocol/sdk`, `fs/promises`, `path`, `vscode`
+- **External packages:** `fs/promises`, `path`, `vscode`
+- **External type-only packages:** `@agentclientprotocol/sdk`
 <!-- AUTO:DEPS:END -->
 
 - **VS Code APIs & Contributions:** `vscode.workspace.textDocuments` (to detect unsaved dirty buffers), `vscode.Uri.file()` (to build `file://` URIs for ACP blocks).

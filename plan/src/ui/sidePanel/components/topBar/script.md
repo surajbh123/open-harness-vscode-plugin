@@ -14,8 +14,10 @@ exports:
 depends_on:
   - src/ui/sidePanel/components/topBar/config.ts
   - src/ui/sidePanel/components/topBar/icons.ts
+used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/topBar/index.ts
+  - src/ui/sidePanel/sidePanelProvider.ts
 doc_hash: 3ef7b6918a70
 ---
 
@@ -37,7 +39,7 @@ Generates the nonce-protected inline bootstrap `<script>` (serializing initial `
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/ui/sidePanel/components/topBar/config.ts` — `DEFAULT_TOP_BAR_CONFIG`, `TopBarConfig`
   - `src/ui/sidePanel/components/topBar/icons.ts` — `TOP_BAR_ICONS`
 - **External packages:** `vscode`

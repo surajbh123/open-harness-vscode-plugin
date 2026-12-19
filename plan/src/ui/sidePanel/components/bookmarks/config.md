@@ -18,8 +18,11 @@ exports:
   - DEFAULT_BOOKMARKS_CONFIG
 depends_on:
   - src/constants.ts
+type_depends_on:
   - src/stateStore/bookmarkTypes.ts
+used_by_count: 13
 used_by:
+  - src/ui/sidePanel/bookmarksMessageHandler.ts
   - src/ui/sidePanel/components/bookmarks/client.ts
   - src/ui/sidePanel/components/bookmarks/client/listRenderer.ts
   - src/ui/sidePanel/components/bookmarks/client/previewPane.ts
@@ -29,7 +32,6 @@ used_by:
   - src/ui/sidePanel/components/bookmarks/markup.ts
   - src/ui/sidePanel/components/bookmarks/script.ts
   - src/ui/sidePanel/components/promptInput/client.ts
-  - src/ui/sidePanel/components/topBar/client.ts
 doc_hash: 63e928e8cf21
 ---
 
@@ -56,8 +58,9 @@ Defines Bookmarks display mode (`BookmarksViewMode`) and grouping (`BookmarksGro
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `UI_TEXT`
+- **Internal type-only dependencies:**
   - `src/stateStore/bookmarkTypes.ts` — `BookmarkCategory`, `BookmarkItem`, `TrashedBookmarkItem`
 <!-- AUTO:DEPS:END -->
 

@@ -17,14 +17,20 @@ depends_on:
   - src/harness/arenaRunner.ts
   - src/harness/crossHarnessHandoff.ts
   - src/harness/harnessDiagnosticsChannel.ts
+  - src/harness/promptContextTranslator.ts
+  - src/utils/logger/logger.ts
+type_depends_on:
   - src/harness/harnessRegistry.ts
   - src/harness/harnessTypes.ts
-  - src/harness/promptContextTranslator.ts
   - src/stateStore/conversationStore.ts
   - src/stateStore/messageStore.ts
-  - src/utils/logger/logger.ts
+used_by_count: 5
 used_by:
+  - src/extension.ts
   - src/harness/index.ts
+  - src/ui/sidePanel/harnessMessageHandler.ts
+  - src/ui/sidePanel/index.ts
+  - src/ui/sidePanel/sidePanelProvider.ts
 doc_hash: 4fd1802b7fde
 ---
 
@@ -73,6 +79,7 @@ SidePanel / HarnessController
 | --- | --- | --- |
 | `ActiveSessionSnapshot` | interface | `src/ui/sidePanel/harnessMessageHandler.ts` |
 | `HarnessSessionManager` | class | `src/extension.ts` (`activate()`, `module`); `src/ui/sidePanel/harnessMessageHandler.ts`; `src/ui/sidePanel/index.ts`; `src/ui/sidePanel/sidePanelProvider.ts` |
+| `.constructor` | `(registry, conversationStore, diagnostics)` | *constructed via `HarnessSessionManager`* |
 | `.setMcpServerProvider` | `(provider?: () => HarnessMcpServerConfig \| undefined) -> void` | `src/extension.ts` (`activate()`) |
 | `.onEvent` | `(listener: (event: NormalizedHarnessEvent) => void) -> vscode.Disposable` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.constructor()`) |
 | `.onArenaEvent` | `(listener: (event: ArenaProgressEvent) => void) -> vscode.Disposable` | _internal / unused_ |
@@ -81,7 +88,7 @@ SidePanel / HarnessController
 | `.ensureSession` | `(conversationId: string, requestedHarnessId?: HarnessId) -> Promise<ActiveSessionSnapshot>` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleSelectHarness()`, `HarnessMessageHandler.handleSetHarnessOption()`, `HarnessMessageHandler.handleTestHarnessConnection()`) |
 | `.sendPrompt` | `(conversationId: string, input: NormalizedTurnInput, options?: ...) -> Promise<{ turnId: string; messageId?: string }>` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handlePromptSubmission()`) |
 | `.cancelActiveTurn` | `(conversationId: string) -> Promise<void>` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleCancelActiveTurn()`) |
-| `.resolveInteraction` | `(3 params) -> Promise<void>` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleResolveAgentQuestion()`, `HarnessMessageHandler.handleResolveToolApproval()`) |
+| `.resolveInteraction` | `(conversationId, requestId, resolution) -> Promise<void>` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleResolveAgentQuestion()`, `HarnessMessageHandler.handleResolveToolApproval()`) |
 | `.setSessionOption` | `(conversationId: string, key: 'model' \| 'mode' \| 'effort' \| string, value: string \| boolean) -> Promise<void>` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleSetHarnessOption()`) |
 | `.respawnConversationSession` | `(conversationId: string) -> Promise<ActiveSessionSnapshot>` | _internal / unused_ |
 | `.restartAllSessions` | `() -> Promise<void>` | `src/extension.ts` (`activate()`) |
@@ -91,17 +98,18 @@ SidePanel / HarnessController
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `HARNESS_CONFIG`, `LOG_SCOPES`
   - `src/harness/arenaRunner.ts` — `ArenaProgressEvent`, `ArenaRunner`, `ArenaRunOptions`, `ArenaRunResult`
   - `src/harness/crossHarnessHandoff.ts` — `buildCrossHarnessHandoffDigest`
   - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`, `redactPayload`
+  - `src/harness/promptContextTranslator.ts` — `extractAdditionalDirectories`
+  - `src/utils/logger/logger.ts` — `logger`
+- **Internal type-only dependencies:**
   - `src/harness/harnessRegistry.ts` — `HarnessRegistry`
   - `src/harness/harnessTypes.ts` — `ApprovalResolution`, `HarnessCapabilities`, `HarnessId`, `HarnessMcpServerConfig`, `HarnessSessionInfo`, `IHarnessAdapter`, `NormalizedHarnessEvent`, `NormalizedTurnInput` *(+1 more)*
-  - `src/harness/promptContextTranslator.ts` — `extractAdditionalDirectories`
   - `src/stateStore/conversationStore.ts` — `ConversationStore`
   - `src/stateStore/messageStore.ts` — `MessageStore`, `ToolCallRecord`
-  - `src/utils/logger/logger.ts` — `logger`
 - **External packages:** `vscode`
 <!-- AUTO:DEPS:END -->
 

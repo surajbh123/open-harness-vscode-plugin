@@ -15,6 +15,7 @@ exports:
   - getSnippetSummary
   - buildHighlightedCodeFragment
 depends_on: []
+used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/bookmarks/client/listRenderer.ts
   - src/ui/sidePanel/components/bookmarks/client/previewPane.ts

@@ -12,11 +12,14 @@ keywords: [mcp-server, loopback-http, bearer-auth, bookmarks-tools, diagnostics-
 exports:
   - ZolariIdeMcpServerDeps
   - ZolariIdeMcpServer
-depends_on:
+depends_on: []
+type_depends_on:
   - src/harness/harnessDiagnosticsChannel.ts
   - src/harness/harnessTypes.ts
   - src/stateStore/bookmarkStore.ts
+used_by_count: 2
 used_by:
+  - src/extension.ts
   - src/harness/index.ts
 doc_hash: 0adeb9e3f98c
 ---
@@ -65,16 +68,18 @@ Connected Agent Harness --(HTTP POST http://127.0.0.1:<ephemeral>/mcp + Bearer <
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `ZolariIdeMcpServerDeps` | interface | _local / re-exported_ |
-| `ZolariIdeMcpServer` | class | `src/extension.ts` (`activate()`) |
+| `ZolariIdeMcpServer` | class (implements `vscode.Disposable`) | `src/extension.ts` (`activate()`) |
+| `.constructor` | `(deps: ZolariIdeMcpServerDeps)` | *constructed via `ZolariIdeMcpServer`* |
 | `.start` | `() -> Promise<HarnessMcpServerConfig>` | `src/extension.ts` (`activate()`) |
 | `.getMcpServerConfig` | `() -> HarnessMcpServerConfig \| undefined` | `src/extension.ts` (`activate()`) |
 | `.stop` | `() -> Promise<void>` | _internal / unused_ |
-| `.dispose` | `() -> void` | _internal / unused_ |
+| `.dispose` | `() -> void` | *implements `vscode.Disposable`* |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:** None.
+- **Internal type-only dependencies:**
   - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`
   - `src/harness/harnessTypes.ts` — `HarnessMcpServerConfig`
   - `src/stateStore/bookmarkStore.ts` — `BookmarkStore`

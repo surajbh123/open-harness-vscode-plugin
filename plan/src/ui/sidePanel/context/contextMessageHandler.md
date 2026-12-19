@@ -15,15 +15,18 @@ exports:
 depends_on:
   - src/chunkSelector/storeSelectedLines.ts
   - src/constants.ts
-  - src/stateStore/context/index.ts
-  - src/ui/sidePanel/components/promptInput/config.ts
   - src/ui/sidePanel/context/contextNavigator.ts
   - src/ui/sidePanel/context/contextSearchService.ts
   - src/ui/sidePanel/context/metadataResolver.ts
   - src/ui/sidePanel/context/workspaceIndex.ts
   - src/utils/logger/logger.ts
+type_depends_on:
+  - src/stateStore/context/index.ts
+  - src/ui/sidePanel/components/promptInput/config.ts
+used_by_count: 2
 used_by:
   - src/ui/sidePanel/context/index.ts
+  - src/ui/sidePanel/sidePanelProvider.ts
 doc_hash: f8ced8ac213c
 ---
 
@@ -52,16 +55,17 @@ Routes all context-related webview messages (`searchContext`, `attachContextItem
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/chunkSelector/storeSelectedLines.ts` — `extractSelectedLineChunks`
   - `src/constants.ts` — `LOG_SCOPES`
-  - `src/stateStore/context/index.ts` — `ContextReference`, `ContextStore`, `ImageContextMimeType`
-  - `src/ui/sidePanel/components/promptInput/config.ts` — `ExtensionToWebviewMessage`, `WebviewToExtensionMessage`
   - `src/ui/sidePanel/context/contextNavigator.ts` — `openContextItem`, `openExternalUrl`
   - `src/ui/sidePanel/context/contextSearchService.ts` — `searchContext`
   - `src/ui/sidePanel/context/metadataResolver.ts` — `resolveContextAttachment`, `resolveDroppedUri`
   - `src/ui/sidePanel/context/workspaceIndex.ts` — `toWorkspaceRelativePath`, `WorkspaceIndex`
   - `src/utils/logger/logger.ts` — `logger`
+- **Internal type-only dependencies:**
+  - `src/stateStore/context/index.ts` — `ContextReference`, `ContextStore`, `ImageContextMimeType`
+  - `src/ui/sidePanel/components/promptInput/config.ts` — `ExtensionToWebviewMessage`, `WebviewToExtensionMessage`
 - **External packages:** `crypto`, `fs/promises`, `os`, `path`, `vscode`
 <!-- AUTO:DEPS:END -->
 

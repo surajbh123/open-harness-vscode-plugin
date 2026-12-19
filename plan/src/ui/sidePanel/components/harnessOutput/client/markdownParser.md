@@ -18,6 +18,7 @@ exports:
   - parseInlineMarkdown
   - parseMarkdownBlocks
 depends_on: []
+used_by_count: 5
 used_by:
   - src/ui/sidePanel/components/harnessOutput/client/blockRegistry.ts
   - src/ui/sidePanel/components/harnessOutput/client/codeBlockComponent.ts

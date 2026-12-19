@@ -1,4 +1,4 @@
-import type { ChatMessageStatus, MessageUsageRecord } from '../../../../../stateStore/messageStore';
+import type { ChatMessageStatus, MessageUsageRecord } from '../../../../../stateStore/messageTypes';
 import type { VsCodeWebviewApi } from '../../promptInput/client/state/composerState';
 import { renderResponseExportActions } from './responseExportComponent';
 import { renderResponseMetrics } from './responseMetricsComponent';

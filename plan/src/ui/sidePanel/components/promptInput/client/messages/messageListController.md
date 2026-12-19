@@ -14,17 +14,20 @@ exports:
   - createMessageListController
 depends_on:
   - src/stateStore/context/contextTypes.ts
-  - src/stateStore/messageStore.ts
   - src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/messages/inlineRefsRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/messages/referenceRowsRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts
+type_depends_on:
+  - src/stateStore/messageTypes.ts
   - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
   - src/ui/sidePanel/components/promptInput/config.ts
+used_by_count: 2
 used_by:
+  - src/ui/sidePanel/components/promptInput/client.ts
   - src/ui/sidePanel/components/promptInput/client/messages/index.ts
-doc_hash: 202c29b1f635
+doc_hash: 6ca68ae70dd9
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`
@@ -57,19 +60,20 @@ Owns all `#message-list` DOM lifecycle operations in the side-panel webview — 
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `MessageListController` | interface | _local / re-exported_ |
-| `createMessageListController` | `(4 params) -> MessageListController` | `src/ui/sidePanel/components/promptInput/client.ts` |
+| `createMessageListController` | `(state, messageListEl, emptyState, vscode) -> MessageListController` | `src/ui/sidePanel/components/promptInput/client.ts` |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/stateStore/context/contextTypes.ts` — `formatLineRange`, `getFileBaseName`
-  - `src/stateStore/messageStore.ts` — `ChatMessageStatus`, `UserMessage`
   - `src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts` — `renderAgentQuestionCard`, `renderToolApprovalCard`
   - `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts` — `appendAssistantTurnTextDelta`, `appendAssistantTurnThoughtDelta`, `finalizeAssistantTurnElement`, `renderAssistantTurnElement`, `renderHarnessAuthBanner`, `updateAssistantTurnPlan`, `updateAssistantTurnUsage`
   - `src/ui/sidePanel/components/promptInput/client/messages/inlineRefsRenderer.ts` — `renderMessageTextWithInlineRefs`
   - `src/ui/sidePanel/components/promptInput/client/messages/referenceRowsRenderer.ts` — `renderQuickActionRows`, `renderUserContextRows`
   - `src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts` — `upsertToolCallCard`
+- **Internal type-only dependencies:**
+  - `src/stateStore/messageTypes.ts` — `ChatMessageStatus`, `UserMessage`
   - `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` — `ComposerState`, `VsCodeWebviewApi`
   - `src/ui/sidePanel/components/promptInput/config.ts` — `AgentQuestionViewModel`, `HarnessStateSnapshot`, `ToolApprovalViewModel`, `ToolCallViewModel`, `TurnUsageSnapshot`
 <!-- AUTO:DEPS:END -->
@@ -102,5 +106,5 @@ Owns all `#message-list` DOM lifecycle operations in the side-panel webview — 
 - **First-write wins on `message.id`:** Because `appendMessage` returns early if a bubble with `message.id` already exists, a subsequent `messageAdded` event with the same ID as a `turnStarted` bubble is safely ignored.
 
 ## Change Coupling
-- **Code siblings:** Inbound message router in `src/ui/sidePanel/components/promptInput/client.ts`; `UserMessage` / `ChatMessageStatus` in `src/stateStore/messageStore.ts`; `ExtensionToWebviewMessage` and view models in `src/ui/sidePanel/components/promptInput/config.ts`; all sibling renderers in `src/ui/sidePanel/components/promptInput/client/messages/*`.
+- **Code siblings:** Inbound message router in `src/ui/sidePanel/components/promptInput/client.ts`; `UserMessage` / `ChatMessageStatus` in `src/stateStore/messageTypes.ts`; `ExtensionToWebviewMessage` and view models in `src/ui/sidePanel/components/promptInput/config.ts`; all sibling renderers in `src/ui/sidePanel/components/promptInput/client/messages/*`.
 - **Companion assets:** `.hk-message-item*`, `.hk-message-text`, `.hk-message-chips`, `.hk-message-chip`, and `.hk-auth-banner` selectors in `src/ui/sidePanel/components/promptInput/styles/layout.css`, `styles/messageRefs.css`, and `styles/agentTurn.css`.

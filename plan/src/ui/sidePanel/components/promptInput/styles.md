@@ -21,8 +21,10 @@ keywords: [prompt-input, styles, css, webview-uri, theming, esbuild]
 exports:
   - getPromptInputStyles
 depends_on: []
+used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/promptInput/index.ts
+  - src/ui/sidePanel/sidePanelProvider.ts
 doc_hash: e3dcb2d5351d
 ---
 
@@ -30,7 +32,7 @@ doc_hash: e3dcb2d5351d
 
 ## Purpose
 Generates the `<link rel="stylesheet">` HTML tag loading the `esbuild`-bundled `dist/webview/promptInput/styles.css` stylesheet via `webview.asWebviewUri`, covering the modular VS Code-themed CSS partials imported by `styles.css`.
-- **Out of scope:** HTML markup generation (`src/ui/sidePanel/components/promptInput/markup.ts`), webview CSP header assembly (`src/ui/sidePanel/sidePanelHtml.ts`), and Bookmarks/TopBar stylesheets.
+- **Out of scope:** HTML markup generation (`src/ui/sidePanel/components/promptInput/markup.ts`), webview CSP header assembly (`src/ui/sidePanel/sidePanelProvider.ts`), and Bookmarks/TopBar stylesheets.
 
 ## Companion Stylesheets (`styles.css` -> `styles/*`)
 - `styles.css`: Entry stylesheet importing the seven feature partials below for bundling by `esbuild.js`.
@@ -51,7 +53,7 @@ Generates the `<link rel="stylesheet">` HTML tag loading the `esbuild`-bundled `
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:** None.
+- **Internal runtime dependencies:** None.
 - **External packages:** `vscode`
 <!-- AUTO:DEPS:END -->
 

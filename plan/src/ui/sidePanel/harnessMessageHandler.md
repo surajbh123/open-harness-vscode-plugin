@@ -15,11 +15,13 @@ exports:
 depends_on:
   - src/constants.ts
   - src/harness/index.ts
+  - src/ui/sidePanel/toolLocations/index.ts
+  - src/utils/logger/logger.ts
+type_depends_on:
   - src/stateStore/conversationStore.ts
   - src/stateStore/messageStore.ts
   - src/ui/sidePanel/components/promptInput/config.ts
-  - src/ui/sidePanel/toolLocations/index.ts
-  - src/utils/logger/logger.ts
+used_by_count: 1
 used_by:
   - src/ui/sidePanel/sidePanelProvider.ts
 doc_hash: 4145ab9519ac
@@ -60,7 +62,8 @@ Bridges the Zolari side-panel webview with `HarnessSessionManager`, `HarnessRegi
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `HarnessMessageHandlerDeps` | interface | _local / re-exported_ |
-| `HarnessMessageHandler` | class | `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider`, `ZolariSidePanelProvider.constructor()`) |
+| `HarnessMessageHandler` | class (implements `vscode.Disposable`) | `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider`, `ZolariSidePanelProvider.constructor()`) |
+| `.constructor` | `(deps: HarnessMessageHandlerDeps)` | *constructed via `HarnessMessageHandler`* |
 | `.dispose` | `() -> void` | `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.dispose()`) |
 | `.notifyDiscoveryReady` | `() -> void` | `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.notifyHarnessDiscoveryReady()`) |
 | `.syncToWebview` | `() -> Promise<void>` | `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.handleWebviewMessage()`) |
@@ -70,14 +73,15 @@ Bridges the Zolari side-panel webview with `HarnessSessionManager`, `HarnessRegi
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `LOG_SCOPES`
   - `src/harness/index.ts` — `ActiveSessionSnapshot`, `ApprovalResolution`, `createDefaultHarnessCapabilities`, `HarnessAuthMethod`, `HarnessCapabilities`, `HarnessId`, `HarnessRegistry`, `HarnessSessionManager` *(+3 more)*
+  - `src/ui/sidePanel/toolLocations/index.ts` — `extractRawToolLocationsSync`, `ToolLocationVerifier`, `VerifiedToolLocation`
+  - `src/utils/logger/logger.ts` — `logger`
+- **Internal type-only dependencies:**
   - `src/stateStore/conversationStore.ts` — `ConversationStore`
   - `src/stateStore/messageStore.ts` — `ChatMessage`, `MessageStore`, `ToolCallDiff`
   - `src/ui/sidePanel/components/promptInput/config.ts` — `AgentQuestionViewModel`, `ExtensionToWebviewMessage`, `HarnessAuthMethodView`, `HarnessCapabilitiesView`, `HarnessConnectionState`, `HarnessItemConnectionStatus`, `HarnessStateSnapshot`, `HarnessSummaryView` *(+3 more)*
-  - `src/ui/sidePanel/toolLocations/index.ts` — `extractRawToolLocationsSync`, `ToolLocationVerifier`, `VerifiedToolLocation`
-  - `src/utils/logger/logger.ts` — `logger`
 - **External packages:** `path`, `vscode`
 <!-- AUTO:DEPS:END -->
 

@@ -11,9 +11,12 @@ keywords: [drop-zone, drag-and-drop, explorer-uris, image-staging, data-transfer
 # --- Auto-managed by docs:sync (do not edit manually) ---
 exports:
   - attachContextDropZone
-depends_on:
+depends_on: []
+type_depends_on:
   - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
+used_by_count: 2
 used_by:
+  - src/ui/sidePanel/components/promptInput/client.ts
   - src/ui/sidePanel/components/promptInput/client/contextTray/index.ts
 doc_hash: 9e8f5faa18ee
 ---
@@ -39,7 +42,8 @@ Attaches drag-and-drop listeners to `#composer-drop-zone` so users can drag work
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:** None.
+- **Internal type-only dependencies:**
   - `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` — `VsCodeWebviewApi`
 <!-- AUTO:DEPS:END -->
 

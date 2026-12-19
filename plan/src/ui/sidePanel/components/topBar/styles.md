@@ -14,8 +14,10 @@ keywords: [top-bar, styles, css, webview-uri, theme-variables]
 exports:
   - getTopBarStyles
 depends_on: []
+used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/topBar/index.ts
+  - src/ui/sidePanel/sidePanelProvider.ts
 doc_hash: 4ce58e6922f2
 ---
 
@@ -34,7 +36,7 @@ Resolves and emits the `<link rel="stylesheet">` tag for `dist/webview/topBar/st
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:** None.
+- **Internal runtime dependencies:** None.
 - **External packages:** `vscode`
 <!-- AUTO:DEPS:END -->
 

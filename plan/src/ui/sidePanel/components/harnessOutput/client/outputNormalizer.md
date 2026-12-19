@@ -18,9 +18,12 @@ exports:
   - createStreamingOutputNormalizer
   - splitEmbeddedThoughts
 depends_on: []
+used_by_count: 4
 used_by:
   - src/ui/sidePanel/components/harnessOutput/client/index.ts
   - src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts
+  - src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts
+  - src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts
 doc_hash: 376c2dd77eab
 ---
 

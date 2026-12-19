@@ -17,12 +17,14 @@ exports:
   - formatShortTime
   - renderResponseMetrics
 depends_on:
-  - src/stateStore/messageStore.ts
   - src/ui/sidePanel/components/harnessOutput/client/codeBlockComponent.ts
+type_depends_on:
+  - src/stateStore/messageTypes.ts
+used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/harnessOutput/client/index.ts
   - src/ui/sidePanel/components/harnessOutput/client/responseFooterComponent.ts
-doc_hash: da01cd118f90
+doc_hash: 7ee72d744246
 ---
 
 # `src/ui/sidePanel/components/harnessOutput/client/responseMetricsComponent.ts`
@@ -52,7 +54,8 @@ Modular telemetry sub-component of the completed assistant response footer. Disp
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
-  - `src/stateStore/messageStore.ts` — `ChatMessageStatus`, `MessageUsageRecord`
+- **Internal runtime dependencies:**
   - `src/ui/sidePanel/components/harnessOutput/client/codeBlockComponent.ts` — `copyTextToClipboard`
+- **Internal type-only dependencies:**
+  - `src/stateStore/messageTypes.ts` — `ChatMessageStatus`, `MessageUsageRecord`
 <!-- AUTO:DEPS:END -->

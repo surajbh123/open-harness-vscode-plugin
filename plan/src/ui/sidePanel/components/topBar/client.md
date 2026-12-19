@@ -12,9 +12,13 @@ keywords: [top-bar, webview-client, dom-events, bookmarks-mode, messaging, custo
 exports: []
 depends_on:
   - src/constants.ts
+type_depends_on:
   - src/ui/sidePanel/components/bookmarks/config.ts
   - src/ui/sidePanel/components/topBar/config.ts
-used_by: []
+used_by_count: 2
+used_by:
+  - src/ui/sidePanel/components/bookmarks/client.ts
+  - src/ui/sidePanel/components/promptInput/client.ts
 doc_hash: ddee8581e716
 ---
 
@@ -49,8 +53,9 @@ _No TypeScript exports._
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `SIDE_PANEL`, `TOP_BAR_ITEM_IDS`
+- **Internal type-only dependencies:**
   - `src/ui/sidePanel/components/bookmarks/config.ts` — `BookmarksViewMode`
   - `src/ui/sidePanel/components/topBar/config.ts` — `TopBarConfig`, `TopBarExtensionToWebviewMessage`, `TopBarItem`, `TopBarWebviewToExtensionMessage`
 <!-- AUTO:DEPS:END -->

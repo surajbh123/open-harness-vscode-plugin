@@ -16,7 +16,9 @@ exports:
 depends_on:
   - src/constants.ts
   - src/ui/sidePanel/components/bookmarks/client/state.ts
+type_depends_on:
   - src/ui/sidePanel/components/bookmarks/config.ts
+used_by_count: 1
 used_by:
   - src/ui/sidePanel/components/bookmarks/client.ts
 doc_hash: 521b5aa38586
@@ -47,9 +49,10 @@ Wires DOM event listeners and synchronizes rendered state for the Bookmarks head
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `BOOKMARKS_FILTER_IDS`
   - `src/ui/sidePanel/components/bookmarks/client/state.ts` — `BookmarksClientState`, `getFilteredActiveBookmarks`, `getFilteredTrashedBookmarks`, `isTrashViewActive`
+- **Internal type-only dependencies:**
   - `src/ui/sidePanel/components/bookmarks/config.ts` — `BookmarksGroupBy`, `BookmarksWebviewToExtensionMessage`
 <!-- AUTO:DEPS:END -->
 

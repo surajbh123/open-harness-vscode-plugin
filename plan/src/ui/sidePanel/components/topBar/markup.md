@@ -14,8 +14,10 @@ exports:
 depends_on:
   - src/ui/sidePanel/components/topBar/config.ts
   - src/ui/sidePanel/components/topBar/icons.ts
+used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/topBar/index.ts
+  - src/ui/sidePanel/sidePanelProvider.ts
 doc_hash: 3a96e79c4acd
 ---
 
@@ -37,7 +39,7 @@ Builds the initial server-rendered `<header id="hk-topbar" class="hk-topbar">` H
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/ui/sidePanel/components/topBar/config.ts` — `DEFAULT_TOP_BAR_CONFIG`, `TopBarConfig`, `TopBarItem`
   - `src/ui/sidePanel/components/topBar/icons.ts` — `getTopBarIconSvg`
 <!-- AUTO:DEPS:END -->

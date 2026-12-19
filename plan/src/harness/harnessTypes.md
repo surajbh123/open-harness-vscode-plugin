@@ -34,10 +34,13 @@ exports:
   - AgentQuestionItem
   - NormalizedHarnessEvent
   - IHarnessAdapter
-depends_on:
+depends_on: []
+type_depends_on:
   - src/stateStore/context/index.ts
   - src/stateStore/messageStore.ts
+used_by_count: 15
 used_by:
+  - src/extension.ts
   - src/harness/adapters/acpHarnessAdapter.ts
   - src/harness/adapters/agyStreamJsonAdapter.ts
   - src/harness/adapters/claudeStreamJsonAdapter.ts
@@ -47,7 +50,6 @@ used_by:
   - src/harness/arenaRunner.ts
   - src/harness/crossHarnessHandoff.ts
   - src/harness/harnessRegistry.ts
-  - src/harness/harnessSessionManager.ts
 doc_hash: 2bd8093992c0
 ---
 
@@ -98,10 +100,11 @@ Defines the vendor-neutral TypeScript domain contracts, runtime capability matri
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:** None.
+- **Internal type-only dependencies:**
   - `src/stateStore/context/index.ts` — `ContextReference`, `InlineMentionSpan`
   - `src/stateStore/messageStore.ts` — `MessageUsageRecord`, `PlanStepRecord`, `PromptOptionValue`, `ToolCallDiff`, `ToolCallKind`, `ToolCallLocation`, `ToolCallStatus`
-- **External packages:** `vscode`
+- **External type-only packages:** `vscode`
 <!-- AUTO:DEPS:END -->
 
 - **VS Code APIs & Contributions:** Type-only import of `vscode.Disposable` for `IHarnessAdapter.onEvent`.

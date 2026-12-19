@@ -16,9 +16,11 @@ exports:
   - createDefaultBlockRendererRegistry
 depends_on:
   - src/ui/sidePanel/components/harnessOutput/client/codeBlockComponent.ts
-  - src/ui/sidePanel/components/harnessOutput/client/markdownParser.ts
   - src/ui/sidePanel/components/mermaid/client/index.ts
+type_depends_on:
+  - src/ui/sidePanel/components/harnessOutput/client/markdownParser.ts
   - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
+used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/harnessOutput/client/index.ts
   - src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts
@@ -45,9 +47,10 @@ Decouples top-level Markdown block DOM rendering from the incremental streaming 
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/ui/sidePanel/components/harnessOutput/client/codeBlockComponent.ts` — `renderCodeBlockComponent`
-  - `src/ui/sidePanel/components/harnessOutput/client/markdownParser.ts` — `MarkdownBlock`, `MarkdownCalloutKind`, `MarkdownInlineNode`
   - `src/ui/sidePanel/components/mermaid/client/index.ts` — `renderMermaidDiagramCard`
+- **Internal type-only dependencies:**
+  - `src/ui/sidePanel/components/harnessOutput/client/markdownParser.ts` — `MarkdownBlock`, `MarkdownCalloutKind`, `MarkdownInlineNode`
   - `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` — `VsCodeWebviewApi`
 <!-- AUTO:DEPS:END -->

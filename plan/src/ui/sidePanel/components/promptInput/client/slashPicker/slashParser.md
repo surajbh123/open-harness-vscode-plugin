@@ -13,6 +13,7 @@ exports:
   - ActiveSlashTrigger
   - detectSlashTrigger
 depends_on: []
+used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/promptInput/client/slashPicker/index.ts
   - src/ui/sidePanel/components/promptInput/client/slashPicker/slashPickerController.ts

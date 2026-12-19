@@ -15,8 +15,11 @@ exports:
 depends_on:
   - src/ui/sidePanel/components/promptInput/client/slashPicker/slashParser.ts
   - src/ui/sidePanel/components/promptInput/client/slashPicker/slashPickerView.ts
+type_depends_on:
   - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
+used_by_count: 2
 used_by:
+  - src/ui/sidePanel/components/promptInput/client.ts
   - src/ui/sidePanel/components/promptInput/client/slashPicker/index.ts
 doc_hash: ea7883015564
 ---
@@ -49,14 +52,15 @@ Coordinates `#prompt-input` input and keyboard events with `detectSlashTrigger` 
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `SlashPickerController` | interface | _local / re-exported_ |
-| `createSlashPickerController` | `(4 params) -> SlashPickerController` | `src/ui/sidePanel/components/promptInput/client.ts` |
+| `createSlashPickerController` | `(state, pickerEl, promptInput, onInsert) -> SlashPickerController` | `src/ui/sidePanel/components/promptInput/client.ts` |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/ui/sidePanel/components/promptInput/client/slashPicker/slashParser.ts` — `ActiveSlashTrigger`, `detectSlashTrigger`
   - `src/ui/sidePanel/components/promptInput/client/slashPicker/slashPickerView.ts` — `renderSlashPickerView`, `SlashCommandEntry`
+- **Internal type-only dependencies:**
   - `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` — `ComposerState`
 <!-- AUTO:DEPS:END -->
 

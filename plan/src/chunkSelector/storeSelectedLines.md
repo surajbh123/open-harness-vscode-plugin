@@ -20,11 +20,13 @@ exports:
   - createSelectionActionHandler
   - createAddSelectionToChatHandler
   - createAddSelectionToBookmarksHandler
+  - SelectionTarget
 depends_on:
   - src/constants.ts
   - src/stateStore/bookmarkStore.ts
   - src/stateStore/lineStore.ts
   - src/utils/logger/logger.ts
+used_by_count: 2
 used_by:
   - src/chunkSelector/index.ts
   - src/ui/sidePanel/context/contextMessageHandler.ts
@@ -57,11 +59,14 @@ Extracts non-empty selections from the active VS Code text editor as 1-based `Se
 | `createSelectionActionHandler` | `(target: SelectionTarget, store: SelectionStore, onChunksAdded?: OnChunksAddedCallback) -> () => Promise<void>` | _entry point / internal_ |
 | `createAddSelectionToChatHandler` | `(lineStore: LineStore, onChunksAdded?: OnChunksAddedCallback) -> () => Promise<void>` | `src/chunkSelector/index.ts` (`registerChunkSelector()`) |
 | `createAddSelectionToBookmarksHandler` | `(bookmarkStore: BookmarkStore, onChunksAdded?: OnChunksAddedCallback) -> () => Promise<void>` | `src/chunkSelector/index.ts` (`registerChunkSelector()`) |
+
+**Re-exports:**
+- From `src/constants.ts` *(type-only)*: `SelectionTarget`
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `COMMANDS`, `LOG_SCOPES`, `SELECTION_TARGET_LABELS`, `SELECTION_TARGETS`, `SelectionTarget`
   - `src/stateStore/bookmarkStore.ts` — `BookmarkStore`
   - `src/stateStore/lineStore.ts` — `LineStore`, `SelectedLineChunk`

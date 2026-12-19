@@ -16,7 +16,9 @@ exports:
 depends_on:
   - src/constants.ts
   - src/utils/logger/logger.ts
+used_by_count: 14
 used_by:
+  - src/extension.ts
   - src/harness/adapters/acpHarnessAdapter.ts
   - src/harness/adapters/agyStreamJsonAdapter.ts
   - src/harness/adapters/antigravityMetadataSync.ts
@@ -26,7 +28,6 @@ used_by:
   - src/harness/adapters/vscodeLmAdapter.ts
   - src/harness/arenaRunner.ts
   - src/harness/harnessRegistry.ts
-  - src/harness/harnessSessionManager.ts
 doc_hash: c17e0c6bed9c
 ---
 
@@ -53,7 +54,8 @@ Provides regex-based secret redaction (`redactSecrets`, `redactPayload`) and a `
 | --- | --- | --- |
 | `redactSecrets` | `(input: string) -> string` | _entry point / internal_ |
 | `redactPayload` | `(payload: unknown) -> unknown` | `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter.handleStdoutLine()`, `AgyStreamJsonAdapter.sendTurn()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.handleStdoutLine()`, `ClaudeStreamJsonAdapter.writeJsonLine()`); `src/harness/adapters/cursorStreamJsonAdapter.ts` (`CursorStreamJsonAdapter.handleStdoutLine()`, `CursorStreamJsonAdapter.sendTurn()`); `src/harness/adapters/vscodeLmAdapter.ts` (`VsCodeLmAdapter.sendTurn()`, `VsCodeLmAdapter.streamResponse()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.handleAdapterEvent()`, `HarnessSessionManager.resolveInteraction()`, `HarnessSessionManager.sendPrompt()`); `src/harness/jsonRpcStdioTransport.ts` (`JsonRpcStdioTransport.handleStdoutLine()`, `JsonRpcStdioTransport.writeFrame()`) |
-| `HarnessDiagnosticsChannel` | class | `src/extension.ts` (`activate()`); `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter`, `AcpHarnessAdapter.constructor()`); `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter`, `AgyStreamJsonAdapter.constructor()`); `src/harness/adapters/antigravityMetadataSync.ts` (`AntigravityMetadataSync`, `AntigravityMetadataSync.constructor()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter`, `ClaudeStreamJsonAdapter.constructor()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter`, `CodexAppServerAdapter.constructor()`); *(+7 more files)* |
+| `HarnessDiagnosticsChannel` | class (implements `vscode.Disposable`) | `src/extension.ts` (`activate()`); `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter`, `AcpHarnessAdapter.constructor()`); `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter`, `AgyStreamJsonAdapter.constructor()`); `src/harness/adapters/antigravityMetadataSync.ts` (`AntigravityMetadataSync`, `AntigravityMetadataSync.constructor()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter`, `ClaudeStreamJsonAdapter.constructor()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter`, `CodexAppServerAdapter.constructor()`); *(+7 more files)* |
+| `.constructor` | `(_channelName?: string)` | *constructed via `HarnessDiagnosticsChannel`* |
 | `.trace` | `(scope: string, message: string, details?: unknown) -> void` | `src/harness/jsonRpcStdioTransport.ts` (`JsonRpcStdioTransport.writeFrame()`) |
 | `.debug` | `(scope: string, message: string, details?: unknown) -> void` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.handleNotification()`, `AcpHarnessAdapter.setSessionOption()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.handleStdoutLine()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.sendPrompt()`); `src/harness/jsonRpcStdioTransport.ts` (`JsonRpcStdioTransport.handleStdoutLine()`) |
 | `.info` | `(scope: string, message: string, details?: unknown) -> void` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.connect()`); `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter.spawnProcess()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.spawnProcess()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter.handleProcessExit()`); `src/harness/adapters/vscodeLmAdapter.ts` (`VsCodeLmAdapter.connect()`); `src/harness/arenaRunner.ts` (`ArenaRunner.runComparison()`); *(+4 more files)* |
@@ -61,15 +63,15 @@ Provides regex-based secret redaction (`redactSecrets`, `redactPayload`) and a `
 | `.error` | `(scope: string, message: string, details?: unknown) -> void` | `src/extension.ts` (`activate()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.spawnProcess()`); `src/harness/jsonRpcStdioTransport.ts` (`JsonRpcStdioTransport.attachProcessListeners()`, `JsonRpcStdioTransport.handleStdoutLine()`) |
 | `.logStderr` | `(harnessId: string, text: string) -> void` | `src/harness/jsonRpcStdioTransport.ts` (`JsonRpcStdioTransport.drainStderrLines()`) |
 | `.show` | `(preserveFocus?) -> void` | _internal / unused_ |
-| `.dispose` | `() -> void` | _internal / unused_ |
+| `.dispose` | `() -> void` | *implements `vscode.Disposable`* |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `LOG_SCOPES`
   - `src/utils/logger/logger.ts` — `logger`, `showLoggerOutput`
-- **External packages:** `vscode`
+- **External type-only packages:** `vscode`
 <!-- AUTO:DEPS:END -->
 
 - **VS Code APIs & Contributions:** Type-only `vscode.Disposable` contract; delegates Output Channel operations to `src/utils/logger/logger.ts`.

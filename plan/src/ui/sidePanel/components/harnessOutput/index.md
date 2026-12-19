@@ -13,6 +13,7 @@ exports:
   - getHarnessOutputStyles
 depends_on:
   - src/ui/sidePanel/components/harnessOutput/styles.ts
+used_by_count: 1
 used_by:
   - src/ui/sidePanel/sidePanelProvider.ts
 doc_hash: 11d04e8c481d
@@ -31,6 +32,6 @@ Provides the extension-host public entry point for the `harnessOutput` side-pane
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/ui/sidePanel/components/harnessOutput/styles.ts` — `getHarnessOutputStyles`
 <!-- AUTO:DEPS:END -->

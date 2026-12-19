@@ -15,7 +15,9 @@ exports:
 depends_on:
   - src/constants.ts
   - src/stateStore/context/contextTypes.ts
+type_depends_on:
   - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
+used_by_count: 3
 used_by:
   - src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/messages/index.ts
@@ -38,15 +40,16 @@ Renders stacked context reference rows inside submitted user messages (`variant:
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
-| `renderUserContextRows` | `(3 params) -> HTMLElement` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`appendMessage()`) |
-| `renderQuickActionRows` | `(3 params) -> HTMLElement` | `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts` (`finalizeAssistantTurnElement()`, `renderAssistantTurnElement()`); `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`appendMessage()`) |
+| `renderUserContextRows` | `(items, icons, vscode) -> HTMLElement` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`appendMessage()`) |
+| `renderQuickActionRows` | `(items, icons, vscode) -> HTMLElement` | `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts` (`finalizeAssistantTurnElement()`, `renderAssistantTurnElement()`); `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`appendMessage()`) |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `UI_TEXT`
   - `src/stateStore/context/contextTypes.ts` — `ContextReference`, `formatLineRange`, `LinesContextReference`
+- **Internal type-only dependencies:**
   - `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` — `VsCodeWebviewApi`
 <!-- AUTO:DEPS:END -->
 

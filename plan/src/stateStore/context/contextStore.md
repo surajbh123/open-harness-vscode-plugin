@@ -15,10 +15,16 @@ exports:
 depends_on:
   - src/constants.ts
   - src/stateStore/context/contextTypes.ts
-  - src/stateStore/lineStore.ts
   - src/utils/logger/logger.ts
+type_depends_on:
+  - src/stateStore/lineStore.ts
+used_by_count: 5
 used_by:
   - src/stateStore/context/index.ts
+  - src/ui/sidePanel/context/contextMessageHandler.ts
+  - src/ui/sidePanel/context/contextSearchService.ts
+  - src/ui/sidePanel/context/metadataResolver.ts
+  - src/ui/sidePanel/sidePanelProvider.ts
 doc_hash: f667181c7b14
 ---
 
@@ -57,11 +63,12 @@ Holds the pending composer context references (`folder`, `file`, `lines`, and st
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `LOG_SCOPES`
   - `src/stateStore/context/contextTypes.ts` — `ContextReference`, `extractSnippetPreview`, `FileContextReference`, `FolderContextReference`, `getContextDedupeKey`, `getFileBaseName`, `ImageContextReference`, `LinesContextReference`
-  - `src/stateStore/lineStore.ts` — `SelectedLineChunk`
   - `src/utils/logger/logger.ts` — `logger`
+- **Internal type-only dependencies:**
+  - `src/stateStore/lineStore.ts` — `SelectedLineChunk`
 - **External packages:** `crypto`
 <!-- AUTO:DEPS:END -->
 

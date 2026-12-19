@@ -95,6 +95,7 @@ depends_on:
   - src/harness/jsonRpcStdioTransport.ts
   - src/harness/mcp/zolariIdeMcpServer.ts
   - src/harness/promptContextTranslator.ts
+used_by_count: 4
 used_by:
   - src/extension.ts
   - src/ui/sidePanel/harnessMessageHandler.ts
@@ -115,33 +116,33 @@ Provides the public barrel export for the Universal Agent Harness extension-host
 - From `src/harness/adapters/acpHarnessAdapter.ts`: `AcpHarnessAdapter`
 - From `src/harness/adapters/agyStreamJsonAdapter.ts`: `AgyStreamJsonAdapter`
 - From `src/harness/adapters/antigravityMetadataSync.ts`: `AntigravityMetadataSync`
-- From `src/harness/adapters/antigravityMetadataSync.ts`: `AntigravityConversationMetadata`, `AntigravityConversationPatch`, `AntigravityMetadataSyncOptions`
+- From `src/harness/adapters/antigravityMetadataSync.ts` *(type-only)*: `AntigravityConversationMetadata`, `AntigravityConversationPatch`, `AntigravityMetadataSyncOptions`
 - From `src/harness/adapters/claudeStreamJsonAdapter.ts`: `ClaudeStreamJsonAdapter`
 - From `src/harness/adapters/codexAppServerAdapter.ts`: `CodexAppServerAdapter`
 - From `src/harness/adapters/cursorStreamJsonAdapter.ts`: `CursorStreamJsonAdapter`
 - From `src/harness/adapters/vscodeLmAdapter.ts`: `VsCodeLmAdapter`
 - From `src/harness/executableResolver.ts`: `buildSpawnEnv`, `buildSpawnSpec`, `probeCommandVersion`, `resolveExecutable`
-- From `src/harness/executableResolver.ts`: `CommandVersionProbeResult`, `ExecutableLaunchKind`, `ResolvedExecutable`, `SpawnSpec`
+- From `src/harness/executableResolver.ts` *(type-only)*: `CommandVersionProbeResult`, `ExecutableLaunchKind`, `ResolvedExecutable`, `SpawnSpec`
 - From `src/harness/harnessDiagnosticsChannel.ts`: `HarnessDiagnosticsChannel`, `redactSecrets`
 - From `src/harness/harnessRegistry.ts`: `HarnessRegistry`
 - From `src/harness/harnessSessionManager.ts`: `HarnessSessionManager`
-- From `src/harness/harnessSessionManager.ts`: `ActiveSessionSnapshot`
+- From `src/harness/harnessSessionManager.ts` *(type-only)*: `ActiveSessionSnapshot`
 - From `src/harness/harnessTypes.ts`: `createDefaultHarnessCapabilities`
-- From `src/harness/harnessTypes.ts`: `AgentQuestionItem`, `ApprovalDecision`, `ApprovalPromptOption`, `ApprovalResolution`, `HarnessAuthMethod`, `HarnessCapabilities`, `HarnessConfigEntry`, `HarnessConnectOptions`, `HarnessId`, `HarnessMcpServerConfig`, `HarnessOptionChoice`, `HarnessProbeResult`, `HarnessProbeStatus`, `HarnessProtocol`, `HarnessSessionConfig`, `HarnessSessionInfo`, `HarnessSlashCommand`, `IHarnessAdapter`, `NormalizedHarnessEvent`, `NormalizedTurnInput`, `NormalizedUsageSnapshot`, `ResolvedHarnessConfig`, `UserQuestionResolution`
+- From `src/harness/harnessTypes.ts` *(type-only)*: `AgentQuestionItem`, `ApprovalDecision`, `ApprovalPromptOption`, `ApprovalResolution`, `HarnessAuthMethod`, `HarnessCapabilities`, `HarnessConfigEntry`, `HarnessConnectOptions`, `HarnessId`, `HarnessMcpServerConfig`, `HarnessOptionChoice`, `HarnessProbeResult`, `HarnessProbeStatus`, `HarnessProtocol`, `HarnessSessionConfig`, `HarnessSessionInfo`, `HarnessSlashCommand`, `IHarnessAdapter`, `NormalizedHarnessEvent`, `NormalizedTurnInput`, `NormalizedUsageSnapshot`, `ResolvedHarnessConfig`, `UserQuestionResolution`
 - From `src/harness/jsonRpcStdioTransport.ts`: `JsonRpcRemoteError`, `JsonRpcStdioTransport`
-- From `src/harness/jsonRpcStdioTransport.ts`: `JsonRpcErrorObject`, `JsonRpcIncomingRequest`, `JsonRpcNotification`, `JsonRpcStdioTransportOptions`
+- From `src/harness/jsonRpcStdioTransport.ts` *(type-only)*: `JsonRpcErrorObject`, `JsonRpcIncomingRequest`, `JsonRpcNotification`, `JsonRpcStdioTransportOptions`
 - From `src/harness/arenaRunner.ts`: `ArenaRunner`
-- From `src/harness/arenaRunner.ts`: `ArenaProgressEvent`, `ArenaRunOptions`, `ArenaRunResult`, `ArenaSide`, `ArenaSideResult`
+- From `src/harness/arenaRunner.ts` *(type-only)*: `ArenaProgressEvent`, `ArenaRunOptions`, `ArenaRunResult`, `ArenaSide`, `ArenaSideResult`
 - From `src/harness/crossHarnessHandoff.ts`: `MAX_HANDOFF_DIGEST_BYTES`, `buildCrossHarnessHandoffDigest`
-- From `src/harness/crossHarnessHandoff.ts`: `HandoffSynthesisInput`
+- From `src/harness/crossHarnessHandoff.ts` *(type-only)*: `HandoffSynthesisInput`
 - From `src/harness/mcp/zolariIdeMcpServer.ts`: `ZolariIdeMcpServer`
-- From `src/harness/mcp/zolariIdeMcpServer.ts`: `ZolariIdeMcpServerDeps`
+- From `src/harness/mcp/zolariIdeMcpServer.ts` *(type-only)*: `ZolariIdeMcpServerDeps`
 - From `src/harness/promptContextTranslator.ts`: `extractAdditionalDirectories`, `translateToAcpContentBlocks`, `translateToXmlEnvelope`
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/harness/adapters/acpHarnessAdapter.ts` — `AcpHarnessAdapter`
   - `src/harness/adapters/agyStreamJsonAdapter.ts` — `AgyStreamJsonAdapter`
   - `src/harness/adapters/antigravityMetadataSync.ts` — `AntigravityConversationMetadata`, `AntigravityConversationPatch`, `AntigravityMetadataSync`, `AntigravityMetadataSyncOptions`

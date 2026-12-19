@@ -68,6 +68,7 @@ depends_on:
   - src/ui/sidePanel/components/harnessOutput/client/responseExportComponent.ts
   - src/ui/sidePanel/components/harnessOutput/client/responseFooterComponent.ts
   - src/ui/sidePanel/components/harnessOutput/client/responseMetricsComponent.ts
+used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts
@@ -97,7 +98,7 @@ Central browser-bundle barrel exposing all `harnessOutput` webview UI components
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/ui/sidePanel/components/harnessOutput/client/blockRegistry.ts` — `BlockRendererFn`, `BlockRendererHelpers`, `BlockRendererRegistry`, `createDefaultBlockRendererRegistry`
   - `src/ui/sidePanel/components/harnessOutput/client/codeBlockComponent.ts` — `copyTextToClipboard`, `renderCodeBlockComponent`
   - `src/ui/sidePanel/components/harnessOutput/client/fileLinkComponent.ts` — `isSafeExternalHref`, `ParsedFileLinkTarget`, `parseFileLinkTarget`, `parseInlineCodeFileRef`, `renderExternalLinkAnchor`, `renderFileLinkPill`

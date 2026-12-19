@@ -15,8 +15,10 @@ depends_on:
   - src/constants.ts
   - src/ui/sidePanel/components/bookmarks/config.ts
   - src/ui/sidePanel/components/bookmarks/icons.ts
+used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/bookmarks/index.ts
+  - src/ui/sidePanel/sidePanelProvider.ts
 doc_hash: 83da1c6b8bbe
 ---
 
@@ -44,7 +46,7 @@ Builds the static server-rendered HTML shell for `<section id="bookmarks-view">`
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `BOOKMARKS_FILTER_IDS`
   - `src/ui/sidePanel/components/bookmarks/config.ts` — `BookmarksConfig`, `DEFAULT_BOOKMARKS_CONFIG`
   - `src/ui/sidePanel/components/bookmarks/icons.ts` — `BOOKMARKS_ICONS`

@@ -17,7 +17,9 @@ exports:
 depends_on:
   - src/constants.ts
   - src/utils/logger/logger.ts
+used_by_count: 2
 used_by:
+  - src/ui/sidePanel/harnessMessageHandler.ts
   - src/ui/sidePanel/toolLocations/index.ts
 doc_hash: b0b0d9273226
 ---
@@ -50,7 +52,7 @@ Normalizes file locations emitted by different agent harnesses (ACP `locations`,
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `LOG_SCOPES`
   - `src/utils/logger/logger.ts` — `logger`
 - **External packages:** `path`, `vscode`

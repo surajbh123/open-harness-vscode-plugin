@@ -18,12 +18,15 @@ exports:
   - DEFAULT_TOP_BAR_CONFIG
 depends_on:
   - src/constants.ts
+type_depends_on:
   - src/ui/sidePanel/components/bookmarks/config.ts
+used_by_count: 5
 used_by:
   - src/ui/sidePanel/components/topBar/client.ts
   - src/ui/sidePanel/components/topBar/index.ts
   - src/ui/sidePanel/components/topBar/markup.ts
   - src/ui/sidePanel/components/topBar/script.ts
+  - src/ui/sidePanel/sidePanelProvider.ts
 doc_hash: 5774f8a46280
 ---
 
@@ -47,8 +50,9 @@ Defines the declarative configuration types (`TopBarItemVariant`, `TopBarItem`, 
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `SIDE_PANEL`, `TOP_BAR_ITEM_IDS`, `TOP_BAR_LABELS`
+- **Internal type-only dependencies:**
   - `src/ui/sidePanel/components/bookmarks/config.ts` — `BookmarksViewMode`
 <!-- AUTO:DEPS:END -->
 

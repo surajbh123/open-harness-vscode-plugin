@@ -12,13 +12,16 @@ keywords: [code-block, syntax-highlighting, diff-highlighting, clipboard, word-w
 exports:
   - copyTextToClipboard
   - renderCodeBlockComponent
-depends_on:
+depends_on: []
+type_depends_on:
   - src/ui/sidePanel/components/harnessOutput/client/markdownParser.ts
+used_by_count: 5
 used_by:
   - src/ui/sidePanel/components/harnessOutput/client/blockRegistry.ts
   - src/ui/sidePanel/components/harnessOutput/client/index.ts
   - src/ui/sidePanel/components/harnessOutput/client/responseExportComponent.ts
   - src/ui/sidePanel/components/harnessOutput/client/responseMetricsComponent.ts
+  - src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts
 doc_hash: 7a05c7251e6a
 ---
 
@@ -41,6 +44,7 @@ Provides the fenced code block card component and shared clipboard copy helper f
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:** None.
+- **Internal type-only dependencies:**
   - `src/ui/sidePanel/components/harnessOutput/client/markdownParser.ts` — `MarkdownBlock`
 <!-- AUTO:DEPS:END -->

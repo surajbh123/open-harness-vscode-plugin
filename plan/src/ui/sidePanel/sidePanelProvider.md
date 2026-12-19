@@ -16,10 +16,8 @@ exports:
   - ZolariSidePanelProvider
 depends_on:
   - src/constants.ts
-  - src/harness/index.ts
   - src/stateStore/bookmarkStore.ts
   - src/stateStore/context/index.ts
-  - src/stateStore/conversationStore.ts
   - src/stateStore/lineStore.ts
   - src/stateStore/messageStore.ts
   - src/ui/sidePanel/bookmarksMessageHandler.ts
@@ -31,7 +29,12 @@ depends_on:
   - src/ui/sidePanel/context/index.ts
   - src/ui/sidePanel/harnessMessageHandler.ts
   - src/utils/logger/logger.ts
+type_depends_on:
+  - src/harness/index.ts
+  - src/stateStore/conversationStore.ts
+used_by_count: 2
 used_by:
+  - src/extension.ts
   - src/ui/sidePanel/index.ts
 doc_hash: eb503cc2a269
 ---
@@ -66,7 +69,8 @@ Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI insid
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `SidePanelHarnessServices` | interface | `src/ui/sidePanel/index.ts` |
-| `ZolariSidePanelProvider` | class | `src/ui/sidePanel/index.ts` (`module`, `registerSidePanel()`) |
+| `ZolariSidePanelProvider` | class (implements `vscode.WebviewViewProvider`) | `src/ui/sidePanel/index.ts` (`module`, `registerSidePanel()`) |
+| `.constructor` | `(9 params)` | *constructed via `ZolariSidePanelProvider`* |
 | `.dispose` | `() -> void` | _internal / unused_ |
 | `.notifyHarnessDiscoveryReady` | `() -> void` | `src/extension.ts` (`activate()`) |
 | `.getMessageStore` | `() -> MessageStore` | _internal / unused_ |
@@ -82,17 +86,15 @@ Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI insid
 | `.updateTopBarConfig` | `(config: TopBarConfig) -> void` | _internal / unused_ |
 | `.updateBookmarksConfig` | `(config: BookmarksConfig) -> void` | _internal / unused_ |
 | `.setTopBarActiveItem` | `(actionId: string, bookmarksMode?: BookmarksViewMode) -> void` | _internal / unused_ |
-| `.resolveWebviewView` | `(3 params) -> void` | _internal / unused_ |
+| `.resolveWebviewView` | `(webviewView, _context, _token) -> void` | *implements `vscode.WebviewViewProvider`* |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `LOG_SCOPES`, `SIDE_PANEL`, `TOP_BAR_ITEM_IDS`
-  - `src/harness/index.ts` — `HarnessRegistry`, `HarnessSessionManager`
   - `src/stateStore/bookmarkStore.ts` — `BookmarkStore`
   - `src/stateStore/context/index.ts` — `ContextReference`, `ContextStore`
-  - `src/stateStore/conversationStore.ts` — `ConversationStore`
   - `src/stateStore/lineStore.ts` — `LineStore`, `SelectedLineChunk`
   - `src/stateStore/messageStore.ts` — `MessageStore`
   - `src/ui/sidePanel/bookmarksMessageHandler.ts` — `handleBookmarksWebviewMessage`
@@ -104,6 +106,9 @@ Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI insid
   - `src/ui/sidePanel/context/index.ts` — `handleContextWebviewMessage`, `openFileInEditor`, `openSelectionInEditor`, `toWorkspaceRelativePath`, `WorkspaceIndex`
   - `src/ui/sidePanel/harnessMessageHandler.ts` — `HarnessMessageHandler`
   - `src/utils/logger/logger.ts` — `logger`
+- **Internal type-only dependencies:**
+  - `src/harness/index.ts` — `HarnessRegistry`, `HarnessSessionManager`
+  - `src/stateStore/conversationStore.ts` — `ConversationStore`
 - **External packages:** `crypto`, `vscode`
 <!-- AUTO:DEPS:END -->
 

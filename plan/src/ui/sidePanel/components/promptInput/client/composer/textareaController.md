@@ -16,9 +16,12 @@ exports:
   - createTextareaController
 depends_on:
   - src/constants.ts
+type_depends_on:
   - src/stateStore/context/contextTypes.ts
   - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
+used_by_count: 2
 used_by:
+  - src/ui/sidePanel/components/promptInput/client.ts
   - src/ui/sidePanel/components/promptInput/client/composer/index.ts
 doc_hash: c897f3b1ab01
 ---
@@ -50,13 +53,14 @@ Manages prompt textarea auto-resizing (up to 160 px), Send (`↑`) vs. Stop (`�
 | `TextareaMentionHooks` | interface | _local / re-exported_ |
 | `TextareaDropdownHooks` | interface | _local / re-exported_ |
 | `TextareaController` | interface | _local / re-exported_ |
-| `createTextareaController` | `(8 params) -> TextareaController` | `src/ui/sidePanel/components/promptInput/client.ts` |
+| `createTextareaController` | `(state, promptForm, promptInput, sendButton, vscode, mentionHooks, dropdownHooks?, slashHooks?) -> TextareaController` | `src/ui/sidePanel/components/promptInput/client.ts` |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/constants.ts` — `UI_TEXT`
+- **Internal type-only dependencies:**
   - `src/stateStore/context/contextTypes.ts` — `InlineMentionSpan`
   - `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` — `ComposerState`, `VsCodeWebviewApi`
 <!-- AUTO:DEPS:END -->

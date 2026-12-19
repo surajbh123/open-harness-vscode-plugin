@@ -35,17 +35,18 @@ exports:
 depends_on:
   - src/stateStore/context/contextStore.ts
   - src/stateStore/context/contextTypes.ts
+used_by_count: 10
 used_by:
   - src/harness/harnessTypes.ts
   - src/harness/promptContextTranslator.ts
   - src/stateStore/messageStore.ts
-  - src/ui/sidePanel/components/promptInput/config.ts
   - src/ui/sidePanel/context/contextMessageHandler.ts
   - src/ui/sidePanel/context/contextNavigator.ts
   - src/ui/sidePanel/context/contextSearchService.ts
   - src/ui/sidePanel/context/metadataResolver.ts
   - src/ui/sidePanel/context/workspaceIndex.ts
   - src/ui/sidePanel/index.ts
+  - src/ui/sidePanel/sidePanelProvider.ts
 doc_hash: 86791294a9d2
 ---
 
@@ -64,7 +65,7 @@ Re-exports all unified context reference types, browser-safe formatting/deduplic
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:**
+- **Internal runtime dependencies:**
   - `src/stateStore/context/contextStore.ts` — `ContextStore`, `NewContextReference`
   - `src/stateStore/context/contextTypes.ts` — `BaseContextReference`, `ChatMessageRole`, `ContextAttachmentCandidate`, `ContextNavigationTarget`, `ContextReference`, `ContextReferenceKind`, `ContextSearchCandidate`, `ContextTrigger` *(+12 more)*
 <!-- AUTO:DEPS:END -->
