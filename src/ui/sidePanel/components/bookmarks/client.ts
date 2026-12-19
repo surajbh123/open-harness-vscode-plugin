@@ -13,27 +13,20 @@ import {
 	reconcileStateAfterSync,
 } from './client/state';
 import { createToolbarController } from './client/toolbarController';
-
-interface VsCodeWebviewApi<TMessage = unknown> {
-	postMessage(message: TMessage): void;
-}
+import { getVsCodeApi } from '../shared/client/vscodeApi';
 
 interface BookmarksBootstrapData {
 	config?: BookmarksConfig;
 }
 
-declare function acquireVsCodeApi<TMessage = unknown>(): VsCodeWebviewApi<TMessage>;
-
 declare global {
 	interface Window {
-		__hkVsCodeApi?: VsCodeWebviewApi<unknown>;
 		__hkBookmarksBootstrap?: BookmarksBootstrapData;
 	}
 }
 
 (function () {
-	const vscode = (window.__hkVsCodeApi ||
-		(window.__hkVsCodeApi = acquireVsCodeApi())) as VsCodeWebviewApi<BookmarksWebviewToExtensionMessage>;
+	const vscode = getVsCodeApi<BookmarksWebviewToExtensionMessage>();
 	const bootstrap = window.__hkBookmarksBootstrap ?? {};
 	const bookmarksViewEl = document.getElementById('bookmarks-view');
 	const bookmarksHeaderEl = bookmarksViewEl?.querySelector<HTMLElement>('.hk-bookmarks-header') ?? null;

@@ -35,7 +35,7 @@ exports:
 depends_on:
   - src/stateStore/context/contextStore.ts
   - src/stateStore/context/contextTypes.ts
-used_by_count: 10
+used_by_count: 11
 used_by:
   - src/harness/harnessTypes.ts
   - src/harness/promptContextTranslator.ts
@@ -45,8 +45,8 @@ used_by:
   - src/ui/sidePanel/context/contextSearchService.ts
   - src/ui/sidePanel/context/metadataResolver.ts
   - src/ui/sidePanel/context/workspaceIndex.ts
+  - src/ui/sidePanel/harnessMessageHandler.ts
   - src/ui/sidePanel/index.ts
-  - src/ui/sidePanel/sidePanelProvider.ts
 doc_hash: 86791294a9d2
 ---
 

@@ -22,6 +22,7 @@ type_depends_on:
   - src/stateStore/context/contextTypes.ts
   - src/stateStore/messageTypes.ts
   - src/ui/sidePanel/components/promptInput/config.ts
+  - src/ui/sidePanel/components/shared/client/vscodeApi.ts
 used_by_count: 23
 used_by:
   - src/ui/sidePanel/components/harnessOutput/client/blockRegistry.ts
@@ -34,7 +35,7 @@ used_by:
   - src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts
   - src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts
   - src/ui/sidePanel/components/promptInput/client/contextTray/compactChipsRenderer.ts
-doc_hash: 946ff24fc8fd
+doc_hash: 93c5a64afe5a
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/state/composerState.ts`
@@ -51,7 +52,7 @@ Defines the shared mutable webview state container (`ComposerState`), typed VS C
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
-| `VsCodeWebviewApi` | interface | `src/ui/sidePanel/components/harnessOutput/client/blockRegistry.ts`, `src/ui/sidePanel/components/harnessOutput/client/fileLinkComponent.ts`, `src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts`, `src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts`, `src/ui/sidePanel/components/harnessOutput/client/responseExportComponent.ts`, `src/ui/sidePanel/components/harnessOutput/client/responseFooterComponent.ts`, `src/ui/sidePanel/components/promptInput/client.ts`, `src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts`, *(+11 more)* |
+| `VsCodeWebviewApi` | type | `src/ui/sidePanel/components/harnessOutput/client/blockRegistry.ts`, `src/ui/sidePanel/components/harnessOutput/client/fileLinkComponent.ts`, `src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts`, `src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts`, `src/ui/sidePanel/components/harnessOutput/client/responseExportComponent.ts`, `src/ui/sidePanel/components/harnessOutput/client/responseFooterComponent.ts`, `src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts`, `src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts`, *(+10 more)* |
 | `TrackedMention` | interface | `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionParser.ts` |
 | `MentionPickerState` | interface | _local / re-exported_ |
 | `HarnessClientState` | type | _local / re-exported_ |
@@ -67,6 +68,7 @@ Defines the shared mutable webview state container (`ComposerState`), typed VS C
   - `src/stateStore/context/contextTypes.ts` — `ContextReference`, `ContextSearchCandidate`, `ContextTrigger`
   - `src/stateStore/messageTypes.ts` — `PromptOptionValue`
   - `src/ui/sidePanel/components/promptInput/config.ts` — `ContextDisplayMode`, `HarnessStateSnapshot`, `PromptInputConfig`, `WebviewToExtensionMessage`
+  - `src/ui/sidePanel/components/shared/client/vscodeApi.ts` — `VsCodeWebviewApi`
 <!-- AUTO:DEPS:END -->
 
 - **State & Storage:** Pure in-memory webview runtime state; cleared when the webview is hidden/destroyed and re-hydrated by the extension host after `{ type: 'ready' }`.

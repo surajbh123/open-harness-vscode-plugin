@@ -27,7 +27,7 @@ used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/promptInput/client.ts
   - src/ui/sidePanel/components/promptInput/client/messages/index.ts
-doc_hash: cdb46d3484b4
+doc_hash: 16890e523652
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`
@@ -47,8 +47,8 @@ Owns all `#message-list` DOM lifecycle operations in the side-panel webview — 
 ## Public Contract & References
 ### Behaviour & Side Effects
 - `createMessageListController(state, messageListEl, emptyState, vscode)`: Returns a `MessageListController` bound to `#message-list` and `#empty-state`.
-- `appendMessage(message)`: Hides `emptyState`, deduplicates by `dataset.messageId`, renders assistant messages via `renderAssistantTurnElement` or user messages with legacy `attachedSelections` chips (only when `attachedContext` is empty), a `.hk-message-prompt` header row pairing the `chat` icon with inline-ref text, `renderUserContextRows` (collapsible-free `Context (N)` wrapping pills), and `renderQuickActionRows`; inserts before `.hk-auth-banner` (or the sticky `.hk-scroll-bottom-btn`) and force-scrolls for user messages.
-- `syncMessages(messages)`: Removes only `.hk-message-item` nodes (preserving `.hk-auth-banner` and `.hk-scroll-bottom-btn`), reveals `emptyState` when empty/undefined, otherwise appends every message in order and scrolls to bottom.
+- `appendMessage(message)`: Hides `emptyState`, deduplicates by `dataset.messageId`, builds the DOM node via `buildMessageElement()` (rendering assistant bubbles via `renderAssistantTurnElement`, compact `role === 'system'` dividers via `.hk-message-item--system`, or user bubbles with inline refs and context rows), inserts before `.hk-auth-banner` (or `.hk-scroll-bottom-btn`), and force-scrolls for user messages.
+- `syncMessages(messages)`: Removes only `.hk-message-item` nodes (preserving `.hk-auth-banner` and `.hk-scroll-bottom-btn`), reveals `emptyState` only when empty AND no `.hk-auth-banner` is mounted, otherwise builds all bubbles into a single `DocumentFragment` for one-pass DOM insertion and calls `scrollToBottom(true)` once.
 - `handleTurnStarted(messageId, turnId, harnessId, placeholder?)`: Creates a streaming assistant placeholder `UserMessage` if `placeholder` is omitted, appends it via `appendMessage`, and force-scrolls to the new turn.
 - `appendAssistantTextDelta` / `appendAssistantThoughtDelta`: Locate the bubble by `dataset.messageId` (no-op if missing), forward `state` and `vscode` to `assistantTurnRenderer`, and schedule a post-frame `requestAnimationFrame` scroll sync when pinned to bottom.
 - `updateTurnPlan` / `updateToolCall` / `updateTurnUsage`: Locate the bubble by `dataset.messageId`, delegate in-place DOM or footer telemetry updates, and respect sticky scroll pin state.

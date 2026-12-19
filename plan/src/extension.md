@@ -22,12 +22,13 @@ depends_on:
   - src/harness/index.ts
   - src/stateStore/bookmarkStore.ts
   - src/stateStore/conversationStore.ts
+  - src/stateStore/storage/index.ts
   - src/ui/launcher/index.ts
   - src/ui/sidePanel/index.ts
   - src/utils/logger/logger.ts
 used_by_count: 0
 used_by: []
-doc_hash: 380209544d79
+doc_hash: faa70e6942e0
 ---
 
 # `src/extension.ts`
@@ -41,8 +42,11 @@ Serves as the VS Code extension entry point (`activate` and `deactivate`), insta
 
 ## Public Contract & References
 ### Behaviour & Side Effects
-- `activate(context)`: Synchronously constructs stores, registers commands (`Zolari.helloWorld`, `zolari.harness.login`, `zolari.harness.restart`, `zolari.logging.openLogsFolder`), side panel, chunk selector, and launcher, pushes all disposables onto `context.subscriptions`, and kicks off three fire-and-forget async startup tasks (MCP server start, bookmark disk reload, conversation reload + CLI discovery).
-- `deactivate()`: Concurrently flushes pending `activeBookmarkStore` writes and disposes all live child processes in `activeHarnessSessionManager`, clears module-level references, and then awaits `flushLogger()` so all buffered shutdown log entries hit disk before exit.
+- `activate(context)`: Synchronously constructs `WorkspaceStorageService`, `BookmarkStore`, `ConversationStore(context, workspaceStorageService)`, `HarnessRegistry`, and `HarnessSessionManager`, registers commands (`Zolari.helloWorld`, `zolari.harness.login`, `zolari.harness.restart`, `zolari.logging.openLogsFolder`), side panel (passing `workspaceStorageService`), chunk selector, and launcher, pushes disposables onto `context.subscriptions` (without any fire-and-forget `harnessSessionManager.dispose()`), and kicks off non-blocking async startup tasks.
+- `deactivate()`: Executes a strict 3-phase `< 3,500 ms` shutdown sequence:
+  1. Phase 1 (synchronous): `harnessSessionManager.prepareShutdownSync()` + `sidePanelProvider.flushPersistenceSync()`.
+  2. Phase 2 (`2,200 ms` cap via `Promise.race`): parallel `Promise.allSettled` flushing `conversationStore.flush({ shutdownMode: true })`, `bookmarkStore.flush()`, and `workspaceStorageService.flush({ shutdownMode: true })`.
+  3. Phase 3 (`600 ms` cap via `Promise.race`): parallel `harnessSessionManager.awaitProcessExit(500)` + `flushLogger()`, then `conversationStore.dispose()`.
 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
@@ -59,8 +63,9 @@ Serves as the VS Code extension entry point (`activate` and `deactivate`), insta
   - `src/harness/index.ts` — `HarnessDiagnosticsChannel`, `HarnessRegistry`, `HarnessSessionManager`, `ZolariIdeMcpServer`
   - `src/stateStore/bookmarkStore.ts` — `BookmarkStore`
   - `src/stateStore/conversationStore.ts` — `ConversationStore`
+  - `src/stateStore/storage/index.ts` — `WorkspaceStorageService`
   - `src/ui/launcher/index.ts` — `registerLauncher`
-  - `src/ui/sidePanel/index.ts` — `openSidePanel`, `registerSidePanel`
+  - `src/ui/sidePanel/index.ts` — `openSidePanel`, `registerSidePanel`, `ZolariSidePanelProvider`
   - `src/utils/logger/logger.ts` — `flushLogger`, `getLogDirectoryPath`, `initLogger`, `logger`
 - **External packages:** `fs/promises`, `vscode`
 <!-- AUTO:DEPS:END -->

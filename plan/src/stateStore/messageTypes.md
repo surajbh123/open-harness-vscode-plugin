@@ -12,6 +12,9 @@ keywords: [chat-messages, shared-types, streaming, tool-calls, usage-metrics]
 exports:
   - PromptOptionValue
   - ChatMessageStatus
+  - ChatMessageInterruptedReason
+  - ChatSystemEvent
+  - ArenaMessageMeta
   - ToolCallKind
   - ToolCallStatus
   - ToolCallLocation
@@ -29,41 +32,44 @@ depends_on: []
 type_depends_on:
   - src/stateStore/context/contextTypes.ts
   - src/stateStore/lineStore.ts
-used_by_count: 17
+used_by_count: 19
 used_by:
   - src/harness/adapters/acpHarnessAdapter.ts
   - src/harness/arenaRunner.ts
   - src/harness/crossHarnessHandoff.ts
   - src/harness/harnessSessionManager.ts
   - src/harness/harnessTypes.ts
+  - src/stateStore/conversationSerializer.ts
   - src/stateStore/conversationStore.ts
   - src/stateStore/messageStore.ts
+  - src/stateStore/storage/storageTypes.ts
   - src/ui/sidePanel/components/harnessOutput/client/responseFooterComponent.ts
-  - src/ui/sidePanel/components/harnessOutput/client/responseMetricsComponent.ts
-  - src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts
-doc_hash: 1222b56ba2a9
+doc_hash: 0f69dce9b43e
 ---
 
 # `src/stateStore/messageTypes.ts`
 
 ## Purpose
-Defines the shared, browser-safe TypeScript interfaces and union types (`ChatMessage`, `UserMessage`, `ToolCallRecord`, `PlanStepRecord`, `MessageUsageRecord`, `ChatMessageStatus`, and streaming mutation helper payloads) shared between extension-host stores/harnesses and webview message renderers.
+Defines the shared, browser-safe TypeScript interfaces and union types (`ChatMessage`, `UserMessage`, `ChatSystemEvent`, `ArenaMessageMeta`, `ChatMessageInterruptedReason`, `ToolCallRecord` with `inputPreview`/`outputPreview`, `ToolCallLocation` with `displayPath`/`verified`, `PlanStepRecord`, `MessageUsageRecord`, `ChatMessageStatus` including `'interrupted'`, and streaming mutation helper payloads) shared between extension-host stores/harnesses and webview message renderers.
 - **Out of scope:** In-memory active thread storage and streaming mutation methods (`src/stateStore/messageStore.ts`), multi-thread disk persistence (`src/stateStore/conversationStore.ts`), and webview IPC envelope definitions (`src/ui/sidePanel/components/promptInput/config.ts`).
 
 ## Public Contract & References
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
-| `PromptOptionValue` | type | `src/harness/harnessTypes.ts`, `src/stateStore/messageStore.ts`, `src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts`, `src/ui/sidePanel/components/promptInput/client/state/composerState.ts`, `src/ui/sidePanel/components/promptInput/config.ts` |
-| `ChatMessageStatus` | type | `src/stateStore/messageStore.ts`, `src/ui/sidePanel/components/harnessOutput/client/responseFooterComponent.ts`, `src/ui/sidePanel/components/harnessOutput/client/responseMetricsComponent.ts`, `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` |
-| `ToolCallKind` | type | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/harnessTypes.ts` |
-| `ToolCallStatus` | type | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/harnessTypes.ts` |
-| `ToolCallLocation` | interface | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/harnessTypes.ts` |
-| `ToolCallDiff` | interface | `src/harness/harnessTypes.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
-| `ToolCallRecord` | interface | `src/harness/arenaRunner.ts`, `src/harness/harnessSessionManager.ts`, `src/stateStore/messageStore.ts` |
-| `PlanStepRecord` | interface | `src/harness/crossHarnessHandoff.ts`, `src/harness/harnessTypes.ts` |
-| `MessageUsageRecord` | interface | `src/harness/arenaRunner.ts`, `src/harness/harnessTypes.ts`, `src/ui/sidePanel/components/harnessOutput/client/responseFooterComponent.ts`, `src/ui/sidePanel/components/harnessOutput/client/responseMetricsComponent.ts`, `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts` |
-| `ChatMessage` | interface | `src/harness/crossHarnessHandoff.ts`, `src/stateStore/conversationStore.ts`, `src/stateStore/messageStore.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
+| `PromptOptionValue` | type | `src/harness/harnessTypes.ts`, `src/stateStore/conversationSerializer.ts`, `src/stateStore/messageStore.ts`, `src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts`, `src/ui/sidePanel/components/promptInput/client/state/composerState.ts`, `src/ui/sidePanel/components/promptInput/config.ts` |
+| `ChatMessageStatus` | type | `src/stateStore/conversationSerializer.ts`, `src/stateStore/messageStore.ts`, `src/ui/sidePanel/components/harnessOutput/client/responseFooterComponent.ts`, `src/ui/sidePanel/components/harnessOutput/client/responseMetricsComponent.ts`, `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` |
+| `ChatMessageInterruptedReason` | type | _local / re-exported_ |
+| `ChatSystemEvent` | interface | `src/stateStore/conversationSerializer.ts`, `src/stateStore/messageStore.ts` |
+| `ArenaMessageMeta` | interface | `src/stateStore/conversationSerializer.ts` |
+| `ToolCallKind` | type | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/harnessTypes.ts`, `src/stateStore/conversationSerializer.ts` |
+| `ToolCallStatus` | type | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/harnessTypes.ts`, `src/stateStore/conversationSerializer.ts` |
+| `ToolCallLocation` | interface | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/harnessTypes.ts`, `src/stateStore/conversationSerializer.ts`, `src/stateStore/messageStore.ts` |
+| `ToolCallDiff` | interface | `src/harness/harnessTypes.ts`, `src/stateStore/conversationSerializer.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
+| `ToolCallRecord` | interface | `src/harness/arenaRunner.ts`, `src/harness/harnessSessionManager.ts`, `src/stateStore/conversationSerializer.ts`, `src/stateStore/messageStore.ts` |
+| `PlanStepRecord` | interface | `src/harness/crossHarnessHandoff.ts`, `src/harness/harnessTypes.ts`, `src/stateStore/conversationSerializer.ts` |
+| `MessageUsageRecord` | interface | `src/harness/arenaRunner.ts`, `src/harness/harnessTypes.ts`, `src/stateStore/conversationSerializer.ts`, `src/stateStore/messageStore.ts`, `src/ui/sidePanel/components/harnessOutput/client/responseFooterComponent.ts`, `src/ui/sidePanel/components/harnessOutput/client/responseMetricsComponent.ts`, `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts` |
+| `ChatMessage` | interface | `src/harness/crossHarnessHandoff.ts`, `src/stateStore/conversationSerializer.ts`, `src/stateStore/conversationStore.ts`, `src/stateStore/messageStore.ts`, `src/stateStore/storage/storageTypes.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
 | `UserMessage` | type | `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/messages/inlineRefsRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`, `src/ui/sidePanel/components/promptInput/config.ts` |
 | `AddMessageContextOptions` | interface | `src/stateStore/messageStore.ts` |
 | `AssistantPlaceholderMeta` | interface | `src/stateStore/messageStore.ts` |

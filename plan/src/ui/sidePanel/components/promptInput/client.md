@@ -18,14 +18,13 @@ depends_on:
   - src/ui/sidePanel/components/promptInput/client/messages/index.ts
   - src/ui/sidePanel/components/promptInput/client/slashPicker/index.ts
   - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
+  - src/ui/sidePanel/components/shared/client/vscodeApi.ts
 type_depends_on:
   - src/ui/sidePanel/components/bookmarks/config.ts
   - src/ui/sidePanel/components/promptInput/config.ts
-used_by_count: 2
-used_by:
-  - src/ui/sidePanel/components/bookmarks/client.ts
-  - src/ui/sidePanel/components/topBar/client.ts
-doc_hash: f964771a7ada
+used_by_count: 0
+used_by: []
+doc_hash: bb4ed8a03653
 ---
 
 # `src/ui/sidePanel/components/promptInput/client.ts`
@@ -60,7 +59,8 @@ _No TypeScript exports._
   - `src/ui/sidePanel/components/promptInput/client/mentionPicker/index.ts` — `createMentionPickerController`
   - `src/ui/sidePanel/components/promptInput/client/messages/index.ts` — `createMessageListController`
   - `src/ui/sidePanel/components/promptInput/client/slashPicker/index.ts` — `createSlashPickerController`
-  - `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` — `createComposerState`, `VsCodeWebviewApi`
+  - `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` — `createComposerState`
+  - `src/ui/sidePanel/components/shared/client/vscodeApi.ts` — `getVsCodeApi`
 - **Internal type-only dependencies:**
   - `src/ui/sidePanel/components/bookmarks/config.ts` — `BookmarksViewMode`
   - `src/ui/sidePanel/components/promptInput/config.ts` — `ExtensionToWebviewMessage`, `PromptInputConfig`, `WebviewToExtensionMessage`

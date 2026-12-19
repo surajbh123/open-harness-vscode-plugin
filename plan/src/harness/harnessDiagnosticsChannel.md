@@ -10,12 +10,13 @@ summary: Secret-redacting harness diagnostics facade over Zolari's unified logge
 keywords: [diagnostics, secret-redaction, stderr, logging, harness, unified-logger]
 # --- Auto-managed by docs:sync (do not edit manually) ---
 exports:
-  - redactSecrets
-  - redactPayload
   - HarnessDiagnosticsChannel
+  - redactPayload
+  - redactSecrets
 depends_on:
   - src/constants.ts
   - src/utils/logger/logger.ts
+  - src/utils/security/secretRedactor.ts
 used_by_count: 14
 used_by:
   - src/extension.ts
@@ -28,7 +29,7 @@ used_by:
   - src/harness/adapters/vscodeLmAdapter.ts
   - src/harness/arenaRunner.ts
   - src/harness/harnessRegistry.ts
-doc_hash: c17e0c6bed9c
+doc_hash: 98647325957f
 ---
 
 # `src/harness/harnessDiagnosticsChannel.ts`
@@ -42,8 +43,7 @@ Provides regex-based secret redaction (`redactSecrets`, `redactPayload`) and a `
 
 ## Public Contract & References
 ### Behaviour & Side Effects
-- `redactSecrets(input)`: Pure string sanitizer that scrubs Bearer tokens, known API/token prefixes (`sk-...`, `AIza...`, `ghp_`/`gho_`/`ghu_`, `github_pat_`, `xox[baprs]-`, `AKIA...`), JSON credential fields (`api_?key`, `access_?token`, `refresh_?token`, `auth_?token`, `authorization`, `password`, `secret`, `csrf_?token`), and `KEY=value` environment assignments (`API_KEY`, `ACCESS_TOKEN`, `REFRESH_TOKEN`, `AUTH_TOKEN`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GITHUB_TOKEN`, `ANTIGRAVITY_CSRF_TOKEN`).
-- `redactPayload(payload)`: Sanitizes arbitrary JSON-serializable payloads (and `Error` stack/message strings) for structured logging by applying `redactSecrets()` and collapsing long inline `data:...;base64,...` strings into `[BASE64:<length> chars]` placeholders before parsing back to a loggable value (falling back to a redacted string on serialization errors).
+- `redactSecrets(input)` / `redactPayload(payload)`: Re-exported from `src/utils/security/secretRedactor.ts` for backward compatibility across harness callers.
 - `HarnessDiagnosticsChannel`: Thin `vscode.Disposable` facade over `logger` (does not create a separate Output Channel or log file). All level methods (`trace` -> `debug`, `debug`, `info`, `warn`, `error`) pass lazy `() => ...` callbacks to `logger` under `LOG_SCOPES.HARNESS`, preserving full redacted `details` alongside the `[<scope>] <message>` prefix.
 - `HarnessDiagnosticsChannel.logStderr(harnessId, text)`: Trims whitespace, ignores blank lines, and writes redacted child-process `stderr` to `logger.warn` prefixed with `[<harnessId>:stderr]`.
 - `HarnessDiagnosticsChannel.show(preserveFocus = true)`: Delegates to `showLoggerOutput(preserveFocus)` to reveal the unified `Zolari` Output Channel.
@@ -52,8 +52,6 @@ Provides regex-based secret redaction (`redactSecrets`, `redactPayload`) and a `
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
-| `redactSecrets` | `(input: string) -> string` | _entry point / internal_ |
-| `redactPayload` | `(payload: unknown) -> unknown` | `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter.handleStdoutLine()`, `AgyStreamJsonAdapter.sendTurn()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.handleStdoutLine()`, `ClaudeStreamJsonAdapter.writeJsonLine()`); `src/harness/adapters/cursorStreamJsonAdapter.ts` (`CursorStreamJsonAdapter.handleStdoutLine()`, `CursorStreamJsonAdapter.sendTurn()`); `src/harness/adapters/vscodeLmAdapter.ts` (`VsCodeLmAdapter.sendTurn()`, `VsCodeLmAdapter.streamResponse()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.handleAdapterEvent()`, `HarnessSessionManager.resolveInteraction()`, `HarnessSessionManager.sendPrompt()`); `src/harness/jsonRpcStdioTransport.ts` (`JsonRpcStdioTransport.handleStdoutLine()`, `JsonRpcStdioTransport.writeFrame()`) |
 | `HarnessDiagnosticsChannel` | class (implements `vscode.Disposable`) | `src/extension.ts` (`activate()`); `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter`, `AcpHarnessAdapter.constructor()`); `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter`, `AgyStreamJsonAdapter.constructor()`); `src/harness/adapters/antigravityMetadataSync.ts` (`AntigravityMetadataSync`, `AntigravityMetadataSync.constructor()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter`, `ClaudeStreamJsonAdapter.constructor()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter`, `CodexAppServerAdapter.constructor()`); *(+7 more files)* |
 | `.constructor` | `(_channelName?: string)` | *constructed via `HarnessDiagnosticsChannel`* |
 | `.trace` | `(scope: string, message: string, details?: unknown) -> void` | `src/harness/jsonRpcStdioTransport.ts` (`JsonRpcStdioTransport.writeFrame()`) |
@@ -64,6 +62,9 @@ Provides regex-based secret redaction (`redactSecrets`, `redactPayload`) and a `
 | `.logStderr` | `(harnessId: string, text: string) -> void` | `src/harness/jsonRpcStdioTransport.ts` (`JsonRpcStdioTransport.drainStderrLines()`) |
 | `.show` | `(preserveFocus?) -> void` | _internal / unused_ |
 | `.dispose` | `() -> void` | *implements `vscode.Disposable`* |
+
+**Re-exports:**
+- From `src/utils/security/secretRedactor.ts`: `redactPayload`, `redactSecrets`
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
@@ -71,6 +72,7 @@ Provides regex-based secret redaction (`redactSecrets`, `redactPayload`) and a `
 - **Internal runtime dependencies:**
   - `src/constants.ts` — `LOG_SCOPES`
   - `src/utils/logger/logger.ts` — `logger`, `showLoggerOutput`
+  - `src/utils/security/secretRedactor.ts` — `redactPayload`, `redactSecrets`
 - **External type-only packages:** `vscode`
 <!-- AUTO:DEPS:END -->
 

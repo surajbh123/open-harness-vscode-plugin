@@ -5,6 +5,7 @@ import { BookmarkStore } from '../../stateStore/bookmarkStore';
 import type { ConversationStore } from '../../stateStore/conversationStore';
 import { LineStore } from '../../stateStore/lineStore';
 import { MessageStore } from '../../stateStore/messageStore';
+import type { WorkspaceStorageService } from '../../stateStore/storage';
 import { logger } from '../../utils/logger/logger';
 import { SidePanelHarnessServices, ZolariSidePanelProvider } from './sidePanelProvider';
 
@@ -21,6 +22,7 @@ export interface SidePanelOptions {
 	conversationStore?: ConversationStore;
 	harnessRegistry?: HarnessRegistry;
 	harnessSessionManager?: HarnessSessionManager;
+	workspaceStorageService?: WorkspaceStorageService;
 }
 
 export { BookmarkItem, BookmarkStore } from '../../stateStore/bookmarkStore';
@@ -75,6 +77,7 @@ export function registerSidePanel(
 					conversationStore: options.conversationStore,
 					harnessRegistry: options.harnessRegistry,
 					harnessSessionManager: options.harnessSessionManager,
+					workspaceStorageService: options.workspaceStorageService,
 					storageUri: context.storageUri,
 				}
 			: undefined;

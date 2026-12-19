@@ -40,8 +40,8 @@ Renders compact `Context (N)` wrapping context pill grids inside submitted user 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
-| `renderUserContextRows` | `(items, icons, vscode) -> HTMLElement` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`appendMessage()`) |
-| `renderQuickActionRows` | `(items, icons, vscode) -> HTMLElement` | `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts` (`finalizeAssistantTurnElement()`, `renderAssistantTurnElement()`); `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`appendMessage()`) |
+| `renderUserContextRows` | `(items, icons, vscode) -> HTMLElement` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`buildMessageElement()`) |
+| `renderQuickActionRows` | `(items, icons, vscode) -> HTMLElement` | `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts` (`finalizeAssistantTurnElement()`, `renderAssistantTurnElement()`); `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`buildMessageElement()`) |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries

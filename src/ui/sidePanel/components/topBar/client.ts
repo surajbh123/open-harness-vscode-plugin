@@ -1,5 +1,6 @@
 import { SIDE_PANEL, TOP_BAR_ITEM_IDS } from '../../../../constants';
 import type { BookmarksViewMode } from '../bookmarks/config';
+import { getVsCodeApi } from '../shared/client/vscodeApi';
 import type {
 	TopBarConfig,
 	TopBarExtensionToWebviewMessage,
@@ -7,27 +8,19 @@ import type {
 	TopBarWebviewToExtensionMessage,
 } from './config';
 
-interface VsCodeWebviewApi<TMessage = unknown> {
-	postMessage(message: TMessage): void;
-}
-
 interface TopBarBootstrapData {
 	config?: TopBarConfig;
 	icons?: Record<string, string>;
 }
 
-declare function acquireVsCodeApi<TMessage = unknown>(): VsCodeWebviewApi<TMessage>;
-
 declare global {
 	interface Window {
-		__hkVsCodeApi?: VsCodeWebviewApi<unknown>;
 		__hkTopBarBootstrap?: TopBarBootstrapData;
 	}
 }
 
 (function () {
-	const vscode = (window.__hkVsCodeApi ||
-		(window.__hkVsCodeApi = acquireVsCodeApi())) as VsCodeWebviewApi<TopBarWebviewToExtensionMessage>;
+	const vscode = getVsCodeApi<TopBarWebviewToExtensionMessage>();
 	const bootstrap = window.__hkTopBarBootstrap ?? {};
 	const titleEl = document.getElementById('hk-topbar-title');
 	const actionsEl = document.getElementById('hk-topbar-actions');

@@ -15,6 +15,7 @@ exports:
 depends_on:
   - src/chunkSelector/storeSelectedLines.ts
   - src/constants.ts
+  - src/stateStore/storage/index.ts
   - src/ui/sidePanel/context/contextNavigator.ts
   - src/ui/sidePanel/context/contextSearchService.ts
   - src/ui/sidePanel/context/metadataResolver.ts
@@ -27,7 +28,7 @@ used_by_count: 2
 used_by:
   - src/ui/sidePanel/context/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: f8ced8ac213c
+doc_hash: c5c517fcd267
 ---
 
 # `src/ui/sidePanel/context/contextMessageHandler.ts`
@@ -42,7 +43,7 @@ Routes all context-related webview messages (`searchContext`, `attachContextItem
 ## Public Contract & References
 ### Behaviour & Side Effects
 - `handleContextWebviewMessage(message, deps)`: Synchronously returns `true` for the 9 context/navigation message types and `false` otherwise; asynchronous operations (`searchContext`, `attachContextItem`, `attachDroppedUris`, `attachImageData`, `openAddContextPicker`, `openContextItem`, `openExternalUrl`) are launched with `void` and post back via `deps.postToWebview` / `deps.syncAttachedContext`.
-- `attachImageData` (`handleAttachImageData`): Strips any `data:image/...;base64,` prefix, decodes base64 to a `Buffer` (ignoring empty buffers), hashes with SHA-256, writes `<stageDir>/<sha256[0..15]>.<ext>` via `fs/promises`, attaches an `image` item (including a `dataUrlPreview` only when `buffer.length <= 256 * 1024`), syncs attached context, and posts `contextItemAttached`.
+- `attachImageData` (`handleAttachImageData`): Validates the declared MIME type against the raster allowlist (`png`, `jpeg`, `webp`, `gif`), performs a pre-decode size check against `WORKSPACE_STORAGE.LIMITS.MAX_ATTACHMENT_BYTES` (15 MiB) before calling `Buffer.from()`, verifies raster magic bytes via `detectRasterImageMime()`, stages into workspace-scoped `attachments/_staging/<sha16>.<ext>` via `deps.workspaceStorageService.stageImageAttachment()` (never falling back to shared `os.tmpdir()`; in memory-only mode only keeps <= 256 KiB previews in RAM), attaches an `image` item with `attachmentRelPath`, syncs attached context, and posts `contextItemAttached`.
 - `openAddContextPicker` (`handleOpenAddContextPicker`): Displays a two-step native `vscode.window.showQuickPick` flow for attaching a workspace file, workspace folder, or active editor selection (`extractSelectedLineChunks`), mutates `ContextStore`, syncs attached context, and emits `contextItemAttached`.
 - `removeContextItem` / `clearContextItems`: Call `deps.syncAttachedContext()` only when `ContextStore` reports an actual removal.
 
@@ -57,7 +58,8 @@ Routes all context-related webview messages (`searchContext`, `attachContextItem
 <!-- AUTO:DEPS:START -->
 - **Internal runtime dependencies:**
   - `src/chunkSelector/storeSelectedLines.ts` — `extractSelectedLineChunks`
-  - `src/constants.ts` — `LOG_SCOPES`
+  - `src/constants.ts` — `LOG_SCOPES`, `WORKSPACE_STORAGE`
+  - `src/stateStore/storage/index.ts` — `detectRasterImageMime`, `WorkspaceStorageService`
   - `src/ui/sidePanel/context/contextNavigator.ts` — `openContextItem`, `openExternalUrl`
   - `src/ui/sidePanel/context/contextSearchService.ts` — `searchContext`
   - `src/ui/sidePanel/context/metadataResolver.ts` — `resolveContextAttachment`, `resolveDroppedUri`
@@ -66,11 +68,11 @@ Routes all context-related webview messages (`searchContext`, `attachContextItem
 - **Internal type-only dependencies:**
   - `src/stateStore/context/index.ts` — `ContextReference`, `ContextStore`, `ImageContextMimeType`
   - `src/ui/sidePanel/components/promptInput/config.ts` — `ExtensionToWebviewMessage`, `WebviewToExtensionMessage`
-- **External packages:** `crypto`, `fs/promises`, `os`, `path`, `vscode`
+- **External packages:** `crypto`, `vscode`
 <!-- AUTO:DEPS:END -->
 
 - **VS Code APIs & Contributions:** `vscode.window.showQuickPick`, `vscode.window.activeTextEditor`, `vscode.window.showInformationMessage`.
-- **Subprocesses & External I/O:** Creates directory and writes staged clipboard/dropped image files via `fs/promises` (`mkdir`, `writeFile`) into `<deps.storageUri.fsPath>/clipboard-images/` (or `<os.tmpdir()>/zolari-clipboard-images/` when `storageUri` is absent).
+- **Subprocesses & External I/O:** Delegates validated raster image staging to `deps.workspaceStorageService.stageImageAttachment()` under `<storageRoot>/attachments/_staging/` (never writing to `os.tmpdir()`).
 - **State & Storage:** Mutates injected `ContextStore`; reads `WorkspaceIndex`.
 
 ### Webview Messaging
@@ -97,7 +99,7 @@ Routes all context-related webview messages (`searchContext`, `attachContextItem
 
 ## Security
 - **Untrusted input:** All webview message payloads are treated as untrusted.
-- **Process / I/O hardening:** `handleAttachImageData` maps `mimeType` through an allowlisted `mimeToExt` switch (`png`, `jpg`, `webp`, `gif`, defaulting to `png`) and derives the staged filename solely from the first 16 hex chars of the content's SHA-256 hash—preventing path traversal from user-supplied `displayName`. Inline `dataUrlPreview` is capped at `256 KiB` to avoid bloating webview messages/DOM.
+- **Process / I/O hardening:** `handleAttachImageData` enforces a strict raster MIME allowlist, pre-decode 15 MiB cap, and magic-byte verification (`detectRasterImageMime`) before delegating content-addressed staging to `WorkspaceStorageService`. Inline `dataUrlPreview` is capped at `256 KiB` to avoid bloating webview messages/DOM.
 - **URI filtering:** `attachDroppedUris` delegates every URI to `resolveDroppedUri`, which rejects non-`file:` schemes and `#` comment lines.
 
 ## Invariants & Gotchas

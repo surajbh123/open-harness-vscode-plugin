@@ -13,12 +13,17 @@ exports:
   - ConversationThread
   - CreateConversationOptions
   - UpdateConversationMetadata
+  - ConversationMementoContext
+  - ConversationStorageBackend
   - ConversationStore
 depends_on:
   - src/constants.ts
+  - src/stateStore/conversationSerializer.ts
+  - src/stateStore/messageStore.ts
+  - src/stateStore/storage/pathSecurity.ts
   - src/utils/logger/logger.ts
 type_depends_on:
-  - src/stateStore/messageStore.ts
+  - src/stateStore/storage/storageTypes.ts
 used_by_count: 5
 used_by:
   - src/extension.ts
@@ -26,28 +31,31 @@ used_by:
   - src/ui/sidePanel/harnessMessageHandler.ts
   - src/ui/sidePanel/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: 576f099fec69
+doc_hash: 9228eaf84c98
 ---
 
 # `src/stateStore/conversationStore.ts`
 
 ## Purpose
-Persists multiple Zolari conversation threads and active thread selection across VS Code reloads, storing a lightweight metadata index in `ExtensionContext.workspaceState` and offloading per-thread `ChatMessage[]` transcripts to `ExtensionContext.storageUri/conversations/<id>.json`.
-- **Out of scope:** High-frequency in-memory streaming delta updates for the active thread (`src/stateStore/messageStore.ts`) and harness session connection/resume orchestration (`src/harness/harnessSessionManager.ts`).
+Persists multiple Zolari conversation threads and active thread selection across VS Code reloads using a durable v2 disk-authoritative architecture backed by `WorkspaceStorageService`: a lightweight metadata index at `<storageRoot>/conversations/index.json` (protected by a cross-process `.index.lock` advisory lockfile and single `.bak` recovery copy) and lazy-loaded per-thread v2 transcripts at `<storageRoot>/conversations/<id>.json`.
+- **Out of scope:** High-frequency in-memory streaming delta updates for the active thread (`src/stateStore/messageStore.ts`), pure-Node transcript serialization/migration (`src/stateStore/conversationSerializer.ts`), and harness session connection/resume orchestration (`src/harness/harnessSessionManager.ts`).
 
 ## Data Flow
-`SidePanel / MessageStore` --> `ConversationStore.saveMessages() / upsertMessage()` --> `fs.writeFile(storageUri/conversations/<id>.json)` + `workspaceState.update(zolari.conversations.index & activeId)`
+`SidePanel / MessageStore hooks` --> `ConversationStore.upsertMessage() / checkpointMessage()` --> `conversationSerializer.sanitizeMessageForDisk()` --> `WorkspaceStorageService.writeJsonAtomic(conversations/<id>.json)` (+ `conversations/index.json` under `.index.lock` on non-checkpoint writes)
 
 ## Public Contract & References
 ### Behaviour & Side Effects
-- `initialize()`: Idempotently loads `ConversationThreadMetadata[]` from `workspaceState` (`HARNESS_CONFIG.CONVERSATIONS_STATE_KEY`), reads each thread's transcript from disk (falling back to `meta.inlineMessages`), restores `activeThreadId` from `HARNESS_CONFIG.ACTIVE_CONVERSATION_STATE_KEY` if still present in the loaded map, and logs summary counts.
-- `createThread(options?)`: Creates a UUID-backed thread (default title `'New chat'`), marks it as `activeThreadId`, persists both transcript file and index, and returns a cloned snapshot.
-- `getOrCreateActiveThread(defaultHarnessId?)`: Returns the cloned active thread if one exists, otherwise creates and persists a new thread bound to `defaultHarnessId`.
-- `setActiveThread(threadId)`: Updates `activeThreadId` and persists `HARNESS_CONFIG.ACTIVE_CONVERSATION_STATE_KEY` in `workspaceState`; returns `undefined` if `threadId` does not exist.
-- `listThreads(options?)`: Filters out `archived` threads unless `options?.includeArchived` is `true`, sorts `pinned` threads first and then by `updatedAt` descending, and returns cloned snapshots.
-- `updateThreadMetadata(threadId, patch)`: Applies `title` (falling back to `'New chat'` if blank), `harnessId`, `externalSessionId`, `pinned`, and `archived`, bumps `updatedAt`, and persists the workspace index (does not rewrite the transcript JSON file).
-- `saveMessages(threadId, messages)` / `upsertMessage(threadId, message)`: Replaces all messages or inserts/updates one message by `id`, auto-derives `thread.title` from the first non-empty user message (up to 60 characters with `…`) while `title === 'New chat'`, bumps `updatedAt`, and persists both transcript and index.
-- `deleteThread(threadId)`: Removes the thread from the in-memory `Map`, clears `activeThreadId` if deleted, unlinks `storageUri/conversations/<id>.json` (ignoring missing files), and persists the updated index.
+- `initialize()`: Single-flight async initialization that awaits `storageService.initialize()`, loads disk-authoritative `conversations/index.json` (with `.bak` fallback) under `withConversationsIndexLock()`, migrates legacy v1 `workspaceState` (`zolari.conversations.index`) to v2 on disk while clearing the legacy key and recording `migrationVersion = 2`, merges any pre-init in-memory threads, and restores `activeThreadId` without eagerly reading every transcript file.
+- `createThread(options?)`: Creates a lowercase UUID-backed thread (default title `'New chat'`, `titleSource: 'default' | 'manual'`), marks it active, persists both transcript and index, and emits `{ kind: 'created', conversationId }`.
+- `loadThread(threadId)` / `getOrCreateActiveThread(defaultHarnessId?)`: Deduplicated lazy loader reading `<storageRoot>/conversations/<id>.json` with corrupt-file quarantine, v1->v2 migration, and crash recovery (`'streaming' -> 'interrupted'`), persisting repaired transcripts automatically.
+- `setActiveThread(threadId)`: Loads the target thread, updates `activeThreadId`, persists `index.json` + tiny `ACTIVE_CONVERSATION_ID` pointer, and emits `{ kind: 'activeChanged', conversationId }`.
+- `listThreads(options?)` / `listThreadMetadata(options?)`: Filters out `archived` threads unless `options?.includeArchived` is `true`, sorts `pinned` threads first and then by `updatedAt` descending.
+- `updateThreadMetadata(threadId, patch)`: Updates `title`/`titleSource`, harness/session bindings, `lastModelId`/`lastModeId`/`lastEffortId`, `harnessSessions`, `lastContextWindow`, `pinned`, `archived`, and `tags`, persisting `index.json` (and `<id>.json` if `lastContextWindow` changed).
+- `saveMessages(threadId, messages)` / `upsertMessage(threadId, message)`: Awaits `initialize()` and lazy transcript load (preventing pre-hydration overwrites), deep-clones messages, updates `messageCount` and `lastMessagePreview` (excluding `role === 'system'`), auto-derives `title` (`titleSource: 'auto'`) from the first user prompt while `titleSource === 'default'`, and persists `<id>.json` + `index.json`.
+- `checkpointMessage(threadId, message)`: Durable 2 s mid-stream checkpoint writing ONLY `conversations/<id>.json` (skipping `index.json` and `workspaceState` to eliminate write amplification).
+- `deleteThread(threadId)`: Tombstones `threadId` immediately to block queued zombie writes, waits for any in-flight write queue on `threadId`, deletes `<id>.json` and `attachments/<id>/`, persists `index.json`, and emits `{ kind: 'deleted', conversationId }`.
+- `flush(options?)`: Drains all coalesced per-thread and index write queues cleanly, propagating `shutdownMode: true` for bounded 2-retry shutdown writes.
+- `onDidChange`: VS Code-compatible event emitting `ConversationChangeEvent` on mutations (implemented with a zero-VSCode-runtime emitter).
 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
@@ -55,29 +63,43 @@ Persists multiple Zolari conversation threads and active thread selection across
 | `ConversationThread` | interface | _local / re-exported_ |
 | `CreateConversationOptions` | interface | _local / re-exported_ |
 | `UpdateConversationMetadata` | interface | _local / re-exported_ |
-| `ConversationStore` | class | `src/extension.ts` (`activate()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager`, `HarnessSessionManager.constructor()`); `src/ui/sidePanel/harnessMessageHandler.ts`; `src/ui/sidePanel/index.ts`; `src/ui/sidePanel/sidePanelProvider.ts` |
-| `.constructor` | `(context: vscode.ExtensionContext)` | *constructed via `ConversationStore`* |
-| `.initialize` | `() -> Promise<void>` | `src/extension.ts` (`activate()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.hydrateConversationIfNeeded()`) |
+| `ConversationMementoContext` | interface | _local / re-exported_ |
+| `ConversationStorageBackend` | interface | _local / re-exported_ |
+| `ConversationStore` | class | `src/extension.ts` (`activate()`, `module`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager`, `HarnessSessionManager.constructor()`); `src/ui/sidePanel/harnessMessageHandler.ts`; `src/ui/sidePanel/index.ts`; `src/ui/sidePanel/sidePanelProvider.ts` |
+| `.constructor` | `(context: ConversationMementoContext, storageService: ConversationStorageBackend)` | *constructed via `ConversationStore`* |
+| `.onDidChange` | `readonly vscode.Event<ConversationChangeEvent>` | _internal / unused_ |
+| `.initialize` | `() -> Promise<void>` | `src/extension.ts` (`activate()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.performHydration()`) |
 | `.createThread` | `(options?: CreateConversationOptions) -> Promise<ConversationThread>` | _internal / unused_ |
 | `.getActiveThread` | `() -> ConversationThread \| undefined` | _internal / unused_ |
-| `.getOrCreateActiveThread` | `(defaultHarnessId?: string) -> Promise<ConversationThread>` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.ensureActiveConversationId()`, `HarnessMessageHandler.hydrateConversationIfNeeded()`) |
+| `.getActiveThreadId` | `() -> string \| undefined` | _internal / unused_ |
+| `.loadThread` | `(threadId: string) -> Promise<ConversationThread \| undefined>` | _internal / unused_ |
+| `.getOrCreateActiveThread` | `(defaultHarnessId?: string) -> Promise<ConversationThread>` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.ensureActiveConversationId()`, `HarnessMessageHandler.performHydration()`) |
 | `.getThread` | `(threadId: string) -> ConversationThread \| undefined` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.ensureSession()`) |
+| `.getThreadMetadata` | `(threadId: string) -> ConversationThreadMetadataV2 \| undefined` | _internal / unused_ |
 | `.setActiveThread` | `(threadId: string) -> Promise<ConversationThread \| undefined>` | _internal / unused_ |
 | `.listThreads` | `(options?: { includeArchived?: boolean; }) -> readonly ConversationThread[]` | _internal / unused_ |
-| `.updateThreadMetadata` | `(threadId: string, patch: UpdateConversationMetadata) -> Promise<ConversationThread \| undefined>` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.ensureSession()`) |
+| `.listThreadMetadata` | `(options?: { includeArchived?: boolean; }) -> readonly ConversationThreadMetadataV2[]` | _internal / unused_ |
+| `.updateThreadMetadata` | `(threadId: string, patch: UpdateConversationMetadata) -> Promise<ConversationThread \| undefined>` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.ensureSession()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleHarnessEvent()`) |
 | `.saveMessages` | `(threadId: string, messages: readonly ChatMessage[]) -> Promise<void>` | _internal / unused_ |
-| `.upsertMessage` | `(threadId: string, message: ChatMessage) -> Promise<void>` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.handleAdapterEvent()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handlePromptSubmission()`, `HarnessMessageHandler.handleRunArenaCompare()`, `HarnessMessageHandler.recordErrorAssistantMessage()`) |
+| `.upsertMessage` | `(threadId: string, message: ChatMessage) -> Promise<void>` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handlePromptSubmission()`, `HarnessMessageHandler.persistMessageAsync()`) |
+| `.checkpointMessage` | `(threadId: string, message: ChatMessage) -> Promise<void>` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.checkpointMessageAsync()`) |
 | `.deleteThread` | `(threadId: string) -> Promise<boolean>` | _internal / unused_ |
+| `.flush` | `(options?: AtomicWriteOptions) -> Promise<void>` | `src/extension.ts` (`deactivate()`) |
+| `.dispose` | `() -> void` | `src/extension.ts` (`deactivate()`) |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
 - **Internal runtime dependencies:**
-  - `src/constants.ts` — `HARNESS_CONFIG`, `LOG_SCOPES`
+  - `src/constants.ts` — `LOG_SCOPES`, `WORKSPACE_STORAGE`
+  - `src/stateStore/conversationSerializer.ts` — `buildLastMessagePreview`, `isSubstantiveMessage`, `normalizeRecoveredMessages`, `parseConversationIndex`, `parseConversationTranscript`, `sanitizeMessageForDisk`
+  - `src/stateStore/messageStore.ts` — `ChatMessage`, `cloneChatMessage`
+  - `src/stateStore/storage/pathSecurity.ts` — `isValidConversationId`
   - `src/utils/logger/logger.ts` — `logger`
 - **Internal type-only dependencies:**
-  - `src/stateStore/messageStore.ts` — `ChatMessage`
-- **External packages:** `crypto`, `fs/promises`, `path`, `vscode`
+  - `src/stateStore/storage/storageTypes.ts` — `AtomicWriteOptions`, `ConversationChangeEvent`, `ConversationThreadMetadataV2`, `ConversationTitleSource`, `PersistedConversationIndexV2`, `PersistedConversationTranscriptV2`, `PersistedHarnessSession`, `ReadJsonOptions` *(+1 more)*
+- **External packages:** `crypto`, `fs/promises`
+- **External type-only packages:** `vscode`
 <!-- AUTO:DEPS:END -->
 
 - **VS Code APIs & Contributions:** `ExtensionContext.workspaceState`, `ExtensionContext.storageUri`.

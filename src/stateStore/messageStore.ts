@@ -5,9 +5,12 @@ import { LOG_SCOPES } from '../constants';
 import { logger } from '../utils/logger/logger';
 import type {
 	AddMessageContextOptions,
+	ArenaMessageMeta,
 	AssistantPlaceholderMeta,
 	ChatMessage,
+	ChatMessageInterruptedReason,
 	ChatMessageStatus,
+	ChatSystemEvent,
 	FinalizeMessageTiming,
 	MessageTurnStatePatch,
 	MessageUsageRecord,
@@ -23,9 +26,12 @@ import type {
 
 export type {
 	AddMessageContextOptions,
+	ArenaMessageMeta,
 	AssistantPlaceholderMeta,
 	ChatMessage,
+	ChatMessageInterruptedReason,
 	ChatMessageStatus,
+	ChatSystemEvent,
 	FinalizeMessageTiming,
 	MessageTurnStatePatch,
 	MessageUsageRecord,
@@ -38,6 +44,18 @@ export type {
 	ToolCallStatus,
 	UserMessage,
 };
+
+/** Optional persistence and telemetry observer hooks fired by {@link MessageStore}. */
+export interface MessageStoreMutationHooks {
+	/** Fired immediately when a user message, assistant placeholder, or system divider is appended or replaced. */
+	onMessageAdded?: (message: ChatMessage) => void;
+	/** Zero-allocation dirty notification fired when streamed text/thought deltas append in place. */
+	onDeltaDirty?: (messageId: string) => void;
+	/** Fired when structured turn state (tool calls, plans, diffs) or post-turn enrichments (usage, locations) mutate. */
+	onMessageMutated?: (message: ChatMessage, reason: 'turn_state' | 'enrichment') => void;
+	/** Fired immediately when a streaming assistant turn reaches a terminal status. */
+	onMessageFinalized?: (message: ChatMessage) => void;
+}
 
 /** Clones a context reference list defensively so stored messages stay immutable. */
 function cloneContextList(items: readonly ContextReference[]): ContextReference[] {
@@ -53,6 +71,36 @@ function cloneToolCalls(toolCalls: readonly ToolCallRecord[]): ToolCallRecord[] 
 		...(call.locations ? { locations: call.locations.map((loc) => ({ ...loc })) } : {}),
 		...(call.diff ? { diff: { ...call.diff } } : {}),
 	}));
+}
+
+/** Deep-clones a {@link ChatMessage} across all nested arrays and metadata records. */
+export function cloneChatMessage(message: ChatMessage): ChatMessage {
+	return {
+		...message,
+		...(message.selectedOptions ? { selectedOptions: { ...message.selectedOptions } } : {}),
+		...(message.attachedSelections
+			? {
+					attachedSelections: message.attachedSelections.map((chunk) => ({
+						...chunk,
+						lines: [...chunk.lines],
+					})),
+				}
+			: {}),
+		...(message.attachedContext
+			? { attachedContext: cloneContextList(message.attachedContext) }
+			: {}),
+		...(message.inlineMentions
+			? { inlineMentions: message.inlineMentions.map((span) => ({ ...span })) }
+			: {}),
+		...(message.references ? { references: cloneContextList(message.references) } : {}),
+		...(message.systemEvent ? { systemEvent: { ...message.systemEvent } } : {}),
+		...(message.arenaMeta ? { arenaMeta: { ...message.arenaMeta } } : {}),
+		...(message.toolCalls ? { toolCalls: cloneToolCalls(message.toolCalls) } : {}),
+		...(message.planSteps
+			? { planSteps: message.planSteps.map((step) => ({ ...step })) }
+			: {}),
+		...(message.usage ? { usage: { ...message.usage } } : {}),
+	};
 }
 
 /** Adjusts inline mention offsets after leading/trailing whitespace trimming and filters invalid spans. */
@@ -105,8 +153,16 @@ export class MessageStore {
 	/** Holds messages for the active conversation in insertion order. */
 	private readonly storedMessages: ChatMessage[] = [];
 
+	/** Optional lifecycle hooks invoked when messages are added, streamed, enriched, or finalized. */
+	private mutationHooks?: MessageStoreMutationHooks;
+
 	/** Optional callback invoked when a streaming assistant message finishes. */
 	private onMessageFinalized?: (message: ChatMessage) => void;
+
+	/** Registers unified persistence/lifecycle observer hooks on this message store. */
+	public setMutationHooks(hooks?: MessageStoreMutationHooks): void {
+		this.mutationHooks = hooks;
+	}
 
 	/** Registers a callback fired whenever {@link finalizeMessage} completes a turn. */
 	public setOnMessageFinalized(listener?: (message: ChatMessage) => void): void {
@@ -175,7 +231,46 @@ export class MessageStore {
 			textLength: message.text.length,
 			totalMessages: this.storedMessages.length,
 		}));
+		this.mutationHooks?.onMessageAdded?.(cloneChatMessage(message));
 		return message;
+	}
+
+	/**
+	 * Appends a non-substantive inline system event divider (e.g. harness/model switch)
+	 * without failing on empty text.
+	 */
+	public addSystemMessage(text: string, systemEvent: ChatSystemEvent): ChatMessage {
+		const message: ChatMessage = {
+			id: crypto.randomUUID(),
+			role: 'system',
+			text: text.trim(),
+			timestamp: Date.now(),
+			status: 'completed',
+			systemEvent: { ...systemEvent },
+		};
+		this.storedMessages.push(message);
+		logger.debug(LOG_SCOPES.MESSAGE_STORE, 'Stored system event message', () => ({
+			id: message.id,
+			kind: systemEvent.kind,
+		}));
+		this.mutationHooks?.onMessageAdded?.(cloneChatMessage(message));
+		return message;
+	}
+
+	/**
+	 * Replaces the trailing message in place if it is a `role: 'system'` divider of the
+	 * same `systemEvent.kind`; otherwise appends a new system event divider.
+	 */
+	public replaceTrailingSystemEvent(text: string, systemEvent: ChatSystemEvent): ChatMessage {
+		const last = this.storedMessages[this.storedMessages.length - 1];
+		if (last && last.role === 'system' && last.systemEvent?.kind === systemEvent.kind) {
+			last.text = text.trim();
+			last.timestamp = Date.now();
+			last.systemEvent = { ...systemEvent };
+			this.mutationHooks?.onMessageAdded?.(cloneChatMessage(last));
+			return last;
+		}
+		return this.addSystemMessage(text, systemEvent);
 	}
 
 	/**
@@ -189,9 +284,12 @@ export class MessageStore {
 			text: '',
 			timestamp: Date.now(),
 			harnessId: meta.harnessId,
+			...(meta.harnessDisplayName ? { harnessDisplayName: meta.harnessDisplayName } : {}),
 			externalSessionId: meta.externalSessionId,
 			turnId: meta.turnId,
 			modelId: meta.modelId,
+			...(meta.modelLabel ? { modelLabel: meta.modelLabel } : {}),
+			...(meta.arenaMeta ? { arenaMeta: { ...meta.arenaMeta } } : {}),
 			status: 'streaming',
 		};
 
@@ -201,6 +299,7 @@ export class MessageStore {
 			harnessId: meta.harnessId,
 			turnId: meta.turnId,
 		}));
+		this.mutationHooks?.onMessageAdded?.(cloneChatMessage(message));
 		return message;
 	}
 
@@ -225,6 +324,7 @@ export class MessageStore {
 		} else {
 			message.text += delta;
 		}
+		this.mutationHooks?.onDeltaDirty?.(messageId);
 	}
 
 	/**
@@ -257,10 +357,81 @@ export class MessageStore {
 		if (patch.firstTokenMs !== undefined) {
 			message.firstTokenMs = patch.firstTokenMs;
 		}
+		if (patch.thinkingDurationMs !== undefined) {
+			message.thinkingDurationMs = Math.max(0, patch.thinkingDurationMs);
+		}
+		if (patch.harnessDisplayName !== undefined) {
+			message.harnessDisplayName = patch.harnessDisplayName;
+		}
+		if (patch.modelId !== undefined) {
+			message.modelId = patch.modelId;
+		}
+		if (patch.modelLabel !== undefined) {
+			message.modelLabel = patch.modelLabel;
+		}
+		if (patch.arenaMeta !== undefined) {
+			message.arenaMeta = { ...patch.arenaMeta };
+		}
+		this.mutationHooks?.onMessageMutated?.(message, 'turn_state');
 	}
 
 	/**
-	 * Marks a streaming message as completed, cancelled, or errored, records any
+	 * Patches host-verified file locations onto an existing tool call record inside a message
+	 * and emits an `'enrichment'` mutation event when updated.
+	 */
+	public patchToolCallLocations(
+		messageId: string,
+		toolCallId: string,
+		locations: readonly ToolCallLocation[]
+	): boolean {
+		const message = this.storedMessages.find((item) => item.id === messageId);
+		if (!message?.toolCalls) {
+			return false;
+		}
+		const target = message.toolCalls.find((call) => call.toolCallId === toolCallId);
+		if (!target) {
+			return false;
+		}
+		target.locations = locations.map((loc) => ({ ...loc }));
+		this.mutationHooks?.onMessageMutated?.(message, 'enrichment');
+		return true;
+	}
+
+	/**
+	 * Merges late-arriving token/cost usage metrics onto an existing message (even after
+	 * `turn.completed`) and emits an `'enrichment'` mutation event.
+	 */
+	public mergeMessageUsage(messageId: string, usage: Partial<MessageUsageRecord>): boolean {
+		const message = this.storedMessages.find((item) => item.id === messageId);
+		if (!message) {
+			return false;
+		}
+		const prev = message.usage ?? {
+			inputTokens: 0,
+			cachedInputTokens: 0,
+			outputTokens: 0,
+		};
+		message.usage = {
+			inputTokens: usage.inputTokens ?? prev.inputTokens,
+			cachedInputTokens: usage.cachedInputTokens ?? prev.cachedInputTokens,
+			outputTokens: usage.outputTokens ?? prev.outputTokens,
+			...(usage.reasoningTokens !== undefined
+				? { reasoningTokens: usage.reasoningTokens }
+				: prev.reasoningTokens !== undefined
+					? { reasoningTokens: prev.reasoningTokens }
+					: {}),
+			...(usage.costUsd !== undefined
+				? { costUsd: usage.costUsd }
+				: prev.costUsd !== undefined
+					? { costUsd: prev.costUsd }
+					: {}),
+		};
+		this.mutationHooks?.onMessageMutated?.(message, 'enrichment');
+		return true;
+	}
+
+	/**
+	 * Marks a streaming message as completed, cancelled, interrupted, or errored, records any
 	 * error text and completion timing metrics, logs a single summary entry, and
 	 * notifies the finalization hook.
 	 */
@@ -287,6 +458,12 @@ export class MessageStore {
 		if (timing?.firstTokenMs !== undefined) {
 			message.firstTokenMs = Math.max(0, timing.firstTokenMs);
 		}
+		if (timing?.thinkingDurationMs !== undefined) {
+			message.thinkingDurationMs = Math.max(0, timing.thinkingDurationMs);
+		}
+		if (timing?.interruptedReason !== undefined) {
+			message.interruptedReason = timing.interruptedReason;
+		}
 
 		logger.info(LOG_SCOPES.MESSAGE_STORE, 'Finalized assistant message', () => ({
 			id: message.id,
@@ -297,9 +474,12 @@ export class MessageStore {
 			toolCallCount: message.toolCalls?.length ?? 0,
 			durationMs: message.durationMs,
 			firstTokenMs: message.firstTokenMs,
+			thinkingDurationMs: message.thinkingDurationMs,
 		}));
 
-		this.onMessageFinalized?.(message);
+		const snapshot = cloneChatMessage(message);
+		this.mutationHooks?.onMessageFinalized?.(snapshot);
+		this.onMessageFinalized?.(snapshot);
 		return message;
 	}
 
@@ -312,7 +492,7 @@ export class MessageStore {
 	public replaceMessages(messages: readonly ChatMessage[]): void {
 		this.storedMessages.length = 0;
 		for (const msg of messages) {
-			this.storedMessages.push({ ...msg });
+			this.storedMessages.push(cloneChatMessage(msg));
 		}
 	}
 

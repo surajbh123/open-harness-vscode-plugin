@@ -28,11 +28,12 @@ exports:
   - DEFAULT_BOOKMARK_CATEGORY
   - BOOKMARKS_FILTER_IDS
   - BOOKMARK_STORAGE
+  - WORKSPACE_STORAGE
   - UI_TEXT
   - LOG_SCOPES
   - HARNESS_CONFIG
 depends_on: []
-used_by_count: 44
+used_by_count: 46
 used_by:
   - src/chunkSelector/storeSelectedLines.ts
   - src/extension.ts
@@ -44,7 +45,7 @@ used_by:
   - src/harness/executableResolver.ts
   - src/harness/harnessDiagnosticsChannel.ts
   - src/harness/harnessRegistry.ts
-doc_hash: 146a89468b68
+doc_hash: 6f1b44909eb4
 ---
 
 # `src/constants.ts`
@@ -56,7 +57,7 @@ Provides a zero-dependency central registry of string constants, identifiers, la
 ## Public Contract & References
 ### Behaviour & Side Effects
 - Pure constant definitions and the derived `SelectionTarget` union type; zero side effects.
-- Groups exported tokens by domain: `APP_NAME`, `LOGGING_CONFIG`, `COMMANDS`, `SELECTION_TARGETS`, `SELECTION_TARGET_LABELS`, `STATUS_BAR`, `SIDE_PANEL`, `TOP_BAR_ITEM_IDS`, `TOP_BAR_LABELS`, `DEFAULT_BOOKMARK_CATEGORY`, `BOOKMARKS_FILTER_IDS`, `BOOKMARK_STORAGE`, `UI_TEXT`, `LOG_SCOPES`, and `HARNESS_CONFIG`.
+- Groups exported tokens by domain: `APP_NAME`, `LOGGING_CONFIG`, `COMMANDS`, `SELECTION_TARGETS`, `SELECTION_TARGET_LABELS`, `STATUS_BAR`, `SIDE_PANEL`, `TOP_BAR_ITEM_IDS`, `TOP_BAR_LABELS`, `DEFAULT_BOOKMARK_CATEGORY`, `BOOKMARKS_FILTER_IDS`, `BOOKMARK_STORAGE`, `WORKSPACE_STORAGE`, `UI_TEXT`, `LOG_SCOPES`, and `HARNESS_CONFIG`.
 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
@@ -74,9 +75,10 @@ Provides a zero-dependency central registry of string constants, identifiers, la
 | `DEFAULT_BOOKMARK_CATEGORY` | const | `src/stateStore/bookmarkStore.ts`, `src/ui/sidePanel/components/bookmarks/client/state.ts` |
 | `BOOKMARKS_FILTER_IDS` | const | `src/ui/sidePanel/components/bookmarks/client/listRenderer.ts`, `src/ui/sidePanel/components/bookmarks/client/state.ts`, `src/ui/sidePanel/components/bookmarks/client/toolbarController.ts`, `src/ui/sidePanel/components/bookmarks/markup.ts` |
 | `BOOKMARK_STORAGE` | const | `src/stateStore/bookmarkStore.ts` |
+| `WORKSPACE_STORAGE` | const | `src/stateStore/conversationSerializer.ts`, `src/stateStore/conversationStore.ts`, `src/stateStore/storage/workspaceStorageService.ts`, `src/ui/sidePanel/context/contextMessageHandler.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
 | `UI_TEXT` | const | `src/extension.ts`, `src/ui/sidePanel/components/bookmarks/config.ts`, `src/ui/sidePanel/components/promptInput/client.ts`, `src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts`, `src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts`, `src/ui/sidePanel/components/promptInput/client/contextTray/compactChipsRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerView.ts`, `src/ui/sidePanel/components/promptInput/client/messages/referenceRowsRenderer.ts`, *(+2 more)* |
-| `LOG_SCOPES` | const | `src/chunkSelector/storeSelectedLines.ts`, `src/extension.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/executableResolver.ts`, `src/harness/harnessDiagnosticsChannel.ts`, *(+18 more)* |
-| `HARNESS_CONFIG` | const | `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/harnessRegistry.ts`, `src/harness/harnessSessionManager.ts`, `src/stateStore/conversationStore.ts` |
+| `LOG_SCOPES` | const | `src/chunkSelector/storeSelectedLines.ts`, `src/extension.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/executableResolver.ts`, `src/harness/harnessDiagnosticsChannel.ts`, *(+19 more)* |
+| `HARNESS_CONFIG` | const | `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/harnessRegistry.ts`, `src/harness/harnessSessionManager.ts` |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
@@ -84,7 +86,7 @@ Provides a zero-dependency central registry of string constants, identifiers, la
 - None.
 <!-- AUTO:DEPS:END -->
 
-- **State & Storage:** Defines canonical persistence keys (`BOOKMARK_STORAGE`, `HARNESS_CONFIG.TRUSTED_COMMAND_HASHES_KEY`, `HARNESS_CONFIG.CONVERSATIONS_STATE_KEY`, `HARNESS_CONFIG.ACTIVE_CONVERSATION_STATE_KEY`).
+- **State & Storage:** Defines canonical persistence keys (`BOOKMARK_STORAGE`, `WORKSPACE_STORAGE`, `HARNESS_CONFIG.TRUSTED_COMMAND_HASHES_KEY`, `HARNESS_CONFIG.CONVERSATIONS_STATE_KEY`, `HARNESS_CONFIG.ACTIVE_CONVERSATION_STATE_KEY`).
 
 ## Invariants & Gotchas
 - **Runtime boundary:** Must NEVER import `vscode` or Node built-in modules (`fs`, `path`, `crypto`, etc.), because browser webview client bundles (`tsconfig.webview.json`) import directly from this file.

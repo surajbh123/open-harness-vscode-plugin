@@ -127,7 +127,83 @@ export function createMessageListController(
 		});
 	}
 
-	/** Appends a single message bubble (user or assistant) safely to `#message-list` and scrolls down. */
+	/** Builds the DOM element for a single user, assistant, or system-divider message. */
+	function buildMessageElement(message: UserMessage): HTMLDivElement {
+		const role = message.role ?? 'user';
+		if (role === 'assistant') {
+			return renderAssistantTurnElement(message, state, vscode);
+		}
+		if (role === 'system') {
+			const divider = document.createElement('div');
+			divider.className = 'hk-message-item hk-message-item--system';
+			divider.dataset.messageId = message.id;
+			divider.setAttribute('role', 'note');
+			const label = document.createElement('span');
+			label.className = 'hk-system-divider-label';
+			label.textContent = message.text || 'Session updated';
+			divider.appendChild(label);
+			return divider;
+		}
+
+		const item = document.createElement('div');
+		item.className = `hk-message-item hk-message-item--${role}`;
+		item.dataset.messageId = message.id;
+
+		// Legacy fallback: render line-only chips if message predates `attachedContext`.
+		if (
+			(!message.attachedContext || message.attachedContext.length === 0) &&
+			message.attachedSelections &&
+			message.attachedSelections.length > 0
+		) {
+			const chipsRow = document.createElement('div');
+			chipsRow.className = 'hk-message-chips';
+			for (const chunk of message.attachedSelections) {
+				const chipBtn = document.createElement('button');
+				chipBtn.type = 'button';
+				chipBtn.className = 'hk-message-chip';
+				chipBtn.title = `${chunk.fileName} (${formatLineRange(chunk.startLine, chunk.endLine)})`;
+				chipBtn.textContent = `${getFileBaseName(chunk.fileName)}:${formatLineRange(chunk.startLine, chunk.endLine)}`;
+				chipBtn.addEventListener('click', () => {
+					vscode.postMessage({
+						type: 'openSelection',
+						fileName: chunk.fileName,
+						startLine: chunk.startLine,
+						endLine: chunk.endLine,
+					});
+				});
+				chipsRow.appendChild(chipBtn);
+			}
+			item.appendChild(chipsRow);
+		}
+
+		const promptRow = document.createElement('div');
+		promptRow.className = 'hk-message-prompt';
+
+		const promptIcon = document.createElement('span');
+		promptIcon.className = 'hk-message-prompt-icon';
+		promptIcon.setAttribute('aria-hidden', 'true');
+		promptIcon.innerHTML = state.icons.chat ?? '';
+		promptRow.appendChild(promptIcon);
+
+		const textNode = document.createElement('div');
+		textNode.className = 'hk-message-text';
+		renderMessageTextWithInlineRefs(textNode, message, state.icons, vscode);
+		promptRow.appendChild(textNode);
+
+		item.appendChild(promptRow);
+
+		if (message.attachedContext && message.attachedContext.length > 0) {
+			item.appendChild(renderUserContextRows(message.attachedContext, state.icons, vscode));
+		}
+
+		if (message.references && message.references.length > 0) {
+			item.appendChild(renderQuickActionRows(message.references, state.icons, vscode));
+		}
+
+		return item;
+	}
+
+	/** Appends a single message bubble (user, assistant, or system divider) safely to `#message-list` and scrolls down. */
 	function appendMessage(message: UserMessage): void {
 		if (emptyState) {
 			emptyState.style.display = 'none';
@@ -139,71 +215,7 @@ export function createMessageListController(
 		}
 
 		const role = message.role ?? 'user';
-		let item: HTMLDivElement;
-
-		if (role === 'assistant') {
-			item = renderAssistantTurnElement(message, state, vscode);
-		} else {
-			item = document.createElement('div');
-			item.className = `hk-message-item hk-message-item--${role}`;
-			item.dataset.messageId = message.id;
-
-			// Legacy fallback: render line-only chips if message predates `attachedContext`.
-			if (
-				(!message.attachedContext || message.attachedContext.length === 0) &&
-				message.attachedSelections &&
-				message.attachedSelections.length > 0
-			) {
-				const chipsRow = document.createElement('div');
-				chipsRow.className = 'hk-message-chips';
-				for (const chunk of message.attachedSelections) {
-					const chipBtn = document.createElement('button');
-					chipBtn.type = 'button';
-					chipBtn.className = 'hk-message-chip';
-					chipBtn.title = `${chunk.fileName} (${formatLineRange(chunk.startLine, chunk.endLine)})`;
-					chipBtn.textContent = `${getFileBaseName(chunk.fileName)}:${formatLineRange(chunk.startLine, chunk.endLine)}`;
-					chipBtn.addEventListener('click', () => {
-						vscode.postMessage({
-							type: 'openSelection',
-							fileName: chunk.fileName,
-							startLine: chunk.startLine,
-							endLine: chunk.endLine,
-						});
-					});
-					chipsRow.appendChild(chipBtn);
-				}
-				item.appendChild(chipsRow);
-			}
-
-			const promptRow = document.createElement('div');
-			promptRow.className = 'hk-message-prompt';
-
-			const promptIcon = document.createElement('span');
-			promptIcon.className = 'hk-message-prompt-icon';
-			promptIcon.setAttribute('aria-hidden', 'true');
-			promptIcon.innerHTML = state.icons.chat ?? '';
-			promptRow.appendChild(promptIcon);
-
-			const textNode = document.createElement('div');
-			textNode.className = 'hk-message-text';
-			renderMessageTextWithInlineRefs(textNode, message, state.icons, vscode);
-			promptRow.appendChild(textNode);
-
-			item.appendChild(promptRow);
-
-			if (message.attachedContext && message.attachedContext.length > 0) {
-				item.appendChild(
-					renderUserContextRows(message.attachedContext, state.icons, vscode)
-				);
-			}
-
-			if (message.references && message.references.length > 0) {
-				item.appendChild(
-					renderQuickActionRows(message.references, state.icons, vscode)
-				);
-			}
-		}
-
+		const item = buildMessageElement(message);
 		const authBanner = messageListEl.querySelector('.hk-auth-banner');
 		if (authBanner) {
 			messageListEl.insertBefore(item, authBanner);
@@ -213,20 +225,37 @@ export function createMessageListController(
 		scrollToBottom(role === 'user');
 	}
 
-	/** Replaces all rendered message bubbles with the provided message list. */
+	/** Replaces all rendered message bubbles in a single-pass `DocumentFragment` insertion. */
 	function syncMessages(messages: readonly UserMessage[] | undefined): void {
 		const existingItems = messageListEl.querySelectorAll('.hk-message-item');
 		existingItems.forEach((node) => node.remove());
 
+		const authBanner = messageListEl.querySelector('.hk-auth-banner');
 		if (!messages || messages.length === 0) {
 			if (emptyState) {
-				emptyState.style.display = '';
+				emptyState.style.display = authBanner ? 'none' : '';
 			}
 			return;
 		}
 
+		if (emptyState) {
+			emptyState.style.display = 'none';
+		}
+
+		const fragment = document.createDocumentFragment();
+		const seenIds = new Set<string>();
 		for (const message of messages) {
-			appendMessage(message);
+			if (seenIds.has(message.id)) {
+				continue;
+			}
+			seenIds.add(message.id);
+			fragment.appendChild(buildMessageElement(message));
+		}
+
+		if (authBanner) {
+			messageListEl.insertBefore(fragment, authBanner);
+		} else {
+			messageListEl.insertBefore(fragment, jumpBottomBtn);
 		}
 		scrollToBottom(true);
 	}

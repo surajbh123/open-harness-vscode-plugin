@@ -16,6 +16,7 @@ depends_on:
   - src/harness/harnessTypes.ts
   - src/harness/jsonRpcStdioTransport.ts
   - src/harness/promptContextTranslator.ts
+  - src/stateStore/storage/pathSecurity.ts
 type_depends_on:
   - src/harness/harnessDiagnosticsChannel.ts
   - src/stateStore/messageStore.ts
@@ -23,7 +24,7 @@ used_by_count: 2
 used_by:
   - src/harness/harnessRegistry.ts
   - src/harness/index.ts
-doc_hash: 9604d7ff22df
+doc_hash: 6c177800a6f0
 ---
 
 # `src/harness/adapters/acpHarnessAdapter.ts`
@@ -55,7 +56,7 @@ Universal Agent Client Protocol (ACP v1) driver implementing `IHarnessAdapter` o
 - `AcpHarnessAdapter.cancelTurn(sessionId)`: Sends cooperative `session/cancel` JSON-RPC notification if transport is alive.
 - `AcpHarnessAdapter.resolveInteraction(requestId, resolution)`: Resolves the pending `session/request_permission` Promise with `{ outcome: { outcome: 'selected', optionId } }` or `{ outcome: { outcome: 'cancelled' } }`; on `cancel_turn`, also triggers `cancelTurn(sessionId)`.
 - **Inbound `session/update` translation:** Handles `agent_message_chunk` -> `assistant.text.delta` (extracting `text`, `resource_link`, embedded `resource`, and `image` blocks via `extractAcpContentDelta`), `agent_thought_chunk` -> `assistant.thought.delta`, `plan` -> `plan.updated`, `tool_call` -> `tool.started` (+ `diff.proposed`, extracting locations from `{ path }`, `{ uri }`, `{ filePath }`, `{ file_path }`, or string entries), `tool_call_update` -> `tool.updated` (+ `diff.proposed`) or `tool.completed` (+ `diff.applied`), `available_commands_update` -> `session.ready` with `slashCommands`, `current_mode_update` -> `session.ready`, `config_option_update` -> `session.ready`, and `usage_update` -> `usage.updated` (`turnUsage` when token counts are present, plus `contextWindow` + `costUsd`). Unknown `sessionUpdate` types are logged at debug level and ignored.
-- **Inbound server requests:** Handles `session/request_permission` (emits `interaction.approval_requested` with `canModifyInput: false`) and `fs/read_text_file` (serves unsaved VS Code editor buffers first, falling back to `fs.readFile` with 1-based `line` and `limit` slicing); throws JSON-RPC `-32601` for unsupported methods.
+- **Inbound server requests:** Handles `session/request_permission` (emits `interaction.approval_requested` with `canModifyInput: false`) and `fs/read_text_file` (enforces workspace-folder containment + `fs.realpath` symlink containment and blocks `.ssh`/`.aws`/`.gnupg` via `assertReadableWorkspaceFile()`, then serves unsaved VS Code editor buffers first, falling back to `fs.readFile` with 1-based `line` and `limit` slicing); throws JSON-RPC `-32601` for unsupported methods and `-32602` for denied paths.
 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
@@ -74,7 +75,7 @@ Universal Agent Client Protocol (ACP v1) driver implementing `IHarnessAdapter` o
 | `.sendTurn` | `(sessionId: string, input: NormalizedTurnInput) -> Promise<{ turnId: string }>` | *via `IHarnessAdapter`*: `src/harness/arenaRunner.ts` (`ArenaRunner.runSingleSide()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.sendPrompt()`) |
 | `.cancelTurn` | `(sessionId: string) -> Promise<void>` | *via `IHarnessAdapter`*: `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.cancelActiveTurn()`) |
 | `.resolveInteraction` | `(requestId: string, resolution: ApprovalResolution \| UserQuestionResolution) -> Promise<void>` | *via `IHarnessAdapter`*: `src/harness/arenaRunner.ts` (`ArenaRunner.runSingleSide()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.resolveInteraction()`) |
-| `.dispose` | `() -> Promise<void>` | *via `IHarnessAdapter`*: `src/harness/arenaRunner.ts` (`ArenaRunner.cancelAll()`, `ArenaRunner.runSingleSide()`); `src/harness/harnessRegistry.ts` (`HarnessRegistry.discoverAll()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.disposeConversationSession()`, `HarnessSessionManager.ensureSession()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleTestHarnessConnection()`) |
+| `.dispose` | `() -> Promise<void>` | *via `IHarnessAdapter`*: `src/harness/arenaRunner.ts` (`ArenaRunner.cancelAll()`, `ArenaRunner.runSingleSide()`); `src/harness/harnessRegistry.ts` (`HarnessRegistry.discoverAll()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.disposeConversationSession()`, `HarnessSessionManager.ensureSession()`, `HarnessSessionManager.prepareShutdownSync()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleTestHarnessConnection()`) |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
@@ -84,6 +85,7 @@ Universal Agent Client Protocol (ACP v1) driver implementing `IHarnessAdapter` o
   - `src/harness/harnessTypes.ts` — `ApprovalDecision`, `ApprovalPromptOption`, `ApprovalResolution`, `createDefaultHarnessCapabilities`, `HarnessAuthMethod`, `HarnessCapabilities`, `HarnessConnectOptions`, `HarnessId` *(+11 more)*
   - `src/harness/jsonRpcStdioTransport.ts` — `JsonRpcIncomingRequest`, `JsonRpcRemoteError`, `JsonRpcStdioTransport`
   - `src/harness/promptContextTranslator.ts` — `translateToAcpContentBlocks`, `translateToXmlEnvelope`
+  - `src/stateStore/storage/pathSecurity.ts` — `assertPathInsideRoot`, `isSensitivePath`
 - **Internal type-only dependencies:**
   - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`
   - `src/stateStore/messageStore.ts` — `ToolCallKind`, `ToolCallLocation`, `ToolCallStatus`
@@ -104,7 +106,7 @@ Universal Agent Client Protocol (ACP v1) driver implementing `IHarnessAdapter` o
 
 ## Security
 - **Untrusted input:** All inbound JSON-RPC notifications, server requests, and vendor extensions are narrowed defensively with `asRecord()` / `asString()` helpers; unknown update types are ignored.
-- **Process / I/O hardening:** Uses `resolveExecutable()` + `buildSpawnSpec()` (`shell: false`). Declares `fs.writeTextFile: false` and `terminal: false` so agents cannot write arbitrary files or spawn host terminals through ACP client callbacks; `fs/read_text_file` resolves paths with `path.resolve()` and prefers open VS Code `file:` documents.
+- **Process / I/O hardening:** Uses `resolveExecutable()` + `buildSpawnSpec()` (`shell: false`). Declares `fs.writeTextFile: false` and `terminal: false` so agents cannot write arbitrary files or spawn host terminals through ACP client callbacks; `fs/read_text_file` enforces strict containment inside `vscode.workspace.workspaceFolders` (`assertPathInsideRoot` + `fs.realpath` symlink check), blocks `.ssh`/`.aws`/`.gnupg` via `isSensitivePath()`, and prefers open VS Code `file:` documents.
 - **Secrets:** Auth flows delegate to terminal login commands (`_meta["terminal-auth"]` or `config.loginCommand`); no credentials are stored by the adapter.
 
 ## Performance & Async Behaviour

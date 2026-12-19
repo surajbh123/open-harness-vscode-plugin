@@ -10,11 +10,10 @@ import type {
 	PromptInputConfig,
 	WebviewToExtensionMessage,
 } from '../../config';
+import type { VsCodeWebviewApi as SharedVsCodeWebviewApi } from '../../../shared/client/vscodeApi';
 
 /** Typed handle for VS Code's webview messaging API. */
-export interface VsCodeWebviewApi<TMessage = WebviewToExtensionMessage> {
-	postMessage(message: TMessage): void;
-}
+export type VsCodeWebviewApi<TMessage = WebviewToExtensionMessage> = SharedVsCodeWebviewApi<TMessage>;
 
 /** Tracked inline mention token inside the prompt textarea, kept in sync across edits. */
 export interface TrackedMention {

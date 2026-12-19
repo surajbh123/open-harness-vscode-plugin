@@ -1,52 +1,103 @@
 import * as crypto from 'crypto';
 import * as fs from 'fs/promises';
-import * as path from 'path';
-import * as vscode from 'vscode';
-import { HARNESS_CONFIG, LOG_SCOPES } from '../constants';
+import type * as vscode from 'vscode';
+import { LOG_SCOPES, WORKSPACE_STORAGE } from '../constants';
 import { logger } from '../utils/logger/logger';
-import type { ChatMessage } from './messageStore';
+import {
+	buildLastMessagePreview,
+	isSubstantiveMessage,
+	normalizeRecoveredMessages,
+	parseConversationIndex,
+	parseConversationTranscript,
+	sanitizeMessageForDisk,
+} from './conversationSerializer';
+import { cloneChatMessage, type ChatMessage } from './messageStore';
+import { isValidConversationId } from './storage/pathSecurity';
+import type {
+	AtomicWriteOptions,
+	ConversationChangeEvent,
+	ConversationThreadMetadataV2,
+	ConversationTitleSource,
+	PersistedConversationIndexV2,
+	PersistedConversationTranscriptV2,
+	PersistedHarnessSession,
+	ReadJsonOptions,
+	WorkspaceStorageSnapshot,
+} from './storage/storageTypes';
 
-/** Persisted multi-turn conversation thread bound to a harness and external session ID. */
+/** Persisted multi-turn conversation thread with hydrated messages and v2 metadata. */
 export interface ConversationThread {
 	id: string;
 	title: string;
+	titleSource: ConversationTitleSource;
+	titleUpdatedAt?: number;
 	createdAt: number;
 	updatedAt: number;
+	/** Count of substantive (`'user' | 'assistant'`) messages only (excludes `'system'` dividers). */
+	messageCount: number;
+	lastMessagePreview?: string;
 	harnessId?: string;
 	externalSessionId?: string;
-	pinned?: boolean;
-	archived?: boolean;
+	lastModelId?: string;
+	lastModeId?: string;
+	lastEffortId?: string;
+	harnessSessions?: Record<string, PersistedHarnessSession>;
+	distinctHarnessIds?: string[];
+	distinctModelIds?: string[];
+	tags?: string[];
+	pinned: boolean;
+	archived: boolean;
+	approxBytes?: number;
+	lastContextWindow?: { used: number; size: number };
 	messages: ChatMessage[];
-}
-
-/** Lightweight metadata record stored in `workspaceState` while messages live on disk. */
-interface ConversationThreadMetadata {
-	id: string;
-	title: string;
-	createdAt: number;
-	updatedAt: number;
-	harnessId?: string;
-	externalSessionId?: string;
-	pinned?: boolean;
-	archived?: boolean;
-	/** Inline fallback used only when `context.storageUri` is unavailable (e.g. untitled workspace). */
-	inlineMessages?: ChatMessage[];
 }
 
 /** Options for creating a new conversation thread. */
 export interface CreateConversationOptions {
 	title?: string;
+	titleSource?: ConversationTitleSource;
 	harnessId?: string;
 	externalSessionId?: string;
 }
 
-/** Patchable thread metadata fields updated when a session connects or renames. */
+/** Patchable thread metadata fields updated when a session connects, renames, or updates options. */
 export interface UpdateConversationMetadata {
 	title?: string;
+	titleSource?: ConversationTitleSource;
 	harnessId?: string;
 	externalSessionId?: string;
+	lastModelId?: string;
+	lastModeId?: string;
+	lastEffortId?: string;
+	harnessSessions?: Record<string, PersistedHarnessSession>;
+	lastContextWindow?: { used: number; size: number };
 	pinned?: boolean;
 	archived?: boolean;
+	tags?: string[];
+}
+
+/** Minimal `ExtensionContext` slice required by {@link ConversationStore}. */
+export interface ConversationMementoContext {
+	readonly workspaceState: Pick<vscode.Memento, 'get' | 'update'>;
+}
+
+/** Storage backend interface satisfied by {@link WorkspaceStorageService} and pure-Node test doubles. */
+export interface ConversationStorageBackend {
+	initialize(): Promise<WorkspaceStorageSnapshot>;
+	getSnapshot(): WorkspaceStorageSnapshot;
+	getConversationsIndexUri(): vscode.Uri | undefined;
+	getTranscriptUri(conversationId: string): vscode.Uri | undefined;
+	getConversationAttachmentsDirUri(conversationId: string): vscode.Uri | undefined;
+	readJson<T>(uri: vscode.Uri, options?: ReadJsonOptions): Promise<T | undefined>;
+	writeJsonAtomic(
+		uri: vscode.Uri,
+		data: unknown,
+		options?: AtomicWriteOptions & { pretty?: boolean }
+	): Promise<void>;
+	withConversationsIndexLock<T>(task: () => Promise<T>): Promise<T>;
+	deleteFileIfExists(uri: vscode.Uri): Promise<void>;
+	deleteDirectoryIfExists(uri: vscode.Uri): Promise<void>;
+	flush(options?: AtomicWriteOptions): Promise<void>;
 }
 
 const DEFAULT_THREAD_TITLE = 'New chat';
@@ -63,318 +114,886 @@ function deriveTitleFromMessage(text: string): string {
 		: singleLine;
 }
 
+/** Deep-clones a `ConversationThreadMetadataV2` record. */
+function cloneMetadata(meta: ConversationThreadMetadataV2): ConversationThreadMetadataV2 {
+	let harnessSessions: Record<string, PersistedHarnessSession> | undefined;
+	if (meta.harnessSessions) {
+		harnessSessions = {};
+		for (const [key, session] of Object.entries(meta.harnessSessions)) {
+			harnessSessions[key] = { ...session };
+		}
+	}
+	return {
+		...meta,
+		...(harnessSessions ? { harnessSessions } : {}),
+		...(meta.distinctHarnessIds ? { distinctHarnessIds: [...meta.distinctHarnessIds] } : {}),
+		...(meta.distinctModelIds ? { distinctModelIds: [...meta.distinctModelIds] } : {}),
+		...(meta.tags ? { tags: [...meta.tags] } : {}),
+	};
+}
+
 /**
- * Persists multiple Zolari conversation threads across VS Code reloads.
- * Stores lightweight thread metadata in `ExtensionContext.workspaceState` and
- * offloads full message arrays to `ExtensionContext.storageUri/conversations/<id>.json`
- * whenever workspace storage is available, falling back to inline `workspaceState`
- * persistence when no workspace folder is open.
+ * Lightweight VS Code-compatible event emitter with zero runtime `vscode` dependency
+ * so `ConversationStore` can be exercised directly in pure-Node Mocha unit tests.
+ */
+class SimpleEventEmitter<T> {
+	private readonly listeners = new Set<(event: T) => unknown>();
+
+	/** Subscribes a listener and returns a VS Code-compatible disposable. */
+	public readonly event: vscode.Event<T> = (
+		listener: (e: T) => unknown,
+		thisArgs?: unknown,
+		disposables?: vscode.Disposable[]
+	): vscode.Disposable => {
+		const bound = thisArgs !== undefined ? listener.bind(thisArgs) : listener;
+		this.listeners.add(bound);
+		const disposable: vscode.Disposable = {
+			dispose: () => {
+				this.listeners.delete(bound);
+			},
+		};
+		if (disposables) {
+			disposables.push(disposable);
+		}
+		return disposable;
+	};
+
+	/** Dispatches an event to all registered listeners. */
+	public fire(event: T): void {
+		for (const listener of [...this.listeners]) {
+			try {
+				listener(event);
+			} catch {
+				// Isolate listener errors from store state mutations.
+			}
+		}
+	}
+
+	/** Removes all listeners. */
+	public dispose(): void {
+		this.listeners.clear();
+	}
+}
+
+/**
+ * Durable v2 multi-thread conversation store backed by {@link WorkspaceStorageService}.
+ *
+ * - Single-flight `initialize()` awaits `storageService.initialize()` and reads ONLY the
+ *   disk-authoritative `conversations/index.json` (migrating legacy v1 `workspaceState` data).
+ * - Per-thread transcripts (`conversations/<id>.json`) load lazily on demand with crash
+ *   recovery (`'streaming' -> 'interrupted'`) and corrupt-file quarantine.
+ * - Coalesced per-thread atomic writes with `checkpointMessage()` skipping `index.json`
+ *   to prevent 2 s write amplification, tombstoned deletes, and `shutdownMode` flushing.
  */
 export class ConversationStore {
-	private readonly context: vscode.ExtensionContext;
-	private readonly threads = new Map<string, ConversationThread>();
-	private activeThreadId: string | undefined;
-	private initialized = false;
+	private readonly context: ConversationMementoContext;
+	private readonly storageService: ConversationStorageBackend;
+	private readonly threadMeta = new Map<string, ConversationThreadMetadataV2>();
+	private readonly loadedMessages = new Map<string, ChatMessage[]>();
+	private readonly loadingPromises = new Map<string, Promise<ChatMessage[]>>();
+	private readonly lastContextWindowByThread = new Map<string, { used: number; size: number }>();
+	private readonly tombstonedThreadIds = new Set<string>();
 
-	/** Creates a workspace-scoped conversation store bound to the extension context. */
-	public constructor(context: vscode.ExtensionContext) {
+	private readonly threadWriteQueues = new Map<string, Promise<void>>();
+	private readonly pendingThreadWrites = new Set<string>();
+	private indexWriteQueue: Promise<void> = Promise.resolve();
+	private pendingIndexWrite = false;
+	private indexRevision = 0;
+
+	private readonly changeEmitter = new SimpleEventEmitter<ConversationChangeEvent>();
+	private activeThreadId: string | undefined;
+	private initPromise: Promise<void> | undefined;
+	private shutdownMode = false;
+
+	/** Fires whenever threads are created, updated, renamed, switched, deleted, or reloaded. */
+	public readonly onDidChange: vscode.Event<ConversationChangeEvent> = this.changeEmitter.event;
+
+	/** Creates a workspace-scoped conversation store bound to the extension context and storage service. */
+	public constructor(
+		context: ConversationMementoContext,
+		storageService: ConversationStorageBackend
+	) {
 		this.context = context;
+		this.storageService = storageService;
 	}
 
-	/** Loads persisted conversation threads and active thread selection from storage. */
-	public async initialize(): Promise<void> {
-		if (this.initialized) {
-			return;
-		}
-		this.initialized = true;
-
-		const savedIndex =
-			this.context.workspaceState.get<ConversationThreadMetadata[]>(
-				HARNESS_CONFIG.CONVERSATIONS_STATE_KEY
-			) ?? [];
-
-		for (const meta of savedIndex) {
-			const messages = await this.loadThreadMessages(meta);
-			this.threads.set(meta.id, {
-				id: meta.id,
-				title: meta.title || DEFAULT_THREAD_TITLE,
-				createdAt: meta.createdAt,
-				updatedAt: meta.updatedAt,
-				harnessId: meta.harnessId,
-				externalSessionId: meta.externalSessionId,
-				pinned: meta.pinned,
-				archived: meta.archived,
-				messages,
+	/**
+	 * Single-flight async initialization: awaits `storageService.initialize()`, loads
+	 * disk-authoritative `conversations/index.json` (or migrates legacy v1 `workspaceState`),
+	 * and restores `activeThreadId` without eagerly reading every transcript file.
+	 */
+	public initialize(): Promise<void> {
+		if (!this.initPromise) {
+			this.initPromise = this.performInitialize().catch((error) => {
+				this.initPromise = undefined;
+				throw error;
 			});
 		}
-
-		const savedActiveId = this.context.workspaceState.get<string>(
-			HARNESS_CONFIG.ACTIVE_CONVERSATION_STATE_KEY
-		);
-		if (savedActiveId && this.threads.has(savedActiveId)) {
-			this.activeThreadId = savedActiveId;
-		}
-
-		logger.info(LOG_SCOPES.CONVERSATION_STORE, 'Initialized ConversationStore', () => ({
-			threadCount: this.threads.size,
-			activeThreadId: this.activeThreadId,
-		}));
+		return this.initPromise;
 	}
 
-	/** Creates a new conversation thread, makes it active, and persists it. */
+	/** Creates a new conversation thread, makes it active, and persists both transcript and index. */
 	public async createThread(
 		options?: CreateConversationOptions
 	): Promise<ConversationThread> {
+		await this.initialize();
 		const now = Date.now();
-		const thread: ConversationThread = {
-			id: crypto.randomUUID(),
-			title: options?.title?.trim() || DEFAULT_THREAD_TITLE,
+		const id = crypto.randomUUID().toLowerCase();
+		const rawTitle = options?.title?.trim();
+		const title = rawTitle || DEFAULT_THREAD_TITLE;
+		const titleSource: ConversationTitleSource =
+			options?.titleSource ?? (rawTitle && rawTitle !== DEFAULT_THREAD_TITLE ? 'manual' : 'default');
+
+		const meta: ConversationThreadMetadataV2 = {
+			id,
+			title,
+			titleSource,
+			...(titleSource !== 'default' ? { titleUpdatedAt: now } : {}),
 			createdAt: now,
 			updatedAt: now,
-			harnessId: options?.harnessId,
-			externalSessionId: options?.externalSessionId,
-			messages: [],
+			messageCount: 0,
+			pinned: false,
+			archived: false,
+			...(options?.harnessId ? { harnessId: options.harnessId } : {}),
+			...(options?.externalSessionId ? { externalSessionId: options.externalSessionId } : {}),
 		};
 
-		this.threads.set(thread.id, thread);
-		this.activeThreadId = thread.id;
-		await this.persistThread(thread);
-		await this.persistIndex();
-		return this.cloneThread(thread);
+		this.tombstonedThreadIds.delete(id);
+		this.threadMeta.set(id, meta);
+		this.loadedMessages.set(id, []);
+		this.activeThreadId = id;
+
+		await this.scheduleThreadPersist(id);
+		await this.scheduleIndexPersist();
+		this.changeEmitter.fire({ kind: 'created', conversationId: id });
+		return this.buildThreadSnapshot(meta, []);
 	}
 
-	/** Returns the active conversation thread, or `undefined` if none is selected. */
+	/** Returns the active conversation thread snapshot synchronously (messages may be empty if not yet loaded). */
 	public getActiveThread(): ConversationThread | undefined {
 		if (!this.activeThreadId) {
 			return undefined;
 		}
-		const thread = this.threads.get(this.activeThreadId);
-		return thread ? this.cloneThread(thread) : undefined;
+		return this.getThread(this.activeThreadId);
 	}
 
-	/** Returns the active thread or creates a fresh one if no thread is active yet. */
+	/** Returns the active thread ID synchronously, or `undefined` if none is selected. */
+	public getActiveThreadId(): string | undefined {
+		return this.activeThreadId;
+	}
+
+	/**
+	 * Lazily loads and returns a thread's full transcript (performing v1->v2 migration and
+	 * crash recovery if needed), or returns `undefined` if the thread does not exist.
+	 */
+	public async loadThread(threadId: string): Promise<ConversationThread | undefined> {
+		await this.initialize();
+		const meta = this.threadMeta.get(threadId);
+		if (!meta || this.tombstonedThreadIds.has(threadId)) {
+			return undefined;
+		}
+		const messages = await this.ensureThreadMessagesLoaded(threadId);
+		return this.buildThreadSnapshot(meta, messages);
+	}
+
+	/** Returns the hydrated active thread, or creates a fresh one if no thread is active yet. */
 	public async getOrCreateActiveThread(
 		defaultHarnessId?: string
 	): Promise<ConversationThread> {
-		const existing = this.getActiveThread();
-		if (existing) {
-			return existing;
+		await this.initialize();
+		if (this.activeThreadId && this.threadMeta.has(this.activeThreadId)) {
+			const loaded = await this.loadThread(this.activeThreadId);
+			if (loaded) {
+				return loaded;
+			}
 		}
 		return this.createThread({ harnessId: defaultHarnessId });
 	}
 
-	/** Looks up a conversation thread by ID, returning a cloned snapshot if found. */
+	/** Looks up a conversation thread synchronously (with cached messages if already loaded). */
 	public getThread(threadId: string): ConversationThread | undefined {
-		const thread = this.threads.get(threadId);
-		return thread ? this.cloneThread(thread) : undefined;
+		const meta = this.threadMeta.get(threadId);
+		if (!meta) {
+			return undefined;
+		}
+		const messages = this.loadedMessages.get(threadId) ?? [];
+		return this.buildThreadSnapshot(meta, messages);
 	}
 
-	/** Switches the active conversation thread ID and persists the selection. */
+	/** Returns lightweight metadata for a thread without triggering disk transcript reads. */
+	public getThreadMetadata(threadId: string): ConversationThreadMetadataV2 | undefined {
+		const meta = this.threadMeta.get(threadId);
+		return meta ? cloneMetadata(meta) : undefined;
+	}
+
+	/** Switches the active conversation thread ID, loads its transcript, and persists the selection. */
 	public async setActiveThread(
 		threadId: string
 	): Promise<ConversationThread | undefined> {
-		const thread = this.threads.get(threadId);
-		if (!thread) {
+		await this.initialize();
+		const meta = this.threadMeta.get(threadId);
+		if (!meta || this.tombstonedThreadIds.has(threadId)) {
 			return undefined;
 		}
 		this.activeThreadId = threadId;
-		await this.context.workspaceState.update(
-			HARNESS_CONFIG.ACTIVE_CONVERSATION_STATE_KEY,
-			threadId
-		);
-		return this.cloneThread(thread);
+		const messages = await this.ensureThreadMessagesLoaded(threadId);
+		await this.scheduleIndexPersist();
+		this.changeEmitter.fire({ kind: 'activeChanged', conversationId: threadId });
+		return this.buildThreadSnapshot(meta, messages);
 	}
 
-	/** Lists threads ordered by pinned status first, then most recently updated. */
+	/** Lists thread metadata (plus cached messages if loaded), pinned first then most recently updated. */
 	public listThreads(options?: {
 		includeArchived?: boolean;
 	}): readonly ConversationThread[] {
 		const includeArchived = options?.includeArchived ?? false;
-		return [...this.threads.values()]
-			.filter((thread) => includeArchived || !thread.archived)
+		return [...this.threadMeta.values()]
+			.filter((meta) => includeArchived || !meta.archived)
 			.sort((a, b) => {
-				if (Boolean(a.pinned) !== Boolean(b.pinned)) {
+				if (a.pinned !== b.pinned) {
 					return a.pinned ? -1 : 1;
 				}
 				return b.updatedAt - a.updatedAt;
 			})
-			.map((thread) => this.cloneThread(thread));
+			.map((meta) => this.buildThreadSnapshot(meta, this.loadedMessages.get(meta.id) ?? []));
 	}
 
-	/** Updates harness binding, external session ID, title, or pin/archive flags on a thread. */
+	/** Lists lightweight metadata records only, ordered by pinned status then `updatedAt` descending. */
+	public listThreadMetadata(options?: {
+		includeArchived?: boolean;
+	}): readonly ConversationThreadMetadataV2[] {
+		const includeArchived = options?.includeArchived ?? false;
+		return [...this.threadMeta.values()]
+			.filter((meta) => includeArchived || !meta.archived)
+			.sort((a, b) => {
+				if (a.pinned !== b.pinned) {
+					return a.pinned ? -1 : 1;
+				}
+				return b.updatedAt - a.updatedAt;
+			})
+			.map(cloneMetadata);
+	}
+
+	/** Updates harness binding, session metadata, title, context window, or pin/archive flags on a thread. */
 	public async updateThreadMetadata(
 		threadId: string,
 		patch: UpdateConversationMetadata
 	): Promise<ConversationThread | undefined> {
-		const thread = this.threads.get(threadId);
-		if (!thread) {
+		await this.initialize();
+		const meta = this.threadMeta.get(threadId);
+		if (!meta || this.tombstonedThreadIds.has(threadId)) {
 			return undefined;
 		}
+		let renamed = false;
 		if (patch.title !== undefined) {
-			thread.title = patch.title.trim() || DEFAULT_THREAD_TITLE;
+			const nextTitle = patch.title.trim() || DEFAULT_THREAD_TITLE;
+			if (nextTitle !== meta.title) {
+				renamed = true;
+			}
+			meta.title = nextTitle;
+			meta.titleSource =
+				patch.titleSource ?? (nextTitle === DEFAULT_THREAD_TITLE ? 'default' : 'manual');
+			meta.titleUpdatedAt = Date.now();
+		} else if (patch.titleSource !== undefined) {
+			meta.titleSource = patch.titleSource;
 		}
 		if (patch.harnessId !== undefined) {
-			thread.harnessId = patch.harnessId;
+			meta.harnessId = patch.harnessId;
+			this.recordDistinctValue(meta, 'distinctHarnessIds', patch.harnessId);
 		}
 		if (patch.externalSessionId !== undefined) {
-			thread.externalSessionId = patch.externalSessionId;
+			meta.externalSessionId = patch.externalSessionId;
+		}
+		if (patch.lastModelId !== undefined) {
+			meta.lastModelId = patch.lastModelId;
+			this.recordDistinctValue(meta, 'distinctModelIds', patch.lastModelId);
+		}
+		if (patch.lastModeId !== undefined) {
+			meta.lastModeId = patch.lastModeId;
+		}
+		if (patch.lastEffortId !== undefined) {
+			meta.lastEffortId = patch.lastEffortId;
+		}
+		if (patch.harnessSessions !== undefined) {
+			meta.harnessSessions = {};
+			for (const [key, session] of Object.entries(patch.harnessSessions)) {
+				meta.harnessSessions[key] = { ...session };
+			}
 		}
 		if (patch.pinned !== undefined) {
-			thread.pinned = patch.pinned;
+			meta.pinned = patch.pinned;
 		}
 		if (patch.archived !== undefined) {
-			thread.archived = patch.archived;
+			meta.archived = patch.archived;
 		}
-		thread.updatedAt = Date.now();
-		await this.persistIndex();
-		return this.cloneThread(thread);
+		if (patch.tags !== undefined) {
+			meta.tags = [...patch.tags];
+		}
+		if (patch.lastContextWindow !== undefined) {
+			this.lastContextWindowByThread.set(threadId, { ...patch.lastContextWindow });
+		}
+		meta.updatedAt = Date.now();
+
+		await this.scheduleIndexPersist();
+		if (patch.lastContextWindow !== undefined && this.loadedMessages.has(threadId)) {
+			await this.scheduleThreadPersist(threadId);
+		}
+		this.changeEmitter.fire({
+			kind: renamed ? 'renamed' : 'metadataUpdated',
+			conversationId: threadId,
+		});
+		return this.buildThreadSnapshot(meta, this.loadedMessages.get(threadId) ?? []);
 	}
 
-	/** Replaces all messages on a thread and flushes the updated transcript to storage. */
+	/** Replaces all messages on a thread and flushes the updated transcript and index to storage. */
 	public async saveMessages(
 		threadId: string,
 		messages: readonly ChatMessage[]
 	): Promise<void> {
-		const thread = this.threads.get(threadId);
-		if (!thread) {
+		await this.initialize();
+		const meta = this.threadMeta.get(threadId);
+		if (!meta || this.tombstonedThreadIds.has(threadId)) {
 			return;
 		}
-		thread.messages = messages.map((msg) => ({ ...msg }));
-		if (thread.title === DEFAULT_THREAD_TITLE) {
-			const firstUser = thread.messages.find(
-				(msg) => (msg.role ?? 'user') === 'user' && msg.text.trim().length > 0
-			);
-			if (firstUser) {
-				thread.title = deriveTitleFromMessage(firstUser.text);
-			}
-		}
-		thread.updatedAt = Date.now();
-		await this.persistThread(thread);
-		await this.persistIndex();
+		const cloned = messages.map(cloneChatMessage);
+		this.loadedMessages.set(threadId, cloned);
+		this.updateMetadataFromMessages(meta, cloned);
+		await this.scheduleThreadPersist(threadId);
+		await this.scheduleIndexPersist();
+		this.changeEmitter.fire({ kind: 'messagesUpdated', conversationId: threadId });
 	}
 
-	/** Inserts or updates a single message in a thread and persists the transcript. */
+	/**
+	 * Inserts or updates a single message in a thread and persists both the transcript and index.
+	 * Always awaits `initialize()` and `loadThread(threadId)` first so pre-hydration writes
+	 * can never overwrite an existing transcript on disk.
+	 */
 	public async upsertMessage(threadId: string, message: ChatMessage): Promise<void> {
-		const thread = this.threads.get(threadId);
-		if (!thread) {
+		await this.initialize();
+		const meta = this.threadMeta.get(threadId);
+		if (!meta || this.tombstonedThreadIds.has(threadId)) {
 			return;
 		}
-		const existingIndex = thread.messages.findIndex((item) => item.id === message.id);
-		const copy = { ...message };
+		const messages = await this.ensureThreadMessagesLoaded(threadId);
+		if (this.tombstonedThreadIds.has(threadId) || !this.threadMeta.has(threadId)) {
+			return;
+		}
+		const copy = cloneChatMessage(message);
+		const existingIndex = messages.findIndex((item) => item.id === copy.id);
 		if (existingIndex >= 0) {
-			thread.messages[existingIndex] = copy;
+			messages[existingIndex] = copy;
 		} else {
-			thread.messages.push(copy);
+			messages.push(copy);
 		}
-		if (
-			thread.title === DEFAULT_THREAD_TITLE &&
-			(copy.role ?? 'user') === 'user' &&
-			copy.text.trim().length > 0
-		) {
-			thread.title = deriveTitleFromMessage(copy.text);
-		}
-		thread.updatedAt = Date.now();
-		await this.persistThread(thread);
-		await this.persistIndex();
+		this.updateMetadataFromMessages(meta, messages);
+		await this.scheduleThreadPersist(threadId);
+		await this.scheduleIndexPersist();
+		this.changeEmitter.fire({ kind: 'messagesUpdated', conversationId: threadId });
 	}
 
-	/** Deletes a conversation thread from memory, disk storage, and the workspace index. */
+	/**
+	 * Durable mid-stream checkpoint: updates the in-memory message snapshot and atomically writes
+	 * ONLY `conversations/<id>.json` — intentionally skipping `index.json` and `workspaceState`
+	 * to eliminate 2 s index write amplification.
+	 */
+	public async checkpointMessage(threadId: string, message: ChatMessage): Promise<void> {
+		await this.initialize();
+		const meta = this.threadMeta.get(threadId);
+		if (!meta || this.tombstonedThreadIds.has(threadId)) {
+			return;
+		}
+		const messages = await this.ensureThreadMessagesLoaded(threadId);
+		if (this.tombstonedThreadIds.has(threadId) || !this.threadMeta.has(threadId)) {
+			return;
+		}
+		const copy = cloneChatMessage(message);
+		const existingIndex = messages.findIndex((item) => item.id === copy.id);
+		if (existingIndex >= 0) {
+			messages[existingIndex] = copy;
+		} else {
+			messages.push(copy);
+		}
+		meta.updatedAt = Date.now();
+		await this.scheduleThreadPersist(threadId);
+	}
+
+	/**
+	 * Deletes a conversation thread from memory, disk storage (`<id>.json` and `attachments/<id>/`),
+	 * and `conversations/index.json`, tombstoning its ID first to block zombie write resurrection.
+	 */
 	public async deleteThread(threadId: string): Promise<boolean> {
-		if (!this.threads.delete(threadId)) {
+		await this.initialize();
+		if (!this.threadMeta.has(threadId)) {
 			return false;
 		}
+		this.tombstonedThreadIds.add(threadId);
+		this.threadMeta.delete(threadId);
+		this.loadedMessages.delete(threadId);
+		this.loadingPromises.delete(threadId);
+		this.lastContextWindowByThread.delete(threadId);
+
 		if (this.activeThreadId === threadId) {
 			this.activeThreadId = undefined;
 		}
-		const filePath = this.getThreadFilePath(threadId);
-		if (filePath) {
-			try {
-				await fs.unlink(filePath);
-			} catch {
-				// Ignore missing file on delete.
-			}
+
+		// Wait for any in-flight write queue for this thread to settle before unlinking.
+		const pendingQueue = this.threadWriteQueues.get(threadId);
+		if (pendingQueue) {
+			await pendingQueue.catch(() => undefined);
 		}
-		await this.persistIndex();
+
+		const transcriptUri = isValidConversationId(threadId)
+			? this.storageService.getTranscriptUri(threadId)
+			: undefined;
+		if (transcriptUri) {
+			await this.storageService.deleteFileIfExists(transcriptUri).catch(() => undefined);
+		}
+		const attachmentsDirUri = isValidConversationId(threadId)
+			? this.storageService.getConversationAttachmentsDirUri(threadId)
+			: undefined;
+		if (attachmentsDirUri) {
+			await this.storageService.deleteDirectoryIfExists(attachmentsDirUri).catch(() => undefined);
+		}
+
+		await this.scheduleIndexPersist();
+		this.changeEmitter.fire({ kind: 'deleted', conversationId: threadId });
 		return true;
 	}
 
-	/** Resolves the on-disk JSON file path for a thread inside `context.storageUri`. */
-	private getThreadFilePath(threadId: string): string | undefined {
-		const storagePath = this.context.storageUri?.fsPath;
-		if (!storagePath) {
-			return undefined;
+	/**
+	 * Drains all pending coalesced per-thread and index write queues cleanly.
+	 * When `options.shutdownMode` is `true`, uses the bounded 2-retry shutdown budget.
+	 */
+	public async flush(options: AtomicWriteOptions = {}): Promise<void> {
+		if (options.shutdownMode) {
+			this.shutdownMode = true;
 		}
-		return path.join(storagePath, 'conversations', `${threadId}.json`);
-	}
-
-	/** Loads a thread's message transcript from disk or falls back to inline metadata. */
-	private async loadThreadMessages(
-		meta: ConversationThreadMetadata
-	): Promise<ChatMessage[]> {
-		const filePath = this.getThreadFilePath(meta.id);
-		if (filePath) {
-			try {
-				const raw = await fs.readFile(filePath, 'utf8');
-				const parsed = JSON.parse(raw) as unknown;
-				if (Array.isArray(parsed)) {
-					return parsed as ChatMessage[];
-				}
-			} catch {
-				// Fall back to inline messages if file has not been written yet.
+		// Loop until no newly coalesced tail writes remain.
+		for (let pass = 0; pass < 5; pass++) {
+			const pending: Promise<unknown>[] = [
+				...this.threadWriteQueues.values(),
+				this.indexWriteQueue,
+			];
+			await Promise.allSettled(pending);
+			if (this.pendingThreadWrites.size === 0 && !this.pendingIndexWrite) {
+				break;
 			}
 		}
-		return Array.isArray(meta.inlineMessages) ? [...meta.inlineMessages] : [];
+		await this.storageService.flush({ shutdownMode: this.shutdownMode });
 	}
 
-	/** Writes a thread's message transcript to `storageUri/conversations/<id>.json` when available. */
-	private async persistThread(thread: ConversationThread): Promise<void> {
-		const filePath = this.getThreadFilePath(thread.id);
-		if (!filePath) {
-			return;
+	/** Disposes internal event listeners. */
+	public dispose(): void {
+		this.changeEmitter.dispose();
+	}
+
+	/** Performs one-time startup loading of `conversations/index.json` and v1->v2 migration. */
+	private async performInitialize(): Promise<void> {
+		await this.storageService.initialize();
+		const savedActivePointer = this.context.workspaceState.get<string>(
+			WORKSPACE_STORAGE.STATE_KEYS.ACTIVE_CONVERSATION_ID
+		);
+
+		const indexUri = this.storageService.getConversationsIndexUri();
+		let parsedIndex = await this.readDiskIndex(indexUri, savedActivePointer);
+		let needsDiskWrite = false;
+		let legacyInlineByThread: Map<string, ChatMessage[]> | undefined;
+
+		if (!parsedIndex) {
+			const migrationVersion =
+				this.context.workspaceState.get<number>(
+					WORKSPACE_STORAGE.STATE_KEYS.MIGRATION_VERSION
+				) ?? 0;
+			const legacyRaw = this.context.workspaceState.get<unknown>(
+				WORKSPACE_STORAGE.STATE_KEYS.LEGACY_CONVERSATIONS_INDEX
+			);
+			if (migrationVersion < WORKSPACE_STORAGE.SCHEMA_VERSION && legacyRaw !== undefined) {
+				const migrated = parseConversationIndex(legacyRaw, savedActivePointer);
+				if (migrated.ok) {
+					parsedIndex = migrated.index;
+					legacyInlineByThread = migrated.legacyInlineMessagesByThreadId;
+					needsDiskWrite = true;
+				}
+			}
 		}
+
+		// Preserve any threads created in memory before initialize() completed.
+		const preInitThreads = new Map(this.threadMeta);
+		if (parsedIndex) {
+			this.indexRevision = parsedIndex.revision;
+			for (const meta of parsedIndex.threads) {
+				if (!this.tombstonedThreadIds.has(meta.id) && !preInitThreads.has(meta.id)) {
+					this.threadMeta.set(meta.id, meta);
+				}
+			}
+		}
+
+		// Hydrate any legacy inline messages into disk transcripts before clearing workspaceState.
+		if (legacyInlineByThread && legacyInlineByThread.size > 0) {
+			for (const [threadId, msgs] of legacyInlineByThread.entries()) {
+				if (!this.loadedMessages.has(threadId)) {
+					this.loadedMessages.set(threadId, msgs);
+				}
+				await this.scheduleThreadPersist(threadId);
+			}
+		}
+
+		// Resolve activeThreadId: pre-init > disk index > workspaceState pointer > most recent non-archived.
+		const candidateActive =
+			this.activeThreadId ?? parsedIndex?.activeConversationId ?? savedActivePointer;
+		if (candidateActive && this.threadMeta.has(candidateActive)) {
+			this.activeThreadId = candidateActive;
+		} else {
+			const latest = this.listThreadMetadata({ includeArchived: false })[0];
+			this.activeThreadId = latest?.id;
+		}
+
+		if (needsDiskWrite) {
+			await this.scheduleIndexPersist();
+			try {
+				await this.context.workspaceState.update(
+					WORKSPACE_STORAGE.STATE_KEYS.LEGACY_CONVERSATIONS_INDEX,
+					undefined
+				);
+				await this.context.workspaceState.update(
+					WORKSPACE_STORAGE.STATE_KEYS.MIGRATION_VERSION,
+					WORKSPACE_STORAGE.SCHEMA_VERSION
+				);
+			} catch (error) {
+				logger.warn(
+					LOG_SCOPES.CONVERSATION_STORE,
+					'Failed to clear legacy workspaceState index after v1->v2 migration',
+					() => ({ error: error instanceof Error ? error.message : String(error) })
+				);
+			}
+		}
+
+		logger.info(LOG_SCOPES.CONVERSATION_STORE, 'Initialized ConversationStore v2', () => ({
+			threadCount: this.threadMeta.size,
+			activeThreadId: this.activeThreadId,
+			migratedFromV1: needsDiskWrite,
+			storageMode: this.storageService.getSnapshot().storageMode,
+		}));
+	}
+
+	/** Reads `conversations/index.json` (falling back to `.bak` on corruption) under the advisory lock. */
+	private async readDiskIndex(
+		indexUri: vscode.Uri | undefined,
+		fallbackActiveId?: string
+	): Promise<PersistedConversationIndexV2 | undefined> {
+		if (!indexUri) {
+			return undefined;
+		}
+		return this.storageService.withConversationsIndexLock(async () => {
+			const primaryRaw = await this.storageService
+				.readJson<unknown>(indexUri, { quarantineOnCorrupt: true })
+				.catch(() => undefined);
+			if (primaryRaw !== undefined) {
+				const parsed = parseConversationIndex(primaryRaw, fallbackActiveId);
+				if (parsed.ok) {
+					return parsed.index;
+				}
+			}
+
+			// Fallback to single `.bak` copy for index.json only.
+			if (indexUri.scheme === 'file') {
+				try {
+					const bakRaw = await fs.readFile(`${indexUri.fsPath}.bak`, 'utf8');
+					const parsed = parseConversationIndex(JSON.parse(bakRaw), fallbackActiveId);
+					if (parsed.ok) {
+						logger.warn(
+							LOG_SCOPES.CONVERSATION_STORE,
+							'Recovered conversations/index.json from .bak backup'
+						);
+						return parsed.index;
+					}
+				} catch {
+					// No valid backup available.
+				}
+			}
+			return undefined;
+		});
+	}
+
+	/** Deduplicated lazy transcript loader with v1->v2 migration and crash recovery. */
+	private ensureThreadMessagesLoaded(threadId: string): Promise<ChatMessage[]> {
+		const cached = this.loadedMessages.get(threadId);
+		if (cached) {
+			return Promise.resolve(cached);
+		}
+		const inFlight = this.loadingPromises.get(threadId);
+		if (inFlight) {
+			return inFlight;
+		}
+		const loadPromise = this.loadThreadMessagesFromDisk(threadId).finally(() => {
+			this.loadingPromises.delete(threadId);
+		});
+		this.loadingPromises.set(threadId, loadPromise);
+		return loadPromise;
+	}
+
+	/** Reads `<storageRoot>/conversations/<id>.json`, migrates v1->v2, and normalizes streaming crashes. */
+	private async loadThreadMessagesFromDisk(threadId: string): Promise<ChatMessage[]> {
+		const meta = this.threadMeta.get(threadId);
+		const uri = isValidConversationId(threadId)
+			? this.storageService.getTranscriptUri(threadId)
+			: undefined;
+		if (!uri) {
+			const empty: ChatMessage[] = [];
+			this.loadedMessages.set(threadId, empty);
+			return empty;
+		}
+
+		let raw: unknown;
 		try {
-			await fs.mkdir(path.dirname(filePath), { recursive: true });
-			await fs.writeFile(filePath, JSON.stringify(thread.messages), 'utf8');
+			raw = await this.storageService.readJson<unknown>(uri, { quarantineOnCorrupt: true });
 		} catch (error) {
-			logger.warn(LOG_SCOPES.CONVERSATION_STORE, 'Failed to write thread transcript file', () => ({
-				threadId: thread.id,
+			logger.warn(LOG_SCOPES.CONVERSATION_STORE, 'Failed to read thread transcript', () => ({
+				threadId,
 				error: error instanceof Error ? error.message : String(error),
 			}));
+			raw = undefined;
+		}
+
+		if (raw === undefined) {
+			const empty: ChatMessage[] = [];
+			this.loadedMessages.set(threadId, empty);
+			return empty;
+		}
+
+		const workspaceRootsHash = this.storageService.getSnapshot().workspaceRootsHash;
+		const parsed = parseConversationTranscript(raw, threadId, workspaceRootsHash);
+		if (!parsed.ok) {
+			logger.warn(LOG_SCOPES.CONVERSATION_STORE, 'Invalid thread transcript schema; resetting to empty', () => ({
+				threadId,
+				reason: parsed.reason,
+			}));
+			const empty: ChatMessage[] = [];
+			this.loadedMessages.set(threadId, empty);
+			return empty;
+		}
+
+		if (parsed.transcript.lastContextWindow) {
+			this.lastContextWindowByThread.set(threadId, { ...parsed.transcript.lastContextWindow });
+		}
+
+		const fallbackTs = meta?.updatedAt ?? parsed.transcript.updatedAt;
+		const { messages, recoveredCount } = normalizeRecoveredMessages(
+			parsed.transcript.messages,
+			fallbackTs
+		);
+		this.loadedMessages.set(threadId, messages);
+
+		if (meta) {
+			const substantiveCount = messages.filter(isSubstantiveMessage).length;
+			if (meta.messageCount !== substantiveCount) {
+				meta.messageCount = substantiveCount;
+			}
+			const preview = buildLastMessagePreview(messages);
+			if (preview !== undefined && meta.lastMessagePreview !== preview) {
+				meta.lastMessagePreview = preview;
+			}
+		}
+
+		if ((parsed.migrated || recoveredCount > 0) && !parsed.readOnlyNewerSchema) {
+			logger.info(LOG_SCOPES.CONVERSATION_STORE, 'Persisting migrated/recovered transcript', () => ({
+				threadId,
+				migrated: parsed.migrated,
+				recoveredCount,
+			}));
+			void this.scheduleThreadPersist(threadId);
+		}
+
+		return messages;
+	}
+
+	/** Coalesced per-thread atomic write queue writing `<storageRoot>/conversations/<id>.json`. */
+	private scheduleThreadPersist(threadId: string): Promise<void> {
+		if (this.tombstonedThreadIds.has(threadId)) {
+			return Promise.resolve();
+		}
+		if (this.pendingThreadWrites.has(threadId)) {
+			return this.threadWriteQueues.get(threadId) ?? Promise.resolve();
+		}
+
+		this.pendingThreadWrites.add(threadId);
+		const prev = this.threadWriteQueues.get(threadId) ?? Promise.resolve();
+		const next = prev
+			.catch(() => undefined)
+			.then(async () => {
+				this.pendingThreadWrites.delete(threadId);
+				if (this.tombstonedThreadIds.has(threadId)) {
+					return;
+				}
+				const meta = this.threadMeta.get(threadId);
+				const messages = this.loadedMessages.get(threadId);
+				if (!meta || !messages) {
+					return;
+				}
+				const uri = isValidConversationId(threadId)
+					? this.storageService.getTranscriptUri(threadId)
+					: undefined;
+				if (!uri) {
+					return;
+				}
+				const sanitizedMessages = messages.map(sanitizeMessageForDisk);
+				const lastContextWindow = this.lastContextWindowByThread.get(threadId);
+				const payload: PersistedConversationTranscriptV2 = {
+					schemaVersion: WORKSPACE_STORAGE.SCHEMA_VERSION,
+					conversationId: threadId,
+					workspaceRootsHash: this.storageService.getSnapshot().workspaceRootsHash,
+					createdAt: meta.createdAt,
+					updatedAt: meta.updatedAt,
+					savedAt: Date.now(),
+					...(lastContextWindow ? { lastContextWindow: { ...lastContextWindow } } : {}),
+					messages: sanitizedMessages,
+				};
+				try {
+					await this.storageService.writeJsonAtomic(uri, payload, {
+						shutdownMode: this.shutdownMode,
+					});
+				} catch (error) {
+					logger.warn(
+						LOG_SCOPES.CONVERSATION_STORE,
+						'Failed to write thread transcript file',
+						() => ({
+							threadId,
+							error: error instanceof Error ? error.message : String(error),
+						})
+					);
+				}
+			});
+
+		this.threadWriteQueues.set(threadId, next);
+		void next.finally(() => {
+			if (this.threadWriteQueues.get(threadId) === next) {
+				this.threadWriteQueues.delete(threadId);
+			}
+		});
+		return next;
+	}
+
+	/** Coalesced atomic write queue for disk-authoritative `conversations/index.json` + tiny pointer. */
+	private scheduleIndexPersist(): Promise<void> {
+		if (this.pendingIndexWrite) {
+			return this.indexWriteQueue;
+		}
+		this.pendingIndexWrite = true;
+		this.indexWriteQueue = this.indexWriteQueue
+			.catch(() => undefined)
+			.then(async () => {
+				this.pendingIndexWrite = false;
+				const indexUri = this.storageService.getConversationsIndexUri();
+
+				if (indexUri) {
+					try {
+						await this.storageService.withConversationsIndexLock(async () => {
+							// Maintain a single rolling `.bak` copy for index.json only (best-effort).
+							if (indexUri.scheme === 'file') {
+								try {
+									await fs.copyFile(indexUri.fsPath, `${indexUri.fsPath}.bak`);
+								} catch {
+									// Ignore ENOENT on first write.
+								}
+							}
+							this.indexRevision += 1;
+							const payload: PersistedConversationIndexV2 = {
+								schemaVersion: WORKSPACE_STORAGE.SCHEMA_VERSION,
+								revision: this.indexRevision,
+								updatedAt: Date.now(),
+								...(this.activeThreadId
+									? { activeConversationId: this.activeThreadId }
+									: {}),
+								threads: [...this.threadMeta.values()].map(cloneMetadata),
+							};
+							await this.storageService.writeJsonAtomic(indexUri, payload, {
+								shutdownMode: this.shutdownMode,
+							});
+						});
+					} catch (error) {
+						logger.warn(
+							LOG_SCOPES.CONVERSATION_STORE,
+							'Failed to write conversations/index.json',
+							() => ({
+								error: error instanceof Error ? error.message : String(error),
+							})
+						);
+					}
+				}
+
+				// Keep only the tiny activeConversationId pointer in workspaceState.
+				try {
+					await this.context.workspaceState.update(
+						WORKSPACE_STORAGE.STATE_KEYS.ACTIVE_CONVERSATION_ID,
+						this.activeThreadId
+					);
+				} catch (error) {
+					logger.warn(
+						LOG_SCOPES.CONVERSATION_STORE,
+						'Failed to update activeConversationId pointer in workspaceState',
+						() => ({
+							error: error instanceof Error ? error.message : String(error),
+						})
+					);
+				}
+			});
+		return this.indexWriteQueue;
+	}
+
+	/** Recomputes `messageCount`, `lastMessagePreview`, auto-title, and distinct harness/model IDs. */
+	private updateMetadataFromMessages(
+		meta: ConversationThreadMetadataV2,
+		messages: readonly ChatMessage[]
+	): void {
+		meta.messageCount = messages.filter(isSubstantiveMessage).length;
+		meta.lastMessagePreview = buildLastMessagePreview(messages);
+		if (meta.titleSource === 'default' && meta.title === DEFAULT_THREAD_TITLE) {
+			const firstUser = messages.find(
+				(msg) => (msg.role ?? 'user') === 'user' && msg.text.trim().length > 0
+			);
+			if (firstUser) {
+				meta.title = deriveTitleFromMessage(firstUser.text);
+				meta.titleSource = 'auto';
+				meta.titleUpdatedAt = Date.now();
+			}
+		}
+		for (const msg of messages) {
+			if (msg.harnessId) {
+				this.recordDistinctValue(meta, 'distinctHarnessIds', msg.harnessId);
+			}
+			if (msg.modelId) {
+				this.recordDistinctValue(meta, 'distinctModelIds', msg.modelId);
+			}
+		}
+		meta.updatedAt = Date.now();
+	}
+
+	/** Adds `value` to a deduplicated metadata array field if absent. */
+	private recordDistinctValue(
+		meta: ConversationThreadMetadataV2,
+		field: 'distinctHarnessIds' | 'distinctModelIds',
+		value: string
+	): void {
+		if (!value) {
+			return;
+		}
+		const list = meta[field] ?? [];
+		if (!list.includes(value)) {
+			meta[field] = [...list, value];
 		}
 	}
 
-	/** Persists the thread index and active thread ID into `ExtensionContext.workspaceState`. */
-	private async persistIndex(): Promise<void> {
-		const hasDiskStorage = Boolean(this.context.storageUri?.fsPath);
-		const index: ConversationThreadMetadata[] = [...this.threads.values()].map(
-			(thread) => ({
-				id: thread.id,
-				title: thread.title,
-				createdAt: thread.createdAt,
-				updatedAt: thread.updatedAt,
-				harnessId: thread.harnessId,
-				externalSessionId: thread.externalSessionId,
-				pinned: thread.pinned,
-				archived: thread.archived,
-				...(hasDiskStorage ? {} : { inlineMessages: thread.messages }),
-			})
-		);
-
-		await this.context.workspaceState.update(
-			HARNESS_CONFIG.CONVERSATIONS_STATE_KEY,
-			index
-		);
-		await this.context.workspaceState.update(
-			HARNESS_CONFIG.ACTIVE_CONVERSATION_STATE_KEY,
-			this.activeThreadId
-		);
-	}
-
-	/** Returns a shallow clone of a thread and its messages array to prevent accidental mutation. */
-	private cloneThread(thread: ConversationThread): ConversationThread {
+	/** Builds a cloned {@link ConversationThread} snapshot from metadata + messages. */
+	private buildThreadSnapshot(
+		meta: ConversationThreadMetadataV2,
+		messages: readonly ChatMessage[]
+	): ConversationThread {
+		const clonedMeta = cloneMetadata(meta);
+		const lastContextWindow = this.lastContextWindowByThread.get(meta.id);
 		return {
-			...thread,
-			messages: thread.messages.map((msg) => ({ ...msg })),
+			...clonedMeta,
+			...(lastContextWindow ? { lastContextWindow: { ...lastContextWindow } } : {}),
+			messages: messages.map(cloneChatMessage),
 		};
 	}
 }

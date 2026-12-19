@@ -18,6 +18,7 @@ depends_on:
   - src/harness/crossHarnessHandoff.ts
   - src/harness/harnessDiagnosticsChannel.ts
   - src/harness/promptContextTranslator.ts
+  - src/stateStore/conversationSerializer.ts
   - src/utils/logger/logger.ts
 type_depends_on:
   - src/harness/harnessRegistry.ts
@@ -31,7 +32,7 @@ used_by:
   - src/ui/sidePanel/harnessMessageHandler.ts
   - src/ui/sidePanel/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: 4fd1802b7fde
+doc_hash: 81815d4be9a7
 ---
 
 # `src/harness/harnessSessionManager.ts`
@@ -72,7 +73,11 @@ SidePanel / HarnessController
 - `respawnConversationSession(conversationId)`: Disposes the conversation's pooled process, calls `registry.reloadConfigs()`, and calls `ensureSession(conversationId, previousHarnessId)` so updated startup flags take effect and `resumeSession` reloads prior history when supported.
 - `restartAllSessions()`: Sequentially disposes every pooled session and re-runs `registry.discoverAll()`.
 - `runArenaCompare(options)` / `onArenaEvent(listener)`: Delegates parallel read-only 2-harness comparison runs and progress events to its owned `ArenaRunner`.
-- `dispose()`: Concurrently disposes all pooled sessions, disposes `ArenaRunner`, clears `pendingHandoffs`, and disposes `eventEmitter`.
+- `flushActiveDeltaBuffer(conversationId)`: Synchronously flushes any coalesced text/thought deltas for a conversation to `MessageStore` before snapshotting for webview hydration.
+- `prepareShutdownSync()` / `awaitProcessExit(timeoutMs?)`: Strict 3-phase shutdown helpers — `prepareShutdownSync()` synchronously flushes active delta buffers, marks every in-flight streaming turn `'interrupted'` (`interruptedReason: 'extension_host_restarted'`) with pending/running tool calls marked `'failed'`, clears timers, and initiates non-blocking adapter disposal; `awaitProcessExit(500)` caps process-exit wait time.
+- `disposeConversationSession(conversationId, reason?)`: Flushes deltas, finalizes any active streaming turn as `'interrupted'`, clears timers, and disposes the pooled adapter.
+- `dispose()`: Single-flight disposal delegating to `prepareShutdownSync()` + `awaitProcessExit(500)` and disposing `eventEmitter`.
+- **Orphan diff synthesis & thinking duration:** `handleAdapterEvent()` populates bounded `inputPreview`/`outputPreview` on tool calls, synthesizes an `'edit'` `ToolCallRecord` when `diff.proposed`/`diff.applied` arrives without a prior `tool.started`, and tracks `thinkingStartedAt`/`thinkingDurationMs` for `"Thought for Ns"` hydration.
 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
@@ -92,8 +97,11 @@ SidePanel / HarnessController
 | `.setSessionOption` | `(conversationId: string, key: 'model' \| 'mode' \| 'effort' \| string, value: string \| boolean) -> Promise<void>` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleSetHarnessOption()`) |
 | `.respawnConversationSession` | `(conversationId: string) -> Promise<ActiveSessionSnapshot>` | _internal / unused_ |
 | `.restartAllSessions` | `() -> Promise<void>` | `src/extension.ts` (`activate()`) |
-| `.disposeConversationSession` | `(conversationId: string) -> Promise<void>` | _internal / unused_ |
-| `.dispose` | `() -> Promise<void>` | `src/extension.ts` (`activate()`, `deactivate()`) |
+| `.flushActiveDeltaBuffer` | `(conversationId: string) -> void` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.syncToWebview()`) |
+| `.prepareShutdownSync` | `() -> void` | `src/extension.ts` (`deactivate()`) |
+| `.awaitProcessExit` | `(timeoutMs?) -> Promise<void>` | `src/extension.ts` (`deactivate()`) |
+| `.disposeConversationSession` | `(conversationId: string, reason?: 'shutdown' \| 'idle' \| 'switch') -> Promise<void>` | _internal / unused_ |
+| `.dispose` | `() -> Promise<void>` | _internal / unused_ |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
@@ -104,6 +112,7 @@ SidePanel / HarnessController
   - `src/harness/crossHarnessHandoff.ts` — `buildCrossHarnessHandoffDigest`
   - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`, `redactPayload`
   - `src/harness/promptContextTranslator.ts` — `extractAdditionalDirectories`
+  - `src/stateStore/conversationSerializer.ts` — `formatToolPayloadPreview`
   - `src/utils/logger/logger.ts` — `logger`
 - **Internal type-only dependencies:**
   - `src/harness/harnessRegistry.ts` — `HarnessRegistry`

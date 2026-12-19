@@ -18,6 +18,18 @@ import type {
 	ResolvedHarnessConfig,
 } from './harnessTypes';
 
+/** Safely quotes a single shell command or argument token for VS Code integrated terminal execution. */
+function quoteShellToken(token: string): string {
+	const sanitized = token.replace(/[\r\n]+/g, ' ');
+	if (/^[A-Za-z0-9_./:@=-]+$/.test(sanitized)) {
+		return sanitized;
+	}
+	if (process.platform === 'win32') {
+		return `"${sanitized.replace(/(["`$])/g, '\\$1')}"`;
+	}
+	return `'${sanitized.replace(/'/g, "'\\''")}'`;
+}
+
 /** Built-in harness presets shipped with Zolari (native drivers + ACP + zero-CLI fallback). */
 const BUILTIN_HARNESS_PRESETS: ReadonlyArray<ResolvedHarnessConfig> = [
 	{
@@ -422,7 +434,8 @@ export class HarnessRegistry {
 
 	/**
 	 * Instantiates a fresh {@link IHarnessAdapter} for the given harness ID after
-	 * verifying Workspace Trust approval for any workspace-supplied launch command.
+	 * verifying Workspace Trust (blocking external CLIs in Restricted Mode) and
+	 * one-time command approval for any workspace-supplied launch command.
 	 */
 	public async createAdapter(harnessId: HarnessId): Promise<IHarnessAdapter> {
 		if (this.resolvedConfigs.size === 0) {
@@ -434,6 +447,12 @@ export class HarnessRegistry {
 		}
 		if (!config.enabled) {
 			throw new Error(`Harness "${config.displayName}" is disabled in settings.`);
+		}
+
+		if (config.protocol !== 'vscode-lm' && !vscode.workspace.isTrusted) {
+			throw new Error(
+				`Cannot spawn external CLI harness "${config.displayName}" in Restricted Mode. Trust this workspace or select VS Code Language Models.`
+			);
 		}
 
 		if (config.source === 'workspace') {
@@ -465,7 +484,10 @@ export class HarnessRegistry {
 		}
 	}
 
-	/** Opens an interactive VS Code terminal running the harness's CLI sign-in command. */
+	/**
+	 * Opens an interactive VS Code terminal running the harness's CLI sign-in command
+	 * after verifying Workspace Trust and safely quoting command arguments.
+	 */
 	public async openLoginTerminal(harnessId: HarnessId): Promise<void> {
 		if (this.resolvedConfigs.size === 0) {
 			await this.reloadConfigs();
@@ -474,10 +496,19 @@ export class HarnessRegistry {
 		if (!config) {
 			throw new Error(`Harness "${harnessId}" is not registered.`);
 		}
+		if (config.protocol !== 'vscode-lm' && !vscode.workspace.isTrusted) {
+			throw new Error(
+				`Cannot open login terminal for "${config.displayName}" in Restricted Mode. Trust this workspace first.`
+			);
+		}
 
 		const loginCommand = config.loginCommand ?? config.command;
 		const loginArgs = config.loginArgs ?? ['login'];
-		const commandLine = [loginCommand, ...loginArgs].join(' ').trim();
+		const commandLine = [loginCommand, ...loginArgs]
+			.filter((token) => token.length > 0)
+			.map(quoteShellToken)
+			.join(' ')
+			.trim();
 
 		const terminal = vscode.window.createTerminal({
 			name: `Zolari Login: ${config.displayName}`,

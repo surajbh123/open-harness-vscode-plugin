@@ -20,6 +20,10 @@ import type {
 	SetSessionConfigOptionRequest,
 	SetSessionModeRequest,
 } from '@agentclientprotocol/sdk' with { 'resolution-mode': 'import' };
+import {
+	assertPathInsideRoot,
+	isSensitivePath,
+} from '../../stateStore/storage/pathSecurity';
 import type { ToolCallKind, ToolCallLocation, ToolCallStatus } from '../../stateStore/messageStore';
 import {
 	buildSpawnSpec,
@@ -1252,11 +1256,15 @@ export class AcpHarnessAdapter implements IHarnessAdapter {
 	/**
 	 * Serves `fs/read_text_file` directly from open VS Code editor buffers first so
 	 * agents see unsaved changes, falling back to reading from disk with optional line slicing.
+	 * Restricts reads strictly to files inside the current workspace folders and blocks
+	 * sensitive host credential directories (`.ssh`, `.aws`, `.gnupg`) as well as symlink escapes.
 	 */
 	private async handleReadTextFileRequest(
 		params: ReadTextFileRequest
 	): Promise<ReadTextFileResponse> {
 		const targetPath = path.resolve(params.path);
+		await this.assertReadableWorkspaceFile(targetPath);
+
 		const lowerTarget = targetPath.toLowerCase();
 		const openDoc = vscode.workspace.textDocuments.find(
 			(doc) =>
@@ -1285,6 +1293,73 @@ export class AcpHarnessAdapter implements IHarnessAdapter {
 				? lines.slice(startIdx, startIdx + Math.max(0, params.limit))
 				: lines.slice(startIdx);
 		return { content: sliced.join('\n') };
+	}
+
+	/** Verifies that an ACP `fs/read_text_file` target lies inside a workspace folder and is not a sensitive path. */
+	private async assertReadableWorkspaceFile(targetPath: string): Promise<void> {
+		if (isSensitivePath(targetPath)) {
+			throw new JsonRpcRemoteError({
+				code: -32602,
+				message: 'Access denied: reading protected credential directories is not permitted.',
+			});
+		}
+
+		const workspaceRoots = (vscode.workspace.workspaceFolders ?? [])
+			.filter((folder) => folder.uri.scheme === 'file')
+			.map((folder) => folder.uri.fsPath);
+		if (workspaceRoots.length === 0) {
+			throw new JsonRpcRemoteError({
+				code: -32602,
+				message: 'Access denied: no local workspace folder is open.',
+			});
+		}
+
+		let matchedRoot: string | undefined;
+		for (const root of workspaceRoots) {
+			try {
+				assertPathInsideRoot(root, targetPath);
+				matchedRoot = root;
+				break;
+			} catch {
+				// Continue checking remaining multi-root workspace folders.
+			}
+		}
+		if (!matchedRoot) {
+			throw new JsonRpcRemoteError({
+				code: -32602,
+				message: 'Access denied: requested path is outside the current workspace.',
+			});
+		}
+
+		// Verify symlink realpath containment when the file exists on disk.
+		try {
+			const [realRoot, realTarget] = await Promise.all([
+				fs.realpath(matchedRoot),
+				fs.realpath(targetPath),
+			]);
+			if (isSensitivePath(realTarget)) {
+				throw new JsonRpcRemoteError({
+					code: -32602,
+					message: 'Access denied: resolved path targets a protected credential directory.',
+				});
+			}
+			assertPathInsideRoot(realRoot, realTarget);
+		} catch (error) {
+			if (error instanceof JsonRpcRemoteError) {
+				throw error;
+			}
+			const code =
+				error && typeof error === 'object' && 'code' in error
+					? (error as { code?: unknown }).code
+					: undefined;
+			if (code === 'ENOENT') {
+				return;
+			}
+			throw new JsonRpcRemoteError({
+				code: -32602,
+				message: 'Access denied: resolved path escapes the current workspace.',
+			});
+		}
 	}
 
 	/** Emits `harness.auth_required` when an RPC error indicates missing authentication. */

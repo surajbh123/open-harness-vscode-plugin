@@ -68,7 +68,7 @@ Stderr:   child.stderr --(StringDecoder utf8)--> drainStderrLines() --> HarnessD
 | `JsonRpcNotification` | interface | `src/harness/adapters/codexAppServerAdapter.ts` |
 | `JsonRpcIncomingRequest` | interface | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts` |
 | `JsonRpcErrorObject` | interface | _local / re-exported_ |
-| `JsonRpcRemoteError` | class | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.handleServerRequest()`, `AcpHarnessAdapter.maybeEmitAuthRequired()`) |
+| `JsonRpcRemoteError` | class | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.assertReadableWorkspaceFile()`, `AcpHarnessAdapter.handleServerRequest()`, `AcpHarnessAdapter.maybeEmitAuthRequired()`) |
 | `JsonRpcRemoteError.constructor` | `(error: JsonRpcErrorObject)` | *constructed via `JsonRpcRemoteError`* |
 | `JsonRpcRemoteError.code` | `readonly number` | `src/harness/adapters/acpHarnessAdapter.ts` |
 | `JsonRpcRemoteError.data` | `readonly unknown` | _internal / unused_ |

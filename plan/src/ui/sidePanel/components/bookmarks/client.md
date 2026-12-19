@@ -17,11 +17,10 @@ depends_on:
   - src/ui/sidePanel/components/bookmarks/client/state.ts
   - src/ui/sidePanel/components/bookmarks/client/toolbarController.ts
   - src/ui/sidePanel/components/bookmarks/config.ts
-used_by_count: 2
-used_by:
-  - src/ui/sidePanel/components/promptInput/client.ts
-  - src/ui/sidePanel/components/topBar/client.ts
-doc_hash: 8325aae2d3b4
+  - src/ui/sidePanel/components/shared/client/vscodeApi.ts
+used_by_count: 0
+used_by: []
+doc_hash: 6f6809b965c8
 ---
 
 # `src/ui/sidePanel/components/bookmarks/client.ts`
@@ -67,6 +66,7 @@ _No TypeScript exports._
   - `src/ui/sidePanel/components/bookmarks/client/state.ts` — `createInitialBookmarksState`, `reconcileStateAfterSync`
   - `src/ui/sidePanel/components/bookmarks/client/toolbarController.ts` — `createToolbarController`
   - `src/ui/sidePanel/components/bookmarks/config.ts` — `BookmarksConfig`, `BookmarksExtensionToWebviewMessage`, `BookmarksViewMode`, `BookmarksWebviewToExtensionMessage`, `DEFAULT_BOOKMARKS_CONFIG`
+  - `src/ui/sidePanel/components/shared/client/vscodeApi.ts` — `getVsCodeApi`
 <!-- AUTO:DEPS:END -->
 
 - **State & Storage:** Holds ephemeral `BookmarksClientState` and `isCollapsed` in webview memory; canonical bookmarks and categories are owned by the extension host and pushed via `syncBookmarks`.

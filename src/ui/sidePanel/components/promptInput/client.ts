@@ -11,10 +11,8 @@ import {
 import { createMentionPickerController } from './client/mentionPicker';
 import { createMessageListController } from './client/messages';
 import { createSlashPickerController } from './client/slashPicker';
-import {
-	VsCodeWebviewApi,
-	createComposerState,
-} from './client/state/composerState';
+import { createComposerState } from './client/state/composerState';
+import { getVsCodeApi } from '../shared/client/vscodeApi';
 import type {
 	ExtensionToWebviewMessage,
 	PromptInputConfig,
@@ -26,18 +24,14 @@ interface PromptInputBootstrapData {
 	icons?: Record<string, string>;
 }
 
-declare function acquireVsCodeApi<TMessage = unknown>(): VsCodeWebviewApi<TMessage>;
-
 declare global {
 	interface Window {
-		__hkVsCodeApi?: VsCodeWebviewApi<unknown>;
 		__hkPromptInputBootstrap?: PromptInputBootstrapData;
 	}
 }
 
 (function () {
-	const vscode = (window.__hkVsCodeApi ||
-		(window.__hkVsCodeApi = acquireVsCodeApi())) as VsCodeWebviewApi<WebviewToExtensionMessage>;
+	const vscode = getVsCodeApi<WebviewToExtensionMessage>();
 	const bootstrap = window.__hkPromptInputBootstrap ?? {};
 
 	const chatViewEl = document.getElementById('chat-view');

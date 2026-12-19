@@ -1,6 +1,7 @@
+import * as fs from 'fs/promises';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { LOG_SCOPES } from '../../constants';
+import { LOG_SCOPES, WORKSPACE_STORAGE } from '../../constants';
 import {
 	createDefaultHarnessCapabilities,
 	type ActiveSessionSnapshot,
@@ -14,8 +15,15 @@ import {
 	type NormalizedTurnInput,
 	type UserQuestionResolution,
 } from '../../harness';
+import type { ContextReference } from '../../stateStore/context';
 import type { ConversationStore } from '../../stateStore/conversationStore';
-import type { ChatMessage, MessageStore, ToolCallDiff } from '../../stateStore/messageStore';
+import {
+	cloneChatMessage,
+	type ChatMessage,
+	type MessageStore,
+	type ToolCallDiff,
+} from '../../stateStore/messageStore';
+import type { WorkspaceStorageService } from '../../stateStore/storage';
 import { logger } from '../../utils/logger/logger';
 import type {
 	AgentQuestionViewModel,
@@ -71,6 +79,8 @@ export interface HarnessMessageHandlerDeps {
 	messageStore: MessageStore;
 	harnessRegistry: HarnessRegistry;
 	harnessSessionManager: HarnessSessionManager;
+	workspaceStorageService?: WorkspaceStorageService;
+	getWebview?: () => vscode.Webview | undefined;
 	postToWebview: (message: ExtensionToWebviewMessage) => void;
 }
 
@@ -133,11 +143,17 @@ export class HarnessMessageHandler implements vscode.Disposable {
 		{ status: HarnessItemConnectionStatus; error?: string }
 	>();
 	private isRefreshingHarnesses = false;
-	private messagesHydrated = false;
+	private hydrationPromise?: Promise<void>;
+	private readonly checkpointTimers = new Map<
+		string,
+		{ timer: NodeJS.Timeout; mode: 'checkpoint' | 'enrichment' }
+	>();
+	private lastCompletedTurnMessageId: string | undefined;
 
 	/** Creates a harness bridge handler and subscribes to session manager events. */
 	public constructor(deps: HarnessMessageHandlerDeps) {
 		this.deps = deps;
+		this.attachPersistenceHooks();
 		this.eventSubscription = this.deps.harnessSessionManager.onEvent((event) => {
 			this.handleHarnessEvent(event);
 		});
@@ -150,8 +166,28 @@ export class HarnessMessageHandler implements vscode.Disposable {
 		);
 	}
 
-	/** Disposes the session manager event subscription and virtual diff provider. */
+	/** Synchronously cancels pending checkpoint/enrichment timers and queues their latest snapshots for flush. */
+	public flushPendingCheckpointsSync(): void {
+		for (const [messageId, entry] of [...this.checkpointTimers.entries()]) {
+			clearTimeout(entry.timer);
+			this.checkpointTimers.delete(messageId);
+			const snapshot = this.deps.messageStore.getMessageById(messageId);
+			if (!snapshot) {
+				continue;
+			}
+			const cloned = cloneChatMessage(snapshot);
+			if (entry.mode === 'checkpoint') {
+				void this.checkpointMessageAsync(cloned);
+			} else {
+				void this.persistMessageAsync(cloned);
+			}
+		}
+	}
+
+	/** Disposes the session manager event subscription, timers, and virtual diff provider. */
 	public dispose(): void {
+		this.flushPendingCheckpointsSync();
+		this.deps.messageStore.setMutationHooks(undefined);
 		this.eventSubscription.dispose();
 		this.diffProviderDisposable.dispose();
 		this.diffVirtualContents.clear();
@@ -170,16 +206,25 @@ export class HarnessMessageHandler implements vscode.Disposable {
 	}
 
 	/**
-	 * Re-hydrates the webview on `ready` with persisted messages (including any
-	 * in-flight streaming assistant bubble) and the current harness state snapshot.
+	 * Re-hydrates the webview on `ready` in canonical order:
+	 * 1. Flush active delta buffer so `MessageStore` has all live tokens
+	 * 2. Post `syncHarnessState` (so friendly harness names are known before rendering)
+	 * 3. Post `syncMessages` (with strict attachment webview URIs)
+	 * 4. Replay unresolved tool approvals and agent questions
 	 */
 	public async syncToWebview(): Promise<void> {
 		await this.hydrateConversationIfNeeded();
+		if (this.activeConversationId) {
+			this.deps.harnessSessionManager.flushActiveDeltaBuffer(this.activeConversationId);
+		}
+		this.postHarnessStateSync();
+		const preparedMessages = await this.prepareMessagesForWebview(
+			this.deps.messageStore.getMessages()
+		);
 		this.deps.postToWebview({
 			type: 'syncMessages',
-			messages: this.deps.messageStore.getMessages(),
+			messages: preparedMessages,
 		});
-		this.postHarnessStateSync();
 		for (const pending of this.pendingApprovals.values()) {
 			this.deps.postToWebview({
 				type: 'toolApprovalRequested',
@@ -269,7 +314,18 @@ export class HarnessMessageHandler implements vscode.Disposable {
 	 */
 	public async handlePromptSubmission(storedMessage: ChatMessage): Promise<void> {
 		const conversationId = await this.ensureActiveConversationId();
-		await this.deps.conversationStore.upsertMessage(conversationId, storedMessage);
+		if (
+			this.deps.workspaceStorageService &&
+			storedMessage.attachedContext &&
+			storedMessage.attachedContext.some((ref) => ref.kind === 'image')
+		) {
+			const promoted = await this.deps.workspaceStorageService.promoteStagedAttachments(
+				conversationId,
+				storedMessage.attachedContext
+			);
+			storedMessage.attachedContext = promoted;
+			await this.deps.conversationStore.upsertMessage(conversationId, storedMessage);
+		}
 
 		const targetHarnessId = this.resolveTargetHarnessId();
 		if (!targetHarnessId) {
@@ -313,7 +369,7 @@ export class HarnessMessageHandler implements vscode.Disposable {
 			this.harnessConnectionStatuses.set(targetHarnessId, { status: 'ready' });
 
 			if (messageId) {
-				this.turnToMessageId.set(turnId, messageId);
+				this.recordTurnMessageMapping(turnId, messageId);
 				this.activeTurn = { messageId, turnId, harnessId: targetHarnessId };
 				const placeholder = this.deps.messageStore.getMessageById(messageId);
 				this.deps.postToWebview({
@@ -363,7 +419,13 @@ export class HarnessMessageHandler implements vscode.Disposable {
 		if (!trimmed) {
 			return;
 		}
-		const conversationId = await this.ensureActiveConversationId();
+		await this.ensureActiveConversationId();
+		const userMessage = this.deps.messageStore.addMessage(trimmed);
+		this.deps.postToWebview({
+			type: 'messageAdded',
+			message: userMessage,
+		});
+
 		const result = await this.deps.harnessSessionManager.runArenaCompare({
 			leftHarnessId,
 			rightHarnessId,
@@ -373,7 +435,14 @@ export class HarnessMessageHandler implements vscode.Disposable {
 		for (const side of [result.left, result.right]) {
 			const placeholder = this.deps.messageStore.createAssistantPlaceholder({
 				harnessId: side.harnessId,
+				harnessDisplayName: side.displayName,
 				turnId: `${result.arenaId}-${side.side}`,
+				arenaMeta: {
+					arenaId: result.arenaId,
+					side: side.side,
+					displayName: side.displayName,
+					durationMs: side.durationMs,
+				},
 			});
 			if (side.thoughts) {
 				this.deps.messageStore.appendMessageDelta(placeholder.id, 'thought', side.thoughts);
@@ -396,7 +465,6 @@ export class HarnessMessageHandler implements vscode.Disposable {
 				side.errorMessage,
 				{ durationMs: side.durationMs }
 			);
-			await this.deps.conversationStore.upsertMessage(conversationId, finalized);
 			this.deps.postToWebview({
 				type: 'messageAdded',
 				message: finalized,
@@ -661,7 +729,18 @@ export class HarnessMessageHandler implements vscode.Disposable {
 
 	/** Opens a native VS Code side-by-side diff editor for a proposed or applied tool diff. */
 	private async handleOpenDiffPreview(toolCallId: string): Promise<void> {
-		const diff = this.diffsByToolCallId.get(toolCallId);
+		let diff = this.diffsByToolCallId.get(toolCallId);
+		if (!diff) {
+			// Defensive fallback: scan persisted messages in MessageStore if cache missed.
+			for (const msg of this.deps.messageStore.getMessages()) {
+				const found = msg.toolCalls?.find((call) => call.toolCallId === toolCallId)?.diff;
+				if (found) {
+					diff = found;
+					this.diffsByToolCallId.set(toolCallId, found);
+					break;
+				}
+			}
+		}
 		if (!diff) {
 			vscode.window.showInformationMessage('No diff preview is available for this tool call.');
 			return;
@@ -1031,11 +1110,37 @@ export class HarnessMessageHandler implements vscode.Disposable {
 			case 'usage.updated': {
 				if (event.usage.contextWindow) {
 					this.lastContextWindow = event.usage.contextWindow;
+					if (this.activeConversationId) {
+						void this.deps.conversationStore.updateThreadMetadata(
+							this.activeConversationId,
+							{ lastContextWindow: event.usage.contextWindow }
+						);
+					}
 				}
-				const messageId = event.turnId
-					? this.resolveMessageIdForTurn(event.turnId)
-					: this.activeTurn?.messageId;
+				const messageId =
+					(event.turnId ? this.resolveMessageIdForTurn(event.turnId) : undefined) ??
+					this.activeTurn?.messageId ??
+					this.lastCompletedTurnMessageId;
 				const turnUsage = event.usage.turnUsage ?? event.usage.cumulativeUsage;
+				if (messageId && (turnUsage || event.usage.costUsd !== undefined)) {
+					this.deps.messageStore.mergeMessageUsage(messageId, {
+						...(turnUsage?.inputTokens !== undefined
+							? { inputTokens: turnUsage.inputTokens }
+							: {}),
+						...(turnUsage?.cachedInputTokens !== undefined
+							? { cachedInputTokens: turnUsage.cachedInputTokens }
+							: {}),
+						...(turnUsage?.outputTokens !== undefined
+							? { outputTokens: turnUsage.outputTokens }
+							: {}),
+						...(turnUsage?.reasoningTokens !== undefined
+							? { reasoningTokens: turnUsage.reasoningTokens }
+							: {}),
+						...(event.usage.costUsd ?? turnUsage?.costUsd !== undefined
+							? { costUsd: event.usage.costUsd ?? turnUsage?.costUsd }
+							: {}),
+					});
+				}
 				if (turnUsage || event.usage.contextWindow) {
 					this.deps.postToWebview({
 						type: 'turnUsageUpdated',
@@ -1068,9 +1173,8 @@ export class HarnessMessageHandler implements vscode.Disposable {
 				if (this.activeTurn?.turnId === event.turnId) {
 					this.activeTurn = undefined;
 				}
-				this.turnToMessageId.delete(event.turnId);
-
 				if (messageId) {
+					this.lastCompletedTurnMessageId = messageId;
 					this.deps.postToWebview({
 						type: 'turnCompleted',
 						messageId,
@@ -1114,28 +1218,37 @@ export class HarnessMessageHandler implements vscode.Disposable {
 		}
 	}
 
-	/** Loads persisted messages from the active conversation into `MessageStore` once. */
-	private async hydrateConversationIfNeeded(): Promise<void> {
-		if (this.messagesHydrated) {
-			return;
+	/** Single-flight hydration of the active conversation thread into `MessageStore` and diff cache. */
+	private hydrateConversationIfNeeded(): Promise<void> {
+		if (!this.hydrationPromise) {
+			this.hydrationPromise = this.performHydration().catch((error) => {
+				this.hydrationPromise = undefined;
+				throw error;
+			});
 		}
+		return this.hydrationPromise;
+	}
+
+	/** Performs one-time active-thread load, `MessageStore` hydration, and diff cache warm-up. */
+	private async performHydration(): Promise<void> {
 		await this.deps.conversationStore.initialize();
 		const thread = await this.deps.conversationStore.getOrCreateActiveThread();
 		this.activeConversationId = thread.id;
 		if (thread.harnessId && !this.selectedHarnessId) {
 			this.selectedHarnessId = thread.harnessId as HarnessId;
 		}
+		if (thread.lastContextWindow && !this.lastContextWindow) {
+			this.lastContextWindow = { ...thread.lastContextWindow };
+		}
 		if (this.deps.messageStore.getMessages().length === 0 && thread.messages.length > 0) {
 			this.deps.messageStore.replaceMessages(thread.messages);
 		}
-		this.messagesHydrated = true;
+		this.rehydrateDiffCacheFromMessages(this.deps.messageStore.getMessages());
 	}
 
 	/** Ensures an active conversation thread exists and returns its ID. */
 	private async ensureActiveConversationId(): Promise<string> {
-		if (!this.messagesHydrated) {
-			await this.hydrateConversationIfNeeded();
-		}
+		await this.hydrateConversationIfNeeded();
 		if (this.activeConversationId) {
 			return this.activeConversationId;
 		}
@@ -1178,7 +1291,7 @@ export class HarnessMessageHandler implements vscode.Disposable {
 
 	/** Records a finalized error assistant bubble so connection or auth failures appear in-thread. */
 	private recordErrorAssistantMessage(
-		conversationId: string,
+		_conversationId: string,
 		harnessId: HarnessId,
 		errorMessage: string
 	): void {
@@ -1191,7 +1304,6 @@ export class HarnessMessageHandler implements vscode.Disposable {
 			'error',
 			errorMessage
 		);
-		void this.deps.conversationStore.upsertMessage(conversationId, finalized);
 		this.deps.postToWebview({
 			type: 'messageAdded',
 			message: finalized,
@@ -1287,6 +1399,7 @@ export class HarnessMessageHandler implements vscode.Disposable {
 				locations: verified,
 			};
 			this.toolCallsById.set(toolCallId, patched);
+			this.deps.messageStore.patchToolCallLocations(messageId, toolCallId, verified);
 			this.deps.postToWebview({
 				type: 'toolCallUpdated',
 				messageId,
@@ -1343,5 +1456,208 @@ export class HarnessMessageHandler implements vscode.Disposable {
 				connectionError,
 			};
 		});
+	}
+
+	/** Wires unified `MessageStore` lifecycle hooks to `ConversationStore` with tiered durability cadence. */
+	private attachPersistenceHooks(): void {
+		this.deps.messageStore.setMutationHooks({
+			onMessageAdded: (message) => {
+				void this.persistMessageAsync(message);
+			},
+			onDeltaDirty: (messageId) => {
+				if (!this.checkpointTimers.has(messageId)) {
+					this.scheduleCheckpointTimer(
+						messageId,
+						WORKSPACE_STORAGE.LIMITS.STREAM_CHECKPOINT_INTERVAL_MS,
+						'checkpoint'
+					);
+				}
+			},
+			onMessageMutated: (message, reason) => {
+				if (reason === 'turn_state') {
+					this.scheduleCheckpointTimer(
+						message.id,
+						WORKSPACE_STORAGE.LIMITS.TURN_STATE_DEBOUNCE_MS,
+						'checkpoint'
+					);
+				} else {
+					this.scheduleCheckpointTimer(
+						message.id,
+						WORKSPACE_STORAGE.LIMITS.ENRICHMENT_DEBOUNCE_MS,
+						'enrichment'
+					);
+				}
+			},
+			onMessageFinalized: (message) => {
+				this.cancelCheckpointTimer(message.id);
+				void this.persistMessageAsync(message);
+			},
+		});
+	}
+
+	/** Arms or replaces a per-message debounced persistence timer (`checkpoint` vs `enrichment`). */
+	private scheduleCheckpointTimer(
+		messageId: string,
+		delayMs: number,
+		mode: 'checkpoint' | 'enrichment'
+	): void {
+		const existing = this.checkpointTimers.get(messageId);
+		if (existing) {
+			clearTimeout(existing.timer);
+		}
+		const timer = setTimeout(() => {
+			this.checkpointTimers.delete(messageId);
+			const current = this.deps.messageStore.getMessageById(messageId);
+			if (!current) {
+				return;
+			}
+			const snapshot = cloneChatMessage(current);
+			if (mode === 'checkpoint') {
+				void this.checkpointMessageAsync(snapshot);
+			} else {
+				void this.persistMessageAsync(snapshot);
+			}
+		}, delayMs);
+		this.checkpointTimers.set(messageId, { timer, mode });
+	}
+
+	/** Cancels any pending debounced persistence timer for a message ID. */
+	private cancelCheckpointTimer(messageId: string): void {
+		const existing = this.checkpointTimers.get(messageId);
+		if (existing) {
+			clearTimeout(existing.timer);
+			this.checkpointTimers.delete(messageId);
+		}
+	}
+
+	/** Persists a full message update (`<id>.json` + `index.json`) to the active conversation thread. */
+	private async persistMessageAsync(message: ChatMessage): Promise<void> {
+		try {
+			const conversationId = await this.ensureActiveConversationId();
+			await this.deps.conversationStore.upsertMessage(conversationId, message);
+		} catch (error) {
+			logger.warn(LOG_SCOPES.SIDE_PANEL, 'Failed to persist message to ConversationStore', () => ({
+				messageId: message.id,
+				error: error instanceof Error ? error.message : String(error),
+			}));
+		}
+	}
+
+	/** Persists a mid-stream checkpoint (`<id>.json` only, zero `index.json` churn). */
+	private async checkpointMessageAsync(message: ChatMessage): Promise<void> {
+		try {
+			const conversationId = await this.ensureActiveConversationId();
+			await this.deps.conversationStore.checkpointMessage(conversationId, message);
+		} catch (error) {
+			logger.warn(LOG_SCOPES.SIDE_PANEL, 'Failed to checkpoint message to ConversationStore', () => ({
+				messageId: message.id,
+				error: error instanceof Error ? error.message : String(error),
+			}));
+		}
+	}
+
+	/** Records a turn-to-message mapping in a bounded 20-entry LRU map for late `usage.updated` events. */
+	private recordTurnMessageMapping(turnId: string, messageId: string): void {
+		this.turnToMessageId.delete(turnId);
+		this.turnToMessageId.set(turnId, messageId);
+		while (this.turnToMessageId.size > 20) {
+			const oldestKey = this.turnToMessageId.keys().next().value;
+			if (!oldestKey) {
+				break;
+			}
+			this.turnToMessageId.delete(oldestKey);
+		}
+	}
+
+	/** Rehydrates `diffsByToolCallId` from persisted `ChatMessage.toolCalls[]` so reload `"View Diff"` works. */
+	private rehydrateDiffCacheFromMessages(messages: readonly ChatMessage[]): void {
+		for (const msg of messages) {
+			if (!msg.toolCalls) {
+				continue;
+			}
+			for (const call of msg.toolCalls) {
+				if (call.diff) {
+					this.diffsByToolCallId.set(call.toolCallId, { ...call.diff });
+				}
+			}
+		}
+	}
+
+	/**
+	 * Prepares messages for webview hydration by computing least-privilege `webviewUri`
+	 * for `ImageContextReference` items strictly inside `attachmentsRootUri` and flagging
+	 * missing files without ever reading arbitrary `ref.path` locations.
+	 */
+	private async prepareMessagesForWebview(
+		messages: readonly ChatMessage[]
+	): Promise<ChatMessage[]> {
+		const storage = this.deps.workspaceStorageService;
+		const webview = this.deps.getWebview?.();
+		if (!storage || !webview) {
+			return messages.map(cloneChatMessage);
+		}
+		const prepared: ChatMessage[] = [];
+		for (const msg of messages) {
+			const cloned = cloneChatMessage(msg);
+			if (cloned.attachedContext) {
+				cloned.attachedContext = await this.hydrateContextRefsForWebview(
+					cloned.attachedContext,
+					storage,
+					webview
+				);
+			}
+			if (cloned.references) {
+				cloned.references = await this.hydrateContextRefsForWebview(
+					cloned.references,
+					storage,
+					webview
+				);
+			}
+			prepared.push(cloned);
+		}
+		return prepared;
+	}
+
+	/** Hydrates `ImageContextReference` items with `webviewUri` or `missing: true`. */
+	private async hydrateContextRefsForWebview(
+		refs: ContextReference[],
+		storage: WorkspaceStorageService,
+		webview: vscode.Webview
+	): Promise<ContextReference[]> {
+		const attachmentsRoot = storage.getAttachmentsRootUri();
+		const hydrated: ContextReference[] = [];
+		for (const ref of refs) {
+			if (ref.kind !== 'image') {
+				hydrated.push(ref);
+				continue;
+			}
+			const webviewUri = storage.resolveAttachmentWebviewUri(webview, ref);
+			if (!webviewUri || !attachmentsRoot || !ref.attachmentRelPath) {
+				hydrated.push({
+					...ref,
+					webviewUri: undefined,
+					dataUrlPreview: undefined,
+					missing: true,
+				});
+				continue;
+			}
+			let exists = true;
+			if (attachmentsRoot.scheme === 'file') {
+				const segments = ref.attachmentRelPath.replace(/\\/g, '/').split('/').filter(Boolean);
+				const diskPath = path.join(attachmentsRoot.fsPath, ...segments);
+				try {
+					await fs.stat(diskPath);
+				} catch {
+					exists = false;
+				}
+			}
+			hydrated.push({
+				...ref,
+				webviewUri: exists ? webviewUri : undefined,
+				dataUrlPreview: exists ? webviewUri : undefined,
+				missing: !exists,
+			});
+		}
+		return hydrated;
 	}
 }

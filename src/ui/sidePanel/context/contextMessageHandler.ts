@@ -1,10 +1,8 @@
 import * as crypto from 'crypto';
-import * as fs from 'fs/promises';
-import * as os from 'os';
-import * as path from 'path';
 import * as vscode from 'vscode';
-import { LOG_SCOPES } from '../../../constants';
+import { LOG_SCOPES, WORKSPACE_STORAGE } from '../../../constants';
 import { extractSelectedLineChunks } from '../../../chunkSelector/storeSelectedLines';
+import { detectRasterImageMime, type WorkspaceStorageService } from '../../../stateStore/storage';
 import { logger } from '../../../utils/logger/logger';
 import type {
 	ContextReference,
@@ -24,12 +22,21 @@ import { WorkspaceIndex, toWorkspaceRelativePath } from './workspaceIndex';
 export interface ContextMessageHandlerDeps {
 	contextStore: ContextStore;
 	workspaceIndex: WorkspaceIndex;
+	workspaceStorageService?: WorkspaceStorageService;
 	storageUri?: vscode.Uri;
 	syncAttachedContext: () => void;
 	postToWebview: (message: ExtensionToWebviewMessage) => void;
 }
 
-/** Maps an image MIME type to its file extension for staged clipboard files. */
+/** Strict allowlist of supported raster MIME types accepted from webview image attachments. */
+const ALLOWED_RASTER_MIMES = new Set<ImageContextMimeType>([
+	'image/png',
+	'image/jpeg',
+	'image/webp',
+	'image/gif',
+]);
+
+/** Maps a verified raster image MIME type to its file extension. */
 function mimeToExt(mimeType: ImageContextMimeType): string {
 	switch (mimeType) {
 		case 'image/jpeg':
@@ -44,35 +51,87 @@ function mimeToExt(mimeType: ImageContextMimeType): string {
 	}
 }
 
-/** Stages a dropped or clipboard-pasted binary image to disk and adds it to `ContextStore`. */
+/**
+ * Validates raster MIME type, pre-decode size cap (15 MiB), and magic bytes, then stages
+ * a dropped or clipboard-pasted binary image into workspace-scoped `attachments/_staging/`
+ * (never into shared `os.tmpdir()`) and adds it to `ContextStore`.
+ */
 async function handleAttachImageData(
 	message: Extract<WebviewToExtensionMessage, { type: 'attachImageData' }>,
 	deps: ContextMessageHandlerDeps
 ): Promise<void> {
-	const rawBase64 = message.base64Data.replace(/^data:image\/[a-zA-Z+.-]+;base64,/, '');
-	const buffer = Buffer.from(rawBase64, 'base64');
-	if (buffer.length === 0) {
+	if (!ALLOWED_RASTER_MIMES.has(message.mimeType)) {
+		logger.warn(LOG_SCOPES.WORKSPACE_CONTEXT, 'Rejected unsupported image MIME type', () => ({
+			mimeType: message.mimeType,
+			displayName: message.displayName,
+		}));
 		return;
 	}
 
-	const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
-	const ext = mimeToExt(message.mimeType);
-	const stageDir = deps.storageUri
-		? path.join(deps.storageUri.fsPath, 'clipboard-images')
-		: path.join(os.tmpdir(), 'zolari-clipboard-images');
-	const stagedPath = path.join(stageDir, `${sha256.slice(0, 16)}.${ext}`);
+	const rawBase64 = message.base64Data
+		.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '')
+		.replace(/\s+/g, '');
+	if (rawBase64.length === 0) {
+		return;
+	}
 
-	await fs.mkdir(stageDir, { recursive: true });
-	await fs.writeFile(stagedPath, buffer);
-	logger.debug(LOG_SCOPES.WORKSPACE_CONTEXT, 'Staged image attachment to disk', () => ({
-		stagedPath,
-		mimeType: message.mimeType,
-		byteLength: buffer.length,
-	}));
+	// Pre-decode size check to prevent memory spikes from oversized payloads.
+	const estimatedBytes = Math.floor((rawBase64.length * 3) / 4);
+	if (estimatedBytes > WORKSPACE_STORAGE.LIMITS.MAX_ATTACHMENT_BYTES) {
+		const maxMiB = Math.round(WORKSPACE_STORAGE.LIMITS.MAX_ATTACHMENT_BYTES / (1024 * 1024));
+		vscode.window.showWarningMessage(
+			`Image attachment exceeds the ${maxMiB} MiB size limit and was not attached.`
+		);
+		return;
+	}
+
+	const buffer = Buffer.from(rawBase64, 'base64');
+	if (buffer.length === 0 || buffer.length > WORKSPACE_STORAGE.LIMITS.MAX_ATTACHMENT_BYTES) {
+		return;
+	}
+
+	const verifiedMime = detectRasterImageMime(buffer);
+	if (!verifiedMime) {
+		logger.warn(LOG_SCOPES.WORKSPACE_CONTEXT, 'Rejected image with invalid raster magic bytes', () => ({
+			declaredMimeType: message.mimeType,
+			displayName: message.displayName,
+			byteLength: buffer.length,
+		}));
+		vscode.window.showWarningMessage(
+			'Unsupported image format. Only valid PNG, JPEG, WebP, and GIF images can be attached.'
+		);
+		return;
+	}
+
+	const ext = mimeToExt(verifiedMime);
+	let stagedPath = '';
+	let attachmentRelPath: string | undefined;
+	let sha256: string;
+
+	if (deps.workspaceStorageService?.getAttachmentsRootUri()) {
+		const staged = await deps.workspaceStorageService.stageImageAttachment(buffer, verifiedMime);
+		stagedPath = staged.fileUri.fsPath;
+		attachmentRelPath = staged.attachmentRelPath;
+		sha256 = staged.sha256;
+		logger.debug(LOG_SCOPES.WORKSPACE_CONTEXT, 'Staged image attachment to workspace storage', () => ({
+			attachmentRelPath,
+			mimeType: verifiedMime,
+			byteLength: buffer.length,
+		}));
+	} else {
+		// Never fall back to shared OS tmpdir; in memory-only mode only keep small previews in RAM.
+		if (buffer.length > 256 * 1024) {
+			vscode.window.showWarningMessage(
+				'Disk storage is unavailable in this window; images larger than 256 KiB cannot be staged.'
+			);
+			return;
+		}
+		sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
+	}
 
 	const dataUrlPreview =
 		buffer.length <= 256 * 1024
-			? `data:${message.mimeType};base64,${rawBase64}`
+			? `data:${verifiedMime};base64,${rawBase64}`
 			: undefined;
 
 	const attached = deps.contextStore.addItem({
@@ -80,9 +139,10 @@ async function handleAttachImageData(
 		path: stagedPath,
 		relativePath: message.displayName || `image.${ext}`,
 		displayName: message.displayName || `image.${ext}`,
-		mimeType: message.mimeType,
+		mimeType: verifiedMime,
 		byteLength: buffer.length,
 		sha256,
+		attachmentRelPath,
 		width: message.width,
 		height: message.height,
 		dataUrlPreview,

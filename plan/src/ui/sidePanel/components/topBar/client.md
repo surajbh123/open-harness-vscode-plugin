@@ -12,14 +12,13 @@ keywords: [top-bar, webview-client, dom-events, bookmarks-mode, messaging, custo
 exports: []
 depends_on:
   - src/constants.ts
+  - src/ui/sidePanel/components/shared/client/vscodeApi.ts
 type_depends_on:
   - src/ui/sidePanel/components/bookmarks/config.ts
   - src/ui/sidePanel/components/topBar/config.ts
-used_by_count: 2
-used_by:
-  - src/ui/sidePanel/components/bookmarks/client.ts
-  - src/ui/sidePanel/components/promptInput/client.ts
-doc_hash: ddee8581e716
+used_by_count: 0
+used_by: []
+doc_hash: f4f8ab03f23c
 ---
 
 # `src/ui/sidePanel/components/topBar/client.ts`
@@ -55,6 +54,7 @@ _No TypeScript exports._
 <!-- AUTO:DEPS:START -->
 - **Internal runtime dependencies:**
   - `src/constants.ts` — `SIDE_PANEL`, `TOP_BAR_ITEM_IDS`
+  - `src/ui/sidePanel/components/shared/client/vscodeApi.ts` — `getVsCodeApi`
 - **Internal type-only dependencies:**
   - `src/ui/sidePanel/components/bookmarks/config.ts` — `BookmarksViewMode`
   - `src/ui/sidePanel/components/topBar/config.ts` — `TopBarConfig`, `TopBarExtensionToWebviewMessage`, `TopBarItem`, `TopBarWebviewToExtensionMessage`

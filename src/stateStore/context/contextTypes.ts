@@ -13,7 +13,7 @@ export type ImageContextMimeType = 'image/png' | 'image/jpeg' | 'image/webp' | '
 export type ContextTrigger = '@' | '@F:' | '@@';
 
 /** Role of a message stored in the chat session. */
-export type ChatMessageRole = 'user' | 'assistant';
+export type ChatMessageRole = 'user' | 'assistant' | 'system';
 
 /** Shared base fields present on every attached context reference. */
 export interface BaseContextReference {
@@ -63,6 +63,12 @@ export interface ImageContextReference extends BaseContextReference {
 	sha256: string;
 	width?: number;
 	height?: number;
+	/** Relative path under `<storageRoot>/attachments/` (e.g. `_staging/<sha16>.png` or `<conversationId>/<sha16>.png`). */
+	attachmentRelPath?: string;
+	/** Ephemeral `webview.asWebviewUri(...)` string computed on sync only; never persisted to disk. */
+	webviewUri?: string;
+	/** True when the backing attachment file could not be found on disk during hydration. */
+	missing?: boolean;
 	dataUrlPreview?: string;
 }
 

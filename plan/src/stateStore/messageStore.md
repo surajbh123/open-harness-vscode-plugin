@@ -10,11 +10,16 @@ summary: In-memory store for active conversation user messages and live-streamin
 keywords: [message-store, chat-messages, streaming, tool-calls, inline-mentions, state]
 # --- Auto-managed by docs:sync (do not edit manually) ---
 exports:
+  - MessageStoreMutationHooks
+  - cloneChatMessage
   - MessageStore
   - AddMessageContextOptions
+  - ArenaMessageMeta
   - AssistantPlaceholderMeta
   - ChatMessage
+  - ChatMessageInterruptedReason
   - ChatMessageStatus
+  - ChatSystemEvent
   - FinalizeMessageTiming
   - MessageTurnStatePatch
   - MessageUsageRecord
@@ -44,7 +49,7 @@ used_by:
   - src/ui/sidePanel/harnessMessageHandler.ts
   - src/ui/sidePanel/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: de49946a0c4d
+doc_hash: e59b40c4959b
 ---
 
 # `src/stateStore/messageStore.ts`
@@ -55,37 +60,48 @@ Maintains the active conversation thread's in-memory `ChatMessage[]` list (both 
 
 ## State Machine & Lifecycle
 - **Message statuses (`ChatMessageStatus`):**
-  - User messages (`addMessage`): Created directly as `status: 'completed'`.
-  - Assistant turns (`createAssistantPlaceholder`): `streaming` --(`finalizeMessage`)--> `completed` | `cancelled` | `error`.
-- **Finalization hook:** `setOnMessageFinalized(listener?)` registers a single callback invoked by `finalizeMessage()` after status/error updates and summary logging (used to persist completed turns into `ConversationStore`).
+  - User messages (`addMessage`) and system dividers (`addSystemMessage` / `replaceTrailingSystemEvent`): Created directly as `status: 'completed'`.
+  - Assistant turns (`createAssistantPlaceholder`): `streaming` --(`finalizeMessage`)--> `completed` | `cancelled` | `interrupted` | `error`.
+- **Unified mutation hooks (`MessageStoreMutationHooks`):** `setMutationHooks(hooks?)` registers `onMessageAdded`, zero-allocation `onDeltaDirty`, `onMessageMutated(msg, 'turn_state' | 'enrichment')`, and `onMessageFinalized`; legacy `setOnMessageFinalized(listener?)` remains supported.
 
 ## Public Contract & References
 ### Behaviour & Side Effects
-- `addMessage(text, selectedOptions?, attachedSelections?, contextOptions?)`: Trims `text` (throws if empty), adjusts `inlineMentions` offsets for stripped leading whitespace and discards invalid/overlapping spans via `normalizeInlineMentions`, defensively clones `selectedOptions`, `attachedSelections`, `attachedContext`, and `references`, appends a `status: 'completed'` message (default `role: 'user'`), and logs a compact metadata summary.
-- `createAssistantPlaceholder(meta)`: Appends an empty `role: 'assistant'`, `status: 'streaming'` message stamped with `harnessId`, `externalSessionId`, `turnId`, and `modelId` without failing on empty initial text.
-- `appendMessageDelta(messageId, kind, delta)`: Appends `'text'` or `'thought'` deltas directly in place without emitting logs; silently no-ops if `delta` is empty or `messageId` is not found.
-- `updateMessageTurnState(messageId, patch)`: Defensively clones and replaces any defined `toolCalls`, `planSteps`, `usage`, `references`, `completedAt`, `durationMs`, or `firstTokenMs` fields on the target message; silently no-ops if `messageId` is absent.
-- `finalizeMessage(messageId, status, errorMessage?, timing?)`: Sets terminal `status` (`completed` | `cancelled` | `error`), optional `errorMessage`, and completion timing metrics (`completedAt`, `durationMs` computed from `completedAt - timestamp` unless supplied, and optional `firstTokenMs`), emits one `logger.info` summary, invokes `onMessageFinalized`, and returns the updated message.
-- `replaceMessages(messages)`: Clears `storedMessages` in place and populates shallow clones (`{ ...msg }`) when hydrating a persisted thread from `ConversationStore`.
+- `cloneChatMessage(message)`: Deep-clones a `ChatMessage` across all nested arrays and metadata records (`selectedOptions`, `attachedSelections`, `attachedContext`, `inlineMentions`, `references`, `systemEvent`, `arenaMeta`, `toolCalls`, `planSteps`, `usage`).
+- `addMessage(text, selectedOptions?, attachedSelections?, contextOptions?)`: Trims `text` (throws if empty), normalizes `inlineMentions`, defensively clones attached context/selections, appends a `status: 'completed'` message, logs a compact summary, and fires `onMessageAdded`.
+- `addSystemMessage(text, systemEvent)` / `replaceTrailingSystemEvent(text, systemEvent)`: Appends or replaces a trailing `role: 'system'` divider with `ChatSystemEvent` metadata without throwing on empty text, firing `onMessageAdded`.
+- `createAssistantPlaceholder(meta)`: Appends an empty `role: 'assistant'`, `status: 'streaming'` message stamped with harness/model/session/arena metadata and fires `onMessageAdded`.
+- `appendMessageDelta(messageId, kind, delta)`: Appends `'text'` or `'thought'` deltas in place with zero logging and fires lightweight `onDeltaDirty(messageId)`.
+- `updateMessageTurnState(messageId, patch)`: Defensively clones and patches structured turn fields (`toolCalls`, `planSteps`, `usage`, `references`, `completedAt`, `durationMs`, `firstTokenMs`, `thinkingDurationMs`, `harnessDisplayName`, `modelId`, `modelLabel`, `arenaMeta`) and fires `onMessageMutated(msg, 'turn_state')`.
+- `patchToolCallLocations(messageId, toolCallId, locations)`: Patches host-verified `displayPath`/`verified` locations onto a tool call and fires `onMessageMutated(msg, 'enrichment')`.
+- `mergeMessageUsage(messageId, usage)`: Merges late-arriving token/cost usage metrics onto a message (even after `turn.completed`) and fires `onMessageMutated(msg, 'enrichment')`.
+- `finalizeMessage(messageId, status, errorMessage?, timing?)`: Sets terminal `status` (`completed` | `cancelled` | `interrupted` | `error`), optional `errorMessage`, `thinkingDurationMs`, `interruptedReason`, and completion timing metrics, logs one summary, and fires `onMessageFinalized` with a deep clone.
+- `replaceMessages(messages)`: Clears `storedMessages` in place and populates deep clones via `cloneChatMessage()`.
 - `getMessages()` / `getMessageById(messageId)` / `clearMessages()`: `getMessages()` returns a shallow array copy; `getMessageById()` returns the live message reference or `undefined`.
 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
+| `MessageStoreMutationHooks` | interface | _local / re-exported_ |
+| `cloneChatMessage` | `(message: ChatMessage) -> ChatMessage` | `src/stateStore/conversationStore.ts` (`ConversationStore.buildThreadSnapshot()`, `ConversationStore.checkpointMessage()`, `ConversationStore.saveMessages()`, `ConversationStore.upsertMessage()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.flushPendingCheckpointsSync()`, `HarnessMessageHandler.prepareMessagesForWebview()`, `HarnessMessageHandler.scheduleCheckpointTimer()`) |
 | `MessageStore` | class | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.handleAdapterEvent()`, `HarnessSessionManager.sendPrompt()`, `module`); `src/ui/sidePanel/harnessMessageHandler.ts`; `src/ui/sidePanel/index.ts` (`registerSidePanel()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider`, `ZolariSidePanelProvider.constructor()`, `ZolariSidePanelProvider.getMessageStore()`) |
+| `.setMutationHooks` | `(hooks?: MessageStoreMutationHooks) -> void` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.attachPersistenceHooks()`, `HarnessMessageHandler.dispose()`) |
 | `.setOnMessageFinalized` | `(listener?: (message: ChatMessage) => void) -> void` | _internal / unused_ |
-| `.addMessage` | `(text, selectedOptions?, attachedSelections?, contextOptions?) -> ChatMessage` | `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.handleWebviewMessage()`) |
+| `.addMessage` | `(text, selectedOptions?, attachedSelections?, contextOptions?) -> ChatMessage` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleRunArenaCompare()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.handleWebviewMessage()`) |
+| `.addSystemMessage` | `(text: string, systemEvent: ChatSystemEvent) -> ChatMessage` | _internal / unused_ |
+| `.replaceTrailingSystemEvent` | `(text: string, systemEvent: ChatSystemEvent) -> ChatMessage` | _internal / unused_ |
 | `.createAssistantPlaceholder` | `(meta: AssistantPlaceholderMeta) -> ChatMessage` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.sendPrompt()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleRunArenaCompare()`, `HarnessMessageHandler.recordErrorAssistantMessage()`) |
 | `.appendMessageDelta` | `(messageId: string, kind: 'text' \| 'thought', delta: string) -> void` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.flushDeltaBuffer()`, `HarnessSessionManager.handleAdapterEvent()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleRunArenaCompare()`) |
-| `.updateMessageTurnState` | `(messageId: string, patch: MessageTurnStatePatch) -> void` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.handleAdapterEvent()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleRunArenaCompare()`) |
-| `.finalizeMessage` | `(messageId, status, errorMessage?, timing?) -> ChatMessage` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.handleAdapterEvent()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleRunArenaCompare()`, `HarnessMessageHandler.recordErrorAssistantMessage()`) |
-| `.getMessageById` | `(messageId: string) -> ChatMessage \| undefined` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.handleAdapterEvent()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleDownloadHarnessResponse()`, `HarnessMessageHandler.handleHarnessEvent()`, `HarnessMessageHandler.handleOpenHarnessResponseInEditor()`, `HarnessMessageHandler.handlePromptSubmission()`) |
-| `.replaceMessages` | `(messages: readonly ChatMessage[]) -> void` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.hydrateConversationIfNeeded()`) |
-| `.getMessages` | `() -> readonly ChatMessage[]` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.hydrateConversationIfNeeded()`, `HarnessMessageHandler.syncToWebview()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.handleWebviewMessage()`, `ZolariSidePanelProvider.postMessagesSync()`) |
+| `.updateMessageTurnState` | `(messageId: string, patch: MessageTurnStatePatch) -> void` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.finalizeInterruptedTurnSync()`, `HarnessSessionManager.handleAdapterEvent()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleRunArenaCompare()`) |
+| `.patchToolCallLocations` | `(messageId: string, toolCallId: string, locations: readonly ToolCallLocation[]) -> boolean` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.verifyAndPatchToolLocations()`) |
+| `.mergeMessageUsage` | `(messageId: string, usage: Partial<MessageUsageRecord>) -> boolean` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleHarnessEvent()`) |
+| `.finalizeMessage` | `(messageId, status, errorMessage?, timing?) -> ChatMessage` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.finalizeInterruptedTurnSync()`, `HarnessSessionManager.handleAdapterEvent()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleRunArenaCompare()`, `HarnessMessageHandler.recordErrorAssistantMessage()`) |
+| `.getMessageById` | `(messageId: string) -> ChatMessage \| undefined` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.finalizeInterruptedTurnSync()`, `HarnessSessionManager.handleAdapterEvent()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.flushPendingCheckpointsSync()`, `HarnessMessageHandler.handleDownloadHarnessResponse()`, `HarnessMessageHandler.handleHarnessEvent()`, `HarnessMessageHandler.handleOpenHarnessResponseInEditor()`, `HarnessMessageHandler.handlePromptSubmission()`, `HarnessMessageHandler.scheduleCheckpointTimer()`) |
+| `.replaceMessages` | `(messages: readonly ChatMessage[]) -> void` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.performHydration()`) |
+| `.getMessages` | `() -> readonly ChatMessage[]` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleOpenDiffPreview()`, `HarnessMessageHandler.performHydration()`, `HarnessMessageHandler.syncToWebview()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.handleWebviewMessage()`, `ZolariSidePanelProvider.postMessagesSync()`) |
 | `.clearMessages` | `() -> void` | _internal / unused_ |
 
 **Re-exports:**
-- From `src/stateStore/messageTypes.ts` *(type-only)*: `AddMessageContextOptions`, `AssistantPlaceholderMeta`, `ChatMessage`, `ChatMessageStatus`, `FinalizeMessageTiming`, `MessageTurnStatePatch`, `MessageUsageRecord`, `PlanStepRecord`, `PromptOptionValue`, `ToolCallDiff`, `ToolCallKind`, `ToolCallLocation`, `ToolCallRecord`, `ToolCallStatus`, `UserMessage`
+- From `src/stateStore/messageTypes.ts` *(type-only)*: `AddMessageContextOptions`, `ArenaMessageMeta`, `AssistantPlaceholderMeta`, `ChatMessage`, `ChatMessageInterruptedReason`, `ChatMessageStatus`, `ChatSystemEvent`, `FinalizeMessageTiming`, `MessageTurnStatePatch`, `MessageUsageRecord`, `PlanStepRecord`, `PromptOptionValue`, `ToolCallDiff`, `ToolCallKind`, `ToolCallLocation`, `ToolCallRecord`, `ToolCallStatus`, `UserMessage`
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
@@ -96,7 +112,7 @@ Maintains the active conversation thread's in-memory `ChatMessage[]` list (both 
 - **Internal type-only dependencies:**
   - `src/stateStore/context/index.ts` — `ContextReference`, `InlineMentionSpan`
   - `src/stateStore/lineStore.ts` — `SelectedLineChunk`
-  - `src/stateStore/messageTypes.ts` — `AddMessageContextOptions`, `AssistantPlaceholderMeta`, `ChatMessage`, `ChatMessageStatus`, `FinalizeMessageTiming`, `MessageTurnStatePatch`, `MessageUsageRecord`, `PlanStepRecord` *(+7 more)*
+  - `src/stateStore/messageTypes.ts` — `AddMessageContextOptions`, `ArenaMessageMeta`, `AssistantPlaceholderMeta`, `ChatMessage`, `ChatMessageInterruptedReason`, `ChatMessageStatus`, `ChatSystemEvent`, `FinalizeMessageTiming` *(+10 more)*
 - **External packages:** `crypto`
 <!-- AUTO:DEPS:END -->
 

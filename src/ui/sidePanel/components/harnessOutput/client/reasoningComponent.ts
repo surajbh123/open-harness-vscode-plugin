@@ -9,7 +9,7 @@ export interface ReasoningBlockController {
 	readonly element: HTMLDetailsElement;
 	appendDelta(delta: string): void;
 	setComplete(isLiveTurn?: boolean): void;
-	setHydratedText(text: string): void;
+	setHydratedText(text: string, thinkingDurationMs?: number): void;
 }
 
 /** Formats an elapsed thinking duration in whole seconds (e.g., `Thought for 7s` or `Thought for 1m 12s`). */
@@ -130,11 +130,14 @@ export function createReasoningBlock(
 			}
 		},
 
-		setHydratedText(text: string): void {
+		setHydratedText(text: string, thinkingDurationMs?: number): void {
 			finished = true;
 			details.classList.remove('is-thinking');
 			pulse.classList.add('is-hidden');
-			labelEl.textContent = 'Reasoning';
+			labelEl.textContent =
+				thinkingDurationMs !== undefined && thinkingDurationMs > 0
+					? formatThinkingDuration(thinkingDurationMs)
+					: 'Reasoning';
 			markdown.setText(text);
 			updatePreview();
 		},

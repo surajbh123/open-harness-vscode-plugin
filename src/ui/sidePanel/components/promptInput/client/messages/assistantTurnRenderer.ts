@@ -109,6 +109,12 @@ function renderStatusIndicator(
 		return;
 	}
 
+	if (status === 'interrupted') {
+		statusEl.classList.add('hk-assistant-status--cancelled');
+		statusEl.textContent = 'Interrupted';
+		return;
+	}
+
 	if (status === 'error') {
 		statusEl.classList.add('hk-assistant-status--error');
 		statusEl.textContent = 'Error';
@@ -176,7 +182,7 @@ function upsertResponseFooter(
 	const raw = getRawText();
 	const hasExportableContent =
 		raw.trim().length > 0 || Boolean(meta.hasThoughts) || Boolean(meta.errorMessage);
-	const domToolCount = bubbleEl.querySelectorAll('.hk-tool-card, .hk-read-file-item').length;
+	const domToolCount = bubbleEl.querySelectorAll('.hk-tool-card, .hk-read-file-row').length;
 	const resolvedToolCount =
 		meta.toolCallCount !== undefined && meta.toolCallCount > 0
 			? meta.toolCallCount
@@ -222,7 +228,8 @@ export function renderAssistantTurnElement(
 	item.className = 'hk-message-item hk-message-item--assistant';
 	item.dataset.messageId = message.id;
 
-	const harnessName = resolveHarnessName(state, message.harnessId);
+	const harnessName =
+		message.harnessDisplayName || resolveHarnessName(state, message.harnessId);
 	const bubbleMeta: BubbleTurnMeta = {
 		messageId: message.id,
 		harnessId: message.harnessId,
@@ -292,7 +299,7 @@ export function renderAssistantTurnElement(
 			reasoning.appendDelta(combinedThoughts);
 			renderStatusIndicator(statusEl, 'streaming', true);
 		} else {
-			reasoning.setHydratedText(combinedThoughts);
+			reasoning.setHydratedText(combinedThoughts, message.thinkingDurationMs);
 		}
 	}
 
@@ -312,8 +319,8 @@ export function renderAssistantTurnElement(
 					locations: call.locations,
 					hasDiff: Boolean(call.diff),
 					diffFilePath: call.diff?.filePath,
-					inputPreview: serializePersistedToolPayload(call.input),
-					outputPreview: serializePersistedToolPayload(call.output),
+					inputPreview: call.inputPreview ?? serializePersistedToolPayload(call.input),
+					outputPreview: call.outputPreview ?? serializePersistedToolPayload(call.output),
 				},
 				state,
 				vscode

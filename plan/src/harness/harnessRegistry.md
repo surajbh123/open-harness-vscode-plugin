@@ -34,7 +34,7 @@ used_by:
   - src/ui/sidePanel/harnessMessageHandler.ts
   - src/ui/sidePanel/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: ebdaa9e72d11
+doc_hash: b3ce6a0b2dfc
 ---
 
 # `src/harness/harnessRegistry.ts`
@@ -68,8 +68,8 @@ Layer 1: BUILTIN_HARNESS_PRESETS (8 presets)
   - `vscode-lm` (`vscode-lm`: zero-CLI built-in fallback)
 - `HarnessRegistry.reloadConfigs()`: Rebuilds `resolvedConfigs` across all 3 layers, normalizing unknown keys to `custom:<key>`, substituting `${workspaceFolder}` in `command`, `args`/`extraArgs`, `env` values, and `cwd`, and stripping forbidden permission-bypass flags/modes from workspace entries.
 - `HarnessRegistry.discoverAll()`: Calls `reloadConfigs()`, instantiates a temporary adapter for every enabled config, runs `adapter.probe()` in parallel via `Promise.all` (always calling `adapter.dispose()` in `finally`), updates `cachedProbes`, and logs available/unavailable summaries to `"Zolari: Agent Harness"`.
-- `HarnessRegistry.createAdapter(harnessId)`: Lazily calls `reloadConfigs()` if empty, validates that the harness exists and is enabled, enforces `ensureWorkspaceCommandApproved(config)` when `config.source === 'workspace'`, and instantiates the matching adapter (`AcpHarnessAdapter`, `VsCodeLmAdapter`, `CodexAppServerAdapter`, `ClaudeStreamJsonAdapter`, `AgyStreamJsonAdapter`, or `CursorStreamJsonAdapter`).
-- `HarnessRegistry.openLoginTerminal(harnessId)`: Opens a VS Code terminal titled `"Zolari Login: <displayName>"` and executes `[loginCommand ?? command, ...(loginArgs ?? ['login'])]`.
+- `HarnessRegistry.createAdapter(harnessId)`: Lazily calls `reloadConfigs()` if empty, validates that the harness exists and is enabled, blocks spawning external CLI harnesses (`protocol !== 'vscode-lm'`) when `!vscode.workspace.isTrusted`, enforces `ensureWorkspaceCommandApproved(config)` when `config.source === 'workspace'`, and instantiates the matching adapter (`AcpHarnessAdapter`, `VsCodeLmAdapter`, `CodexAppServerAdapter`, `ClaudeStreamJsonAdapter`, `AgyStreamJsonAdapter`, or `CursorStreamJsonAdapter`).
+- `HarnessRegistry.openLoginTerminal(harnessId)`: Verifies `vscode.workspace.isTrusted` for external CLIs, safely quotes each command/arg token via `quoteShellToken()`, opens a VS Code terminal titled `"Zolari Login: <displayName>"`, and executes the quoted login command.
 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
@@ -104,7 +104,7 @@ Layer 1: BUILTIN_HARNESS_PRESETS (8 presets)
 - **VS Code APIs & Contributions:** `vscode.workspace.getConfiguration('zolari').inspect('harnesses')`, `vscode.workspace.isTrusted`, `vscode.workspace.workspaceFolders`, `vscode.window.showWarningMessage` (`{ modal: true }`), `vscode.window.createTerminal`.
 - **Subprocesses & External I/O:** Reads `<workspaceRoot>/.zolari/harnesses.json` via `fs/promises.readFile`; delegates CLI `--version` probes and process spawning to instantiated adapters; runs interactive CLI login commands in a VS Code integrated terminal.
 - **State & Storage:** Persists approved workspace command SHA-256 hashes in `context.globalState` under `HARNESS_CONFIG.TRUSTED_COMMAND_HASHES_KEY` (`'zolari.harness.trustedCommandHashes'`); holds `resolvedConfigs` and `cachedProbes` in memory.
-- **Workspace Trust & Approvals:** Strictly gated by `vscode.workspace.isTrusted` for reading `.zolari/harnesses.json` and spawning workspace-sourced configs; requires one-time modal `'Allow'` confirmation per unique `{ id, command, args, env }` SHA-256 fingerprint before spawning a workspace-defined harness.
+- **Workspace Trust & Approvals:** Blocks spawning external CLI harnesses (`protocol !== 'vscode-lm'`) and launching external CLI login terminals when `!vscode.workspace.isTrusted`; strictly gates reading `.zolari/harnesses.json`; requires one-time modal `'Allow'` confirmation per unique `{ id, command, args, env }` SHA-256 fingerprint before spawning a workspace-defined harness.
 
 ## Configuration
 | Setting | Type | Default | Read by |

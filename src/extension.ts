@@ -12,12 +12,33 @@ import {
 } from './harness';
 import { BookmarkStore } from './stateStore/bookmarkStore';
 import { ConversationStore } from './stateStore/conversationStore';
+import { WorkspaceStorageService } from './stateStore/storage';
 import { registerLauncher } from './ui/launcher';
-import { openSidePanel, registerSidePanel } from './ui/sidePanel';
+import { openSidePanel, registerSidePanel, type ZolariSidePanelProvider } from './ui/sidePanel';
 import { flushLogger, getLogDirectoryPath, initLogger, logger } from './utils/logger/logger';
 
 let activeHarnessSessionManager: HarnessSessionManager | undefined;
 let activeBookmarkStore: BookmarkStore | undefined;
+let activeConversationStore: ConversationStore | undefined;
+let activeWorkspaceStorageService: WorkspaceStorageService | undefined;
+let activeSidePanelProvider: ZolariSidePanelProvider | undefined;
+
+/** Awaits a promise with a hard upper timeout bound so VS Code deactivation never hangs. */
+async function raceWithTimeout(task: Promise<unknown>, timeoutMs: number): Promise<void> {
+	let timer: NodeJS.Timeout | undefined;
+	try {
+		await Promise.race([
+			task,
+			new Promise<void>((resolve) => {
+				timer = setTimeout(resolve, Math.max(0, timeoutMs));
+			}),
+		]);
+	} finally {
+		if (timer) {
+			clearTimeout(timer);
+		}
+	}
+}
 
 /**
  * Bootstraps the Zolari extension when VS Code activates it for the first time.
@@ -36,9 +57,12 @@ export function activate(context: vscode.ExtensionContext) {
 	logger.info(LOG_SCOPES.EXTENSION, 'Zolari extension activated');
 
 	const harnessDiagnostics = new HarnessDiagnosticsChannel();
+	const workspaceStorageService = new WorkspaceStorageService(context);
+	activeWorkspaceStorageService = workspaceStorageService;
 	const bookmarkStore = new BookmarkStore(context);
-	const conversationStore = new ConversationStore(context);
+	const conversationStore = new ConversationStore(context, workspaceStorageService);
 	activeBookmarkStore = bookmarkStore;
+	activeConversationStore = conversationStore;
 	const harnessRegistry = new HarnessRegistry(context, harnessDiagnostics);
 	const harnessSessionManager = new HarnessSessionManager(
 		harnessRegistry,
@@ -47,19 +71,16 @@ export function activate(context: vscode.ExtensionContext) {
 	);
 	activeHarnessSessionManager = harnessSessionManager;
 
-	context.subscriptions.push(
-		harnessDiagnostics,
-		new vscode.Disposable(() => {
-			void harnessSessionManager.dispose();
-		})
-	);
+	context.subscriptions.push(harnessDiagnostics, workspaceStorageService);
 
 	const sidePanelProvider = registerSidePanel(context, {
 		bookmarkStore,
 		conversationStore,
 		harnessRegistry,
 		harnessSessionManager,
+		workspaceStorageService,
 	});
+	activeSidePanelProvider = sidePanelProvider;
 
 	// Start local 127.0.0.1 HTTP MCP server exposing Zolari Bookmarks & VS Code Diagnostics.
 	const ideMcpServer = new ZolariIdeMcpServer({
@@ -73,6 +94,11 @@ export function activate(context: vscode.ExtensionContext) {
 	harnessSessionManager.setMcpServerProvider(() => ideMcpServer.getMcpServerConfig());
 	void ideMcpServer.start().catch((error: unknown) => {
 		harnessDiagnostics.warn('mcp', 'Failed to start Zolari IDE HTTP MCP server', error);
+	});
+
+	// Initialize workspace storage root and workspace.json without blocking activation.
+	void workspaceStorageService.initialize().catch((error: unknown) => {
+		logger.error(LOG_SCOPES.EXTENSION, 'Failed to initialize WorkspaceStorageService', error);
 	});
 
 	// Load persisted bookmarks from disk and sync the side panel without blocking activation.
@@ -177,19 +203,50 @@ export function activate(context: vscode.ExtensionContext) {
 	registerLauncher(context);
 }
 
-/** Flushes pending bookmark writes, terminates active harness child processes, and flushes buffered logs cleanly when VS Code deactivates Zolari. */
+/**
+ * Executes Zolari's strict 3-phase `< 3,500 ms` shutdown sequence when VS Code deactivates:
+ * 1. Synchronous state freeze & signal (0 ms): flush active deltas, mark streaming turns `'interrupted'`,
+ *    cancel debounce timers, and issue non-blocking CLI child process termination.
+ * 2. Parallel bounded disk flush (`2,200 ms` cap): flush conversations, bookmarks, and storage locks in `shutdownMode`.
+ * 3. Process exit grace & log flush (`600 ms` cap): await child exit and flush structured logs.
+ */
 export async function deactivate(): Promise<void> {
-	const tasks: Promise<void>[] = [];
-	if (activeBookmarkStore) {
-		const store = activeBookmarkStore;
-		activeBookmarkStore = undefined;
-		tasks.push(store.flush());
+	const sessionManager = activeHarnessSessionManager;
+	const sidePanelProvider = activeSidePanelProvider;
+	const conversationStore = activeConversationStore;
+	const bookmarkStore = activeBookmarkStore;
+	const storageService = activeWorkspaceStorageService;
+
+	activeHarnessSessionManager = undefined;
+	activeSidePanelProvider = undefined;
+	activeConversationStore = undefined;
+	activeBookmarkStore = undefined;
+	activeWorkspaceStorageService = undefined;
+
+	// Phase 1: Synchronous state freeze & non-blocking process kill.
+	sessionManager?.prepareShutdownSync();
+	sidePanelProvider?.flushPersistenceSync();
+
+	// Phase 2: Parallel bounded disk flush (2,200 ms cap).
+	const flushTasks: Promise<unknown>[] = [];
+	if (conversationStore) {
+		flushTasks.push(conversationStore.flush({ shutdownMode: true }));
 	}
-	if (activeHarnessSessionManager) {
-		const manager = activeHarnessSessionManager;
-		activeHarnessSessionManager = undefined;
-		tasks.push(manager.dispose());
+	if (bookmarkStore) {
+		flushTasks.push(bookmarkStore.flush());
 	}
-	await Promise.all(tasks);
-	await flushLogger();
+	if (storageService) {
+		flushTasks.push(storageService.flush({ shutdownMode: true }));
+	}
+	if (flushTasks.length > 0) {
+		await raceWithTimeout(Promise.allSettled(flushTasks), 2_200);
+	}
+
+	// Phase 3: Process exit grace & log flush (600 ms cap).
+	const exitTasks: Promise<unknown>[] = [flushLogger()];
+	if (sessionManager) {
+		exitTasks.push(sessionManager.awaitProcessExit(500));
+	}
+	await raceWithTimeout(Promise.allSettled(exitTasks), 600);
+	conversationStore?.dispose();
 }

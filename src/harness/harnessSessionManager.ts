@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { HARNESS_CONFIG, LOG_SCOPES } from '../constants';
+import { formatToolPayloadPreview } from '../stateStore/conversationSerializer';
 import type { ConversationStore } from '../stateStore/conversationStore';
 import type {
 	MessageStore,
@@ -45,6 +46,8 @@ interface ActiveTurnContext {
 	toolCalls: Map<string, ToolCallRecord>;
 	startedAt: number;
 	firstTokenAt?: number;
+	thinkingStartedAt?: number;
+	thinkingDurationMs?: number;
 }
 
 /** Pending coalesced text/thought delta buffers for a conversation turn. */
@@ -85,6 +88,8 @@ export class HarnessSessionManager {
 	private readonly eventEmitter = new vscode.EventEmitter<NormalizedHarnessEvent>();
 	private readonly arenaRunner: ArenaRunner;
 	private mcpServerProvider?: () => HarnessMcpServerConfig | undefined;
+	private shutdownDisposePromises: Promise<unknown>[] = [];
+	private disposePromise?: Promise<void>;
 
 	/** Creates a session manager coordinating registry discovery and persisted conversations. */
 	public constructor(
@@ -444,14 +449,82 @@ export class HarnessSessionManager {
 		});
 	}
 
+	/** Synchronously flushes any buffered text/thought deltas for a conversation to `MessageStore`. */
+	public flushActiveDeltaBuffer(conversationId: string): void {
+		const pooled = this.pool.get(conversationId);
+		if (pooled) {
+			this.flushDeltaBuffer(pooled);
+		}
+	}
+
+	/**
+	 * Phase 1 synchronous shutdown freeze: flushes all active delta buffers, marks every
+	 * in-flight streaming turn `'interrupted'` (`interruptedReason: 'extension_host_restarted'`)
+	 * with in-progress tool calls marked `'failed'`, clears timers, and issues non-blocking
+	 * child process disposal without awaiting RPC turn-cancel waits.
+	 */
+	public prepareShutdownSync(): void {
+		const entries = [...this.pool.values()];
+		this.pool.clear();
+		for (const pooled of entries) {
+			this.flushDeltaBuffer(pooled);
+			this.finalizeInterruptedTurnSync(pooled, 'shutdown');
+			if (pooled.idleTimer) {
+				clearTimeout(pooled.idleTimer);
+				pooled.idleTimer = undefined;
+			}
+			pooled.subscription.dispose();
+			this.shutdownDisposePromises.push(
+				Promise.resolve()
+					.then(() => pooled.adapter.dispose())
+					.catch(() => undefined)
+			);
+		}
+		this.shutdownDisposePromises.push(
+			Promise.resolve()
+				.then(() => this.arenaRunner.dispose())
+				.catch(() => undefined)
+		);
+		this.pendingHandoffs.clear();
+	}
+
+	/**
+	 * Phase 3 bounded wait for child processes initiated by {@link prepareShutdownSync} to exit,
+	 * capping total wait time at `timeoutMs`.
+	 */
+	public async awaitProcessExit(timeoutMs = 500): Promise<void> {
+		const pending = this.shutdownDisposePromises;
+		this.shutdownDisposePromises = [];
+		if (pending.length === 0) {
+			return;
+		}
+		let timer: NodeJS.Timeout | undefined;
+		try {
+			await Promise.race([
+				Promise.allSettled(pending),
+				new Promise<void>((resolve) => {
+					timer = setTimeout(resolve, Math.max(0, timeoutMs));
+				}),
+			]);
+		} finally {
+			if (timer) {
+				clearTimeout(timer);
+			}
+		}
+	}
+
 	/** Disposes a single pooled conversation session and clears its timers and delta buffers. */
-	public async disposeConversationSession(conversationId: string): Promise<void> {
+	public async disposeConversationSession(
+		conversationId: string,
+		reason: 'shutdown' | 'idle' | 'switch' = 'switch'
+	): Promise<void> {
 		const pooled = this.pool.get(conversationId);
 		if (!pooled) {
 			return;
 		}
 		this.pool.delete(conversationId);
 		this.flushDeltaBuffer(pooled);
+		this.finalizeInterruptedTurnSync(pooled, reason);
 		if (pooled.idleTimer) {
 			clearTimeout(pooled.idleTimer);
 			pooled.idleTimer = undefined;
@@ -460,13 +533,69 @@ export class HarnessSessionManager {
 		await pooled.adapter.dispose();
 	}
 
-	/** Terminates every active child process and releases all resources on extension shutdown. */
-	public async dispose(): Promise<void> {
-		const ids = [...this.pool.keys()];
-		await Promise.all(ids.map((id) => this.disposeConversationSession(id)));
-		await this.arenaRunner.dispose();
-		this.pendingHandoffs.clear();
-		this.eventEmitter.dispose();
+	/** Single-flight disposal terminating every active child process and releasing all resources. */
+	public dispose(): Promise<void> {
+		if (!this.disposePromise) {
+			this.disposePromise = (async () => {
+				this.prepareShutdownSync();
+				await this.awaitProcessExit(500);
+				this.eventEmitter.dispose();
+			})();
+		}
+		return this.disposePromise;
+	}
+
+	/** Synchronously marks an active streaming turn as `'interrupted'` before tearing down its adapter. */
+	private finalizeInterruptedTurnSync(
+		pooled: PooledConversationSession,
+		reason: 'shutdown' | 'idle' | 'switch'
+	): void {
+		const activeTurn = pooled.activeTurn;
+		pooled.activeTurn = undefined;
+		if (!activeTurn?.messageStore || !activeTurn.messageId) {
+			return;
+		}
+		const msg = activeTurn.messageStore.getMessageById(activeTurn.messageId);
+		if (!msg || msg.status !== 'streaming') {
+			return;
+		}
+		if (activeTurn.toolCalls.size > 0) {
+			const updatedTools: ToolCallRecord[] = [];
+			for (const call of activeTurn.toolCalls.values()) {
+				updatedTools.push(
+					call.status === 'pending' || call.status === 'running'
+						? { ...call, status: 'failed' }
+						: { ...call }
+				);
+			}
+			activeTurn.messageStore.updateMessageTurnState(activeTurn.messageId, {
+				toolCalls: updatedTools,
+			});
+		}
+		const completedAt = Date.now();
+		const durationMs = Math.max(0, completedAt - activeTurn.startedAt);
+		const firstTokenMs =
+			activeTurn.firstTokenAt !== undefined
+				? Math.max(0, activeTurn.firstTokenAt - activeTurn.startedAt)
+				: undefined;
+		const thinkingDurationMs =
+			activeTurn.thinkingDurationMs ??
+			(activeTurn.thinkingStartedAt !== undefined
+				? Math.max(0, completedAt - activeTurn.thinkingStartedAt)
+				: undefined);
+		activeTurn.messageStore.finalizeMessage(
+			activeTurn.messageId,
+			'interrupted',
+			'Response interrupted before completion.',
+			{
+				completedAt,
+				durationMs,
+				firstTokenMs,
+				thinkingDurationMs,
+				interruptedReason:
+					reason === 'shutdown' ? 'extension_host_restarted' : 'session_disposed',
+			}
+		);
 	}
 
 	/** Selects the first available discovered harness ID when no explicit harness is requested. */
@@ -495,7 +624,7 @@ export class HarnessSessionManager {
 			this.diagnostics.info(pooled.harnessId, 'Evicting idle harness session', {
 				conversationId: pooled.conversationId,
 			});
-			void this.disposeConversationSession(pooled.conversationId);
+			void this.disposeConversationSession(pooled.conversationId, 'idle');
 		}, idleTimeoutMs);
 	}
 
@@ -533,12 +662,14 @@ export class HarnessSessionManager {
 					planSteps: event.steps,
 				});
 			} else if (event.type === 'tool.started') {
+				const inputPreview = formatToolPayloadPreview(event.input);
 				activeTurn.toolCalls.set(event.toolCallId, {
 					toolCallId: event.toolCallId,
 					kind: event.kind,
 					title: event.title,
 					status: event.status,
 					input: event.input,
+					...(inputPreview !== undefined ? { inputPreview } : {}),
 					locations: event.locations,
 				});
 				activeTurn.messageStore.updateMessageTurnState(activeTurn.messageId, {
@@ -547,6 +678,14 @@ export class HarnessSessionManager {
 			} else if (event.type === 'tool.updated') {
 				const existing = activeTurn.toolCalls.get(event.toolCallId);
 				if (existing) {
+					const inputPreview =
+						event.input !== undefined
+							? formatToolPayloadPreview(event.input)
+							: existing.inputPreview;
+					const outputPreview =
+						event.output !== undefined
+							? formatToolPayloadPreview(event.output)
+							: existing.outputPreview;
 					activeTurn.toolCalls.set(event.toolCallId, {
 						...existing,
 						...(event.kind ? { kind: event.kind } : {}),
@@ -554,6 +693,8 @@ export class HarnessSessionManager {
 						...(event.status ? { status: event.status } : {}),
 						...(event.input !== undefined ? { input: event.input } : {}),
 						...(event.output !== undefined ? { output: event.output } : {}),
+						...(inputPreview !== undefined ? { inputPreview } : {}),
+						...(outputPreview !== undefined ? { outputPreview } : {}),
 						...(event.locations ? { locations: event.locations } : {}),
 					});
 					activeTurn.messageStore.updateMessageTurnState(activeTurn.messageId, {
@@ -563,10 +704,15 @@ export class HarnessSessionManager {
 			} else if (event.type === 'tool.completed') {
 				const existing = activeTurn.toolCalls.get(event.toolCallId);
 				if (existing) {
+					const outputPreview =
+						event.output !== undefined
+							? formatToolPayloadPreview(event.output)
+							: existing.outputPreview;
 					activeTurn.toolCalls.set(event.toolCallId, {
 						...existing,
 						status: event.status,
 						...(event.output !== undefined ? { output: event.output } : {}),
+						...(outputPreview !== undefined ? { outputPreview } : {}),
 						...(event.locations ? { locations: event.locations } : {}),
 					});
 					activeTurn.messageStore.updateMessageTurnState(activeTurn.messageId, {
@@ -580,10 +726,21 @@ export class HarnessSessionManager {
 						...existing,
 						diff: event.diff,
 					});
-					activeTurn.messageStore.updateMessageTurnState(activeTurn.messageId, {
-						toolCalls: [...activeTurn.toolCalls.values()],
+				} else {
+					// Synthesize an 'edit' ToolCallRecord for orphan diff events so reload "View Diff" always works.
+					const fileLabel = event.diff.filePath.split(/[/\\]/).pop() || event.diff.filePath;
+					activeTurn.toolCalls.set(event.toolCallId, {
+						toolCallId: event.toolCallId,
+						kind: 'edit',
+						title: `Edit ${fileLabel}`,
+						status: event.type === 'diff.applied' ? 'completed' : 'running',
+						locations: [{ path: event.diff.filePath }],
+						diff: event.diff,
 					});
 				}
+				activeTurn.messageStore.updateMessageTurnState(activeTurn.messageId, {
+					toolCalls: [...activeTurn.toolCalls.values()],
+				});
 			} else if (event.type === 'usage.updated') {
 				const incoming = event.usage.turnUsage ?? event.usage.cumulativeUsage;
 				const existingUsage = activeTurn.messageStore.getMessageById(
@@ -633,13 +790,17 @@ export class HarnessSessionManager {
 					activeTurn.firstTokenAt !== undefined
 						? Math.max(0, activeTurn.firstTokenAt - activeTurn.startedAt)
 						: undefined;
+				const thinkingDurationMs =
+					activeTurn.thinkingDurationMs ??
+					(activeTurn.thinkingStartedAt !== undefined
+						? Math.max(0, completedAt - activeTurn.thinkingStartedAt)
+						: undefined);
 				finalizedMessage = activeTurn.messageStore.finalizeMessage(
 					activeTurn.messageId,
 					finalStatus,
 					event.error,
-					{ completedAt, durationMs, firstTokenMs }
+					{ completedAt, durationMs, firstTokenMs, thinkingDurationMs }
 				);
-				void this.conversationStore.upsertMessage(pooled.conversationId, finalizedMessage);
 			}
 			logger.info(LOG_SCOPES.HARNESS, `[${pooled.harnessId}] Harness -> turn.completed`, () =>
 				redactPayload({
@@ -663,12 +824,11 @@ export class HarnessSessionManager {
 
 		if (event.type === 'harness.error' && event.fatal) {
 			if (pooled.activeTurn?.messageStore && pooled.activeTurn.messageId) {
-				const finalized = pooled.activeTurn.messageStore.finalizeMessage(
+				pooled.activeTurn.messageStore.finalizeMessage(
 					pooled.activeTurn.messageId,
 					'error',
 					event.message
 				);
-				void this.conversationStore.upsertMessage(pooled.conversationId, finalized);
 			}
 			pooled.activeTurn = undefined;
 			void this.disposeConversationSession(pooled.conversationId);
@@ -695,8 +855,24 @@ export class HarnessSessionManager {
 			};
 		}
 
-		if (event.delta && pooled.activeTurn && pooled.activeTurn.firstTokenAt === undefined) {
-			pooled.activeTurn.firstTokenAt = Date.now();
+		if (event.delta && pooled.activeTurn) {
+			const now = Date.now();
+			if (pooled.activeTurn.firstTokenAt === undefined) {
+				pooled.activeTurn.firstTokenAt = now;
+			}
+			if (event.type === 'assistant.thought.delta') {
+				if (pooled.activeTurn.thinkingStartedAt === undefined) {
+					pooled.activeTurn.thinkingStartedAt = now;
+				}
+			} else if (
+				pooled.activeTurn.thinkingStartedAt !== undefined &&
+				pooled.activeTurn.thinkingDurationMs === undefined
+			) {
+				pooled.activeTurn.thinkingDurationMs = Math.max(
+					0,
+					now - pooled.activeTurn.thinkingStartedAt
+				);
+			}
 		}
 
 		if (event.type === 'assistant.thought.delta') {

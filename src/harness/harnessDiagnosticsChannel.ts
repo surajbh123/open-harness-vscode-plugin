@@ -1,66 +1,9 @@
 import type * as vscode from 'vscode';
 import { LOG_SCOPES } from '../constants';
 import { logger, showLoggerOutput } from '../utils/logger/logger';
+import { redactPayload, redactSecrets } from '../utils/security/secretRedactor';
 
-/** Regex patterns used to scrub tokens, API keys, and credentials from diagnostic logs. */
-const SECRET_PATTERNS: ReadonlyArray<{ pattern: RegExp; replacement: string }> = [
-	{
-		pattern: /(Bearer\s+)[A-Za-z0-9._~+/-]+=*/gi,
-		replacement: '$1[REDACTED]',
-	},
-	{
-		pattern: /\b(sk-[A-Za-z0-9_-]{12,}|AIza[0-9A-Za-z_-]{20,}|gh[pou]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{12,}|AKIA[0-9A-Z]{16})\b/g,
-		replacement: '[REDACTED_KEY]',
-	},
-	{
-		pattern: /("(?:api_?key|access_?token|refresh_?token|auth_?token|authorization|password|secret|csrf_?token)"\s*:\s*")([^"]+)(")/gi,
-		replacement: '$1[REDACTED]$3',
-	},
-	{
-		pattern: /(\b(?:API_KEY|ACCESS_TOKEN|REFRESH_TOKEN|AUTH_TOKEN|OPENAI_API_KEY|ANTHROPIC_API_KEY|GEMINI_API_KEY|GITHUB_TOKEN|ANTIGRAVITY_CSRF_TOKEN)=)([^\s'"]+)/gi,
-		replacement: '$1[REDACTED]',
-	},
-];
-
-/** Regex pattern matching large inline base64 image data URIs so logs stay compact. */
-const BASE64_DATA_URI_PATTERN = /(data:[^;,\s"]+;base64,)([A-Za-z0-9+/=]{128,})/g;
-
-/** Redacts known bearer tokens, API keys, and credential assignments from a log string. */
-export function redactSecrets(input: string): string {
-	let output = input;
-	for (const { pattern, replacement } of SECRET_PATTERNS) {
-		output = output.replace(pattern, replacement);
-	}
-	return output;
-}
-
-/**
- * Redacts secrets and collapses large base64 data URIs inside an arbitrary JSON-serializable
- * payload for safe structured logging. Falls back to a redacted string when serialization fails.
- */
-export function redactPayload(payload: unknown): unknown {
-	if (payload === undefined || payload === null) {
-		return payload;
-	}
-	if (payload instanceof Error) {
-		return redactSecrets(payload.stack ?? payload.message);
-	}
-	if (typeof payload === 'string') {
-		return redactSecrets(payload).replace(
-			BASE64_DATA_URI_PATTERN,
-			(_match, prefix: string, data: string) => `${prefix}[BASE64:${data.length} chars]`
-		);
-	}
-	try {
-		const sanitizedJson = redactSecrets(JSON.stringify(payload)).replace(
-			BASE64_DATA_URI_PATTERN,
-			(_match, prefix: string, data: string) => `${prefix}[BASE64:${data.length} chars]`
-		);
-		return JSON.parse(sanitizedJson) as unknown;
-	} catch {
-		return redactSecrets(String(payload));
-	}
-}
+export { redactPayload, redactSecrets };
 
 /**
  * Secret-redacting harness diagnostics facade over Zolari's unified {@link logger}.

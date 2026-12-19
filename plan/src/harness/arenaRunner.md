@@ -76,7 +76,7 @@ HarnessSessionManager.runArenaCompare(options) --> ArenaRunner.runComparison()
 | `.onEvent` | `(listener: (event: ArenaProgressEvent) => void) -> vscode.Disposable` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.onArenaEvent()`) |
 | `.runComparison` | `(options: ArenaRunOptions) -> Promise<ArenaRunResult>` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.runArenaCompare()`) |
 | `.cancelAll` | `() -> Promise<void>` | _internal / unused_ |
-| `.dispose` | `() -> Promise<void>` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.dispose()`) |
+| `.dispose` | `() -> Promise<void>` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.prepareShutdownSync()`) |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries

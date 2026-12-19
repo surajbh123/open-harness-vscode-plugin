@@ -29,14 +29,16 @@ depends_on:
   - src/ui/sidePanel/context/index.ts
   - src/ui/sidePanel/harnessMessageHandler.ts
   - src/utils/logger/logger.ts
+  - src/utils/security/secretRedactor.ts
 type_depends_on:
   - src/harness/index.ts
   - src/stateStore/conversationStore.ts
+  - src/stateStore/storage/index.ts
 used_by_count: 2
 used_by:
   - src/extension.ts
   - src/ui/sidePanel/index.ts
-doc_hash: eb503cc2a269
+doc_hash: baaedc249bbc
 ---
 
 # `src/ui/sidePanel/sidePanelProvider.ts`
@@ -57,8 +59,9 @@ Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI insid
 
 ## Public Contract & References
 ### Behaviour & Side Effects
-- `ZolariSidePanelProvider.constructor(...)`: Initializes all session stores (with sensible default instances), creates `WorkspaceIndex`, and conditionally constructs `HarnessMessageHandler` when `harnessServices` is supplied.
-- `ZolariSidePanelProvider.resolveWebviewView(webviewView)`: Sets `enableScripts: true` and `localResourceRoots: [this.extensionUri]`, assigns the nonce-CSP HTML shell embedding `topBar`, `bookmarks`, `harnessOutput` styles, `mermaid` styles/bootstrap script, and `promptInput` styles/markup/scripts, subscribes `onDidReceiveMessage`, and registers `onDidDispose` cleanup.
+- `ZolariSidePanelProvider.constructor(...)`: Initializes all session stores (with sensible default instances), creates `WorkspaceIndex`, and conditionally constructs `HarnessMessageHandler` when `harnessServices` is supplied (passing `workspaceStorageService` and `getWebview`).
+- `ZolariSidePanelProvider.flushPersistenceSync()`: Synchronously cancels pending checkpoint/enrichment timers in `HarnessMessageHandler` and queues their latest snapshots for shutdown flush.
+- `ZolariSidePanelProvider.resolveWebviewView(webviewView)`: Sets `enableScripts: true` and least-privilege `localResourceRoots: [this.extensionUri, ...(attachmentsRoot ? [attachmentsRoot] : [])]` (never `storageUri`), assigns the nonce-CSP HTML shell embedding `topBar`, `bookmarks`, `harnessOutput` styles, `mermaid` styles/bootstrap script, and `promptInput` styles/markup/scripts, subscribes `onDidReceiveMessage`, and registers `onDidDispose` cleanup. On webview `ready`, chains `postAttachedContextSync()` and `postChatSelectionsSync()` after `harnessMessageHandler.syncToWebview()` resolves.
 - `ZolariSidePanelProvider.addLineChunksToContext(chunks, focusChatTab = true)` / `syncChatSelections(focusChatTab = true)`: Bridges editor or bookmark `SelectedLineChunk` items into `ContextStore` (converting paths via `toWorkspaceRelativePath`), optionally switches top bar to Chat (`bookmarksMode: 'hidden'`), and posts both `syncAttachedContext` and `syncChatSelections`.
 - `ZolariSidePanelProvider.syncBookmarks(focusBookmarksTab = true)`: Opens Bookmarks (`'split'` unless already `'full'`) and posts `syncBookmarks` with active bookmarks, trash, categories, and `activeCategoryId`.
 - `ZolariSidePanelProvider.updatePromptInputConfig` / `updateTopBarConfig` / `updateBookmarksConfig` / `setTopBarActiveItem`: Mutate host declarative config state and immediately sync the change to the active webview.
@@ -69,8 +72,9 @@ Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI insid
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `SidePanelHarnessServices` | interface | `src/ui/sidePanel/index.ts` |
-| `ZolariSidePanelProvider` | class (implements `vscode.WebviewViewProvider`) | `src/ui/sidePanel/index.ts` (`module`, `registerSidePanel()`) |
+| `ZolariSidePanelProvider` | class (implements `vscode.WebviewViewProvider`) | `src/extension.ts`; `src/ui/sidePanel/index.ts` (`module`, `registerSidePanel()`) |
 | `.constructor` | `(9 params)` | *constructed via `ZolariSidePanelProvider`* |
+| `.flushPersistenceSync` | `() -> void` | `src/extension.ts` (`deactivate()`) |
 | `.dispose` | `() -> void` | _internal / unused_ |
 | `.notifyHarnessDiscoveryReady` | `() -> void` | `src/extension.ts` (`activate()`) |
 | `.getMessageStore` | `() -> MessageStore` | _internal / unused_ |
@@ -106,9 +110,11 @@ Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI insid
   - `src/ui/sidePanel/context/index.ts` — `handleContextWebviewMessage`, `openFileInEditor`, `openSelectionInEditor`, `toWorkspaceRelativePath`, `WorkspaceIndex`
   - `src/ui/sidePanel/harnessMessageHandler.ts` — `HarnessMessageHandler`
   - `src/utils/logger/logger.ts` — `logger`
+  - `src/utils/security/secretRedactor.ts` — `redactPayload`
 - **Internal type-only dependencies:**
   - `src/harness/index.ts` — `HarnessRegistry`, `HarnessSessionManager`
   - `src/stateStore/conversationStore.ts` — `ConversationStore`
+  - `src/stateStore/storage/index.ts` — `WorkspaceStorageService`
 - **External packages:** `crypto`, `vscode`
 <!-- AUTO:DEPS:END -->
 
@@ -139,13 +145,13 @@ Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI insid
 ## Error Handling
 - **Throws:** Never throws out of `handleWebviewMessage()`; malformed messages missing string `type` are dropped immediately.
 - **Surfaces to user:** Delegates error UI presentation to `HarnessMessageHandler`, `handleContextWebviewMessage`, and `handleBookmarksWebviewMessage`.
-- **Logging:** Uses `logger` under `LOG_SCOPES.SIDE_PANEL` with lazy `() => ...` payload callbacks (so summarizers are skipped when logging is inactive): logs `info` on view resolve and stored `sendMessage` submissions (including base64-free attached context summaries), and `debug` on disposal, toolbar/option actions, all inbound `Webview -> Host (<type>)` messages (with `attachImageData.base64Data` collapsed to `base64Length`), and all outbound `Host -> Webview (<type>)` messages (summarizing bulk sync snapshots while preserving live turn payloads).
+- **Logging:** Uses `logger` under `LOG_SCOPES.SIDE_PANEL` with lazy `() => ...` payload callbacks wrapped in `redactPayload()` (so secrets are scrubbed and summarizers are skipped when logging is inactive): logs `info` on view resolve and stored `sendMessage` submissions (including base64-free attached context summaries), and `debug` on disposal, toolbar/option actions, all inbound `Webview -> Host (<type>)` messages (with `attachImageData.base64Data` collapsed to `base64Length`), and all outbound `Host -> Webview (<type>)` messages.
 
 ## Security
 - **Webview hardening:**
   - Enforces strict Content Security Policy: `default-src 'none'; img-src ${webview.cspSource} data:; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';`.
   - Generates a fresh 128-bit cryptographic hex nonce (`crypto.randomBytes(16).toString('hex')`) on every `getHtmlForWebview()` call.
-  - Restricts `localResourceRoots` strictly to `[this.extensionUri]`.
+  - Restricts `localResourceRoots` strictly to `[this.extensionUri, ...(attachmentsRoot ? [attachmentsRoot] : [])]` (never `storageUri`, transcripts, or logs).
 - **Untrusted input:** Validates message envelope (`message && typeof message.type === 'string'`) and trims `sendMessage.text` before persistence.
 
 ## Design Decisions (Why)

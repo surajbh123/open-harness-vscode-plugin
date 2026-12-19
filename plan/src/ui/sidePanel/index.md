@@ -63,11 +63,12 @@ depends_on:
 type_depends_on:
   - src/harness/index.ts
   - src/stateStore/conversationStore.ts
+  - src/stateStore/storage/index.ts
 used_by_count: 2
 used_by:
   - src/extension.ts
   - src/ui/launcher/index.ts
-doc_hash: 0f84c8be9ff9
+doc_hash: 72e281a7e5d1
 ---
 
 # `src/ui/sidePanel/index.ts`
@@ -78,7 +79,7 @@ Entry point and lifecycle manager for the Zolari Secondary Side Bar view (`regis
 
 ## Public Contract & References
 ### Behaviour & Side Effects
-- `registerSidePanel(context, options?)`: Creates a session-scoped `MessageStore`, defaults `bookmarkStore` to `options.bookmarkStore ?? new BookmarkStore(context)`, builds `SidePanelHarnessServices` (attaching `storageUri: context.storageUri`) only when all three of `conversationStore`, `harnessRegistry`, and `harnessSessionManager` are provided, instantiates `ZolariSidePanelProvider`, registers it via `vscode.window.registerWebviewViewProvider(SIDE_PANEL_VIEW_ID, provider, { webviewOptions: { retainContextWhenHidden: true } })`, tracks `activeSidePanelProvider`, and pushes the registration, `provider`, and cleanup disposable onto `context.subscriptions`.
+- `registerSidePanel(context, options?)`: Creates a session-scoped `MessageStore`, defaults `bookmarkStore` to `options.bookmarkStore ?? new BookmarkStore(context)`, builds `SidePanelHarnessServices` (attaching `workspaceStorageService` and `storageUri: context.storageUri`) only when all three of `conversationStore`, `harnessRegistry`, and `harnessSessionManager` are provided, instantiates `ZolariSidePanelProvider`, registers it via `vscode.window.registerWebviewViewProvider(SIDE_PANEL_VIEW_ID, provider, { webviewOptions: { retainContextWhenHidden: true } })`, tracks `activeSidePanelProvider`, and pushes the registration, `provider`, and cleanup disposable onto `context.subscriptions`.
 - `openSidePanel()` / `closeSidePanel()`: Execute VS Code built-in focus/close commands (`SIDE_PANEL_FOCUS_COMMAND` / `SIDE_PANEL_CLOSE_COMMAND`) via `vscode.commands.executeCommand`.
 - `toggleSidePanel()`: Checks `activeSidePanelProvider?.isVisible()`; closes the Secondary Side Bar when visible, otherwise opens and focuses the Zolari view.
 
@@ -122,6 +123,7 @@ Entry point and lifecycle manager for the Zolari Secondary Side Bar view (`regis
 - **Internal type-only dependencies:**
   - `src/harness/index.ts` — `HarnessRegistry`, `HarnessSessionManager`
   - `src/stateStore/conversationStore.ts` — `ConversationStore`
+  - `src/stateStore/storage/index.ts` — `WorkspaceStorageService`
 - **External packages:** `vscode`
 <!-- AUTO:DEPS:END -->
 

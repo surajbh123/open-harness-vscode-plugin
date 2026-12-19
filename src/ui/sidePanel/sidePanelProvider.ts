@@ -7,7 +7,9 @@ import { ContextStore, type ContextReference } from '../../stateStore/context';
 import type { ConversationStore } from '../../stateStore/conversationStore';
 import { LineStore, SelectedLineChunk } from '../../stateStore/lineStore';
 import { MessageStore } from '../../stateStore/messageStore';
+import type { WorkspaceStorageService } from '../../stateStore/storage';
 import { logger } from '../../utils/logger/logger';
+import { redactPayload } from '../../utils/security/secretRedactor';
 import { handleBookmarksWebviewMessage } from './bookmarksMessageHandler';
 import { HarnessMessageHandler } from './harnessMessageHandler';
 import {
@@ -97,7 +99,7 @@ function summarizeContextRefForDevLog(item: ContextReference): Record<string, un
 	};
 }
 
-/** Summarizes an inbound webview-to-host message for dev logging without dumping raw base64 blobs. */
+/** Summarizes an inbound webview-to-host message for dev logging with secret redaction and without raw base64 blobs. */
 function summarizeWebviewMessageForDevLog(message: SidePanelWebviewToExtensionMessage): unknown {
 	if (message.type === 'attachImageData') {
 		return {
@@ -109,7 +111,7 @@ function summarizeWebviewMessageForDevLog(message: SidePanelWebviewToExtensionMe
 			height: message.height,
 		};
 	}
-	return message;
+	return redactPayload(message);
 }
 
 /** Summarizes an outbound host-to-webview message for dev logging while preserving live turn payloads. */
@@ -155,7 +157,7 @@ function summarizeHostMessageForDevLog(message: SidePanelExtensionToWebviewMessa
 				isRefreshingHarnesses: message.isRefreshingHarnesses,
 			};
 		case 'messageAdded':
-			return {
+			return redactPayload({
 				type: message.type,
 				id: message.message.id,
 				role: message.message.role,
@@ -166,9 +168,9 @@ function summarizeHostMessageForDevLog(message: SidePanelExtensionToWebviewMessa
 				attachedContextCount: message.message.attachedContext?.length ?? 0,
 				toolCallCount: message.message.toolCalls?.length ?? 0,
 				errorMessage: message.message.errorMessage,
-			};
+			});
 		case 'turnCompleted':
-			return {
+			return redactPayload({
 				type: message.type,
 				messageId: message.messageId,
 				turnId: message.turnId,
@@ -178,9 +180,9 @@ function summarizeHostMessageForDevLog(message: SidePanelExtensionToWebviewMessa
 				thoughts: message.finalMessage?.thoughts,
 				toolCallCount: message.finalMessage?.toolCalls?.length ?? 0,
 				usage: message.finalMessage?.usage,
-			};
+			});
 		default:
-			return message;
+			return redactPayload(message);
 	}
 }
 
@@ -189,6 +191,7 @@ export interface SidePanelHarnessServices {
 	conversationStore: ConversationStore;
 	harnessRegistry: HarnessRegistry;
 	harnessSessionManager: HarnessSessionManager;
+	workspaceStorageService?: WorkspaceStorageService;
 	storageUri?: vscode.Uri;
 }
 
@@ -229,7 +232,10 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 	/** Optional bridge connecting side-panel prompt submissions and options to agent harnesses. */
 	private readonly harnessMessageHandler?: HarnessMessageHandler;
 
-	/** Optional workspace storage URI for staging clipboard/dropped images. */
+	/** Optional workspace storage service for attachment staging and least-privilege webview roots. */
+	private readonly workspaceStorageService?: WorkspaceStorageService;
+
+	/** Optional workspace storage URI for legacy fallback references. */
 	private readonly storageUri?: vscode.Uri;
 
 	/** Initializes the side panel provider with stores and optional UI configs. */
@@ -254,15 +260,23 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 		this.topBarConfig = topBarConfig;
 		this.bookmarksConfig = bookmarksConfig;
 		if (harnessServices) {
+			this.workspaceStorageService = harnessServices.workspaceStorageService;
 			this.storageUri = harnessServices.storageUri;
 			this.harnessMessageHandler = new HarnessMessageHandler({
 				conversationStore: harnessServices.conversationStore,
 				messageStore: this.messageStore,
 				harnessRegistry: harnessServices.harnessRegistry,
 				harnessSessionManager: harnessServices.harnessSessionManager,
+				workspaceStorageService: harnessServices.workspaceStorageService,
+				getWebview: () => this.webviewView?.webview,
 				postToWebview: (payload) => this.postToWebview(payload),
 			});
 		}
+	}
+
+	/** Synchronously cancels pending checkpoint timers and queues their snapshots for shutdown flush. */
+	public flushPersistenceSync(): void {
+		this.harnessMessageHandler?.flushPendingCheckpointsSync();
 	}
 
 	/** Disposes internal workspace index watchers and harness subscriptions held by this provider. */
@@ -396,9 +410,14 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 	): void {
 		this.webviewView = webviewView;
 
+		const localResourceRoots: vscode.Uri[] = [this.extensionUri];
+		const attachmentsRoot = this.workspaceStorageService?.getAttachmentsRootUri();
+		if (attachmentsRoot) {
+			localResourceRoots.push(attachmentsRoot);
+		}
 		webviewView.webview.options = {
 			enableScripts: true,
-			localResourceRoots: [this.extensionUri],
+			localResourceRoots,
 		};
 
 		webviewView.webview.html = this.getHtmlForWebview(webviewView.webview);
@@ -437,12 +456,15 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 		switch (message.type) {
 			case 'ready': {
 				if (this.harnessMessageHandler) {
-					void this.harnessMessageHandler.syncToWebview();
+					void this.harnessMessageHandler.syncToWebview().then(() => {
+						this.postAttachedContextSync();
+						this.postChatSelectionsSync();
+					});
 				} else {
 					this.postMessagesSync();
+					this.postAttachedContextSync();
+					this.postChatSelectionsSync();
 				}
-				this.postAttachedContextSync();
-				this.postChatSelectionsSync();
 				this.postBookmarksSync();
 				const activeTab = this.topBarConfig.items.find(
 					(item) => item.variant === 'tab' && item.active
@@ -537,6 +559,7 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 					{
 						contextStore: this.contextStore,
 						workspaceIndex: this.workspaceIndex,
+						workspaceStorageService: this.workspaceStorageService,
 						storageUri: this.storageUri,
 						syncAttachedContext: () => {
 							this.postAttachedContextSync();

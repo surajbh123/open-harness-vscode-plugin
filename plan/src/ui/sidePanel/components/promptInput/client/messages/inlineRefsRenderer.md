@@ -43,7 +43,7 @@ Renders submitted `UserMessage.text` into a message bubble container using plain
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
-| `renderMessageTextWithInlineRefs` | `(container, message, icons, vscode) -> void` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`appendMessage()`) |
+| `renderMessageTextWithInlineRefs` | `(container, message, icons, vscode) -> void` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`buildMessageElement()`) |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries

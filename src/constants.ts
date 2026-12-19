@@ -114,6 +114,49 @@ export const BOOKMARK_STORAGE = {
 	SCHEMA_VERSION: 1,
 } as const;
 
+/** Disk and memento persistence constants for workspace-scoped storage and conversations. */
+export const WORKSPACE_STORAGE = {
+	WORKSPACE_META_FILE: 'workspace.json',
+	CONVERSATIONS_DIR: 'conversations',
+	CONVERSATIONS_INDEX_FILE: 'index.json',
+	CONVERSATIONS_INDEX_LOCK_FILE: '.index.lock',
+	CORRUPT_DIR: '.corrupt',
+	ATTACHMENTS_DIR: 'attachments',
+	STAGING_SUBDIR: '_staging',
+	HANDOFFS_DIR: 'handoffs',
+	LEGACY_CLIPBOARD_IMAGES_DIR: 'clipboard-images',
+	NO_WORKSPACE_ROOT_DIR: 'no-ws',
+	SCHEMA_VERSION: 2,
+	WORKSPACE_META_SCHEMA_VERSION: 1,
+	/** WorkspaceState keys (tiny pointers only; never full transcripts). */
+	STATE_KEYS: {
+		EPHEMERAL_WINDOW_ID: 'zolari.storage.ephemeralWindowId',
+		MIGRATION_VERSION: 'zolari.storage.migrationVersion',
+		ACTIVE_CONVERSATION_ID: 'zolari.conversations.activeId',
+		/** Legacy key read once during v1 -> v2 migration, then cleared. */
+		LEGACY_CONVERSATIONS_INDEX: 'zolari.conversations.index',
+	},
+	/** Quotas, lock timeouts, and retention thresholds. */
+	LIMITS: {
+		MAX_CONVERSATIONS_SOFT: 200,
+		MAX_TRANSCRIPT_BYTES: 10 * 1024 * 1024,
+		MAX_TOOL_PREVIEW_PERSIST_BYTES: 16 * 1024,
+		MAX_DIFF_PERSIST_BYTES: 512 * 1024,
+		MAX_ATTACHMENT_BYTES: 15 * 1024 * 1024,
+		MAX_WORKSPACE_STORAGE_BYTES: 150 * 1024 * 1024,
+		MAX_EPHEMERAL_STORAGE_BYTES: 25 * 1024 * 1024,
+		STAGING_TTL_MS: 24 * 60 * 60 * 1000,
+		EPHEMERAL_WINDOW_TTL_MS: 7 * 24 * 60 * 60 * 1000,
+		ORPHAN_GC_GRACE_MS: 24 * 60 * 60 * 1000,
+		INDEX_LOCK_STALE_MS: 15_000,
+		MAX_CORRUPT_BACKUPS: 5,
+		CORRUPT_BACKUP_TTL_MS: 14 * 24 * 60 * 60 * 1000,
+		STREAM_CHECKPOINT_INTERVAL_MS: 2_000,
+		TURN_STATE_DEBOUNCE_MS: 500,
+		ENRICHMENT_DEBOUNCE_MS: 250,
+	},
+} as const;
+
 /** Centralized UI text copy for the prompt composer, bookmarks view, and notifications. */
 export const UI_TEXT = {
 	HELLO_WORLD_MESSAGE: `Hello World from ${APP_NAME}!`,
@@ -185,6 +228,7 @@ export const LOG_SCOPES = {
 	CONTEXT_STORE: 'stateStore:contextStore',
 	CONVERSATION_STORE: 'stateStore:conversationStore',
 	MESSAGE_STORE: 'stateStore:messageStore',
+	WORKSPACE_STORAGE: 'stateStore:workspaceStorage',
 	LAUNCHER: 'ui:launcher',
 	SIDE_PANEL: 'ui:sidePanel',
 	WORKSPACE_CONTEXT: 'ui:sidePanel:context',
