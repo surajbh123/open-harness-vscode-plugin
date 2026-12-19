@@ -336,7 +336,8 @@ export class WorkspaceStorageService implements vscode.Disposable {
 
 	/**
 	 * Executes `task` while holding the cross-process advisory lockfile (`conversations/.index.lock`)
-	 * and per-path mutex for `conversations/index.json`.
+	 * and per-path mutex keyed on `.index.lock` (distinct from `index.json` so `writeJsonAtomic`
+	 * inside `task` does not self-deadlock on `PathLockManager`).
 	 */
 	public async withConversationsIndexLock<T>(task: () => Promise<T>): Promise<T> {
 		const indexUri = this.getConversationsIndexUri();
@@ -345,7 +346,7 @@ export class WorkspaceStorageService implements vscode.Disposable {
 			return task();
 		}
 		return this.trackOperation(
-			this.lockManager.runExclusive(indexUri.toString(), async () => {
+			this.lockManager.runExclusive(lockUri.toString(), async () => {
 				if (lockUri.scheme === 'file') {
 					return withAdvisoryFileLock(lockUri.fsPath, task, {
 						staleMs: WORKSPACE_STORAGE.LIMITS.INDEX_LOCK_STALE_MS,

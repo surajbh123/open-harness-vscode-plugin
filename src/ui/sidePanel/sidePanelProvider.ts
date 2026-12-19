@@ -193,6 +193,8 @@ export interface SidePanelHarnessServices {
 	harnessSessionManager: HarnessSessionManager;
 	workspaceStorageService?: WorkspaceStorageService;
 	storageUri?: vscode.Uri;
+	/** Defaults to `true`; pass `false` in isolated test providers to skip `zolari-diff` registration. */
+	registerDiffProvider?: boolean;
 }
 
 export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
@@ -270,6 +272,7 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 				workspaceStorageService: harnessServices.workspaceStorageService,
 				getWebview: () => this.webviewView?.webview,
 				postToWebview: (payload) => this.postToWebview(payload),
+				registerDiffProvider: harnessServices.registerDiffProvider,
 			});
 		}
 	}

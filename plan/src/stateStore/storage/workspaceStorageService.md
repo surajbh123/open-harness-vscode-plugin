@@ -28,7 +28,7 @@ used_by:
   - src/ui/sidePanel/harnessMessageHandler.ts
   - src/ui/sidePanel/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: d7e78192fe0e
+doc_hash: 48a91b3b5674
 ---
 
 # `src/stateStore/storage/workspaceStorageService.ts`
@@ -47,7 +47,7 @@ Owns Zolari's workspace-scoped disk storage root, isolating single-folder, multi
 - `WorkspaceStorageService.stageImageAttachment(buffer, declaredMimeType)`: Enforces the 15 MiB size limit and raster magic-byte verification before writing `<storageRoot>/attachments/_staging/<sha16>.<ext>`.
 - `WorkspaceStorageService.promoteStagedAttachments(conversationId, refs)`: Copies staged images into `attachments/<conversationId>/` with strict ID and containment checks.
 - `WorkspaceStorageService.resolveAttachmentWebviewUri(webview, ref)`: Resolves `webview.asWebviewUri(...)` strictly for validated `attachmentRelPath` entries contained inside `attachmentsRootUri` (never arbitrary `ref.path`).
-- `WorkspaceStorageService.withConversationsIndexLock(task)`: Acquires both the per-path mutex and cross-process `conversations/.index.lock` advisory lockfile.
+- `WorkspaceStorageService.withConversationsIndexLock(task)`: Acquires both the in-process per-path mutex (keyed on `conversations/.index.lock`, distinct from `index.json` so `writeJsonAtomic(indexUri, ...)` inside `task` cannot self-deadlock) and the cross-process `conversations/.index.lock` advisory lockfile.
 - `WorkspaceStorageService.flush(options)`: Awaits all tracked in-flight operations and path locks.
 
 <!-- AUTO:REFS:START -->

@@ -82,6 +82,12 @@ export interface HarnessMessageHandlerDeps {
 	workspaceStorageService?: WorkspaceStorageService;
 	getWebview?: () => vscode.Webview | undefined;
 	postToWebview: (message: ExtensionToWebviewMessage) => void;
+	/**
+	 * Whether to register the `zolari-diff` virtual `TextDocumentContentProvider`.
+	 * Defaults to `true`; pass `false` in secondary or test instances to avoid colliding
+	 * with the active extension's provider registration.
+	 */
+	registerDiffProvider?: boolean;
 }
 
 /** Projects full backend capabilities onto the serializable webview capability subset. */
@@ -116,7 +122,7 @@ function isAuthErrorMessage(message: string): boolean {
 export class HarnessMessageHandler implements vscode.Disposable {
 	private readonly deps: HarnessMessageHandlerDeps;
 	private readonly eventSubscription: vscode.Disposable;
-	private readonly diffProviderDisposable: vscode.Disposable;
+	private readonly diffProviderDisposable: vscode.Disposable | undefined;
 	private readonly diffVirtualContents = new Map<string, string>();
 	private readonly diffsByToolCallId = new Map<string, ToolCallDiff>();
 	private readonly toolCallsById = new Map<string, ToolCallViewModel>();
@@ -157,13 +163,15 @@ export class HarnessMessageHandler implements vscode.Disposable {
 		this.eventSubscription = this.deps.harnessSessionManager.onEvent((event) => {
 			this.handleHarnessEvent(event);
 		});
-		this.diffProviderDisposable = vscode.workspace.registerTextDocumentContentProvider(
-			ZOLARI_DIFF_SCHEME,
-			{
-				provideTextDocumentContent: (uri: vscode.Uri): string =>
-					this.diffVirtualContents.get(uri.toString()) ?? '',
-			}
-		);
+		if (deps.registerDiffProvider !== false) {
+			this.diffProviderDisposable = vscode.workspace.registerTextDocumentContentProvider(
+				ZOLARI_DIFF_SCHEME,
+				{
+					provideTextDocumentContent: (uri: vscode.Uri): string =>
+						this.diffVirtualContents.get(uri.toString()) ?? '',
+				}
+			);
+		}
 	}
 
 	/** Synchronously cancels pending checkpoint/enrichment timers and queues their latest snapshots for flush. */
@@ -189,7 +197,7 @@ export class HarnessMessageHandler implements vscode.Disposable {
 		this.flushPendingCheckpointsSync();
 		this.deps.messageStore.setMutationHooks(undefined);
 		this.eventSubscription.dispose();
-		this.diffProviderDisposable.dispose();
+		this.diffProviderDisposable?.dispose();
 		this.diffVirtualContents.clear();
 		this.diffsByToolCallId.clear();
 		this.toolCallsById.clear();

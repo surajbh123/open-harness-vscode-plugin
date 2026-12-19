@@ -26,7 +26,7 @@ type_depends_on:
 used_by_count: 1
 used_by:
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: 0a0a7314a479
+doc_hash: 6b5b67581246
 ---
 
 # `src/ui/sidePanel/harnessMessageHandler.ts`
@@ -148,7 +148,7 @@ Bridges the Zolari side-panel webview with `HarnessSessionManager`, `HarnessRegi
 - **Auth-error heuristic (`isAuthErrorMessage`):** Automatically synthesizes a fallback `terminal-login` auth method when CLI adapters fail with auth/401 errors outside ACP's structured `authMethods` flow.
 
 ## Invariants & Gotchas
-- **Single `zolari-diff` provider registration:** Registering `vscode.workspace.registerTextDocumentContentProvider('zolari-diff', ...)` assumes at most one live `HarnessMessageHandler` instance per extension host; creating a second instance before disposing the first will throw a duplicate-scheme registration error.
+- **Single `zolari-diff` provider registration:** Registering `vscode.workspace.registerTextDocumentContentProvider('zolari-diff', ...)` assumes at most one live `HarnessMessageHandler` instance per extension host; secondary or isolated instances must pass `registerDiffProvider: false` in `HarnessMessageHandlerDeps` (defaults to `true`) to avoid a duplicate-scheme registration error.
 - **Turn-to-message resolution:** `resolveMessageIdForTurn(turnId)` checks `turnToMessageId` first and falls back to `activeTurn.messageId`; `turn.completed` deletes the `turnToMessageId` entry and clears `activeTurn`.
 - **Active session overrides `connectionState`:** In `postHarnessStateSync()`, whenever `harnessSessionManager.getActiveSession(activeConversationId)` exists, `connectionState` is reported as `'ready'` regardless of transient local errors, and the active harness's per-item `connectionStatus` is forced to `'ready'` unless `'testing'`.
 - **Status mapping on completion:** Adapter `NormalizedHarnessEvent` `turn.completed` statuses (`'success' | 'cancelled' | 'error'`) are mapped to webview statuses (`'completed' | 'cancelled' | 'error'`).

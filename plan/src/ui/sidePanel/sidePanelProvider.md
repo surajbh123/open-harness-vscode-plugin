@@ -38,7 +38,7 @@ used_by_count: 2
 used_by:
   - src/extension.ts
   - src/ui/sidePanel/index.ts
-doc_hash: baaedc249bbc
+doc_hash: 7e24166889e7
 ---
 
 # `src/ui/sidePanel/sidePanelProvider.ts`
@@ -59,7 +59,7 @@ Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI insid
 
 ## Public Contract & References
 ### Behaviour & Side Effects
-- `ZolariSidePanelProvider.constructor(...)`: Initializes all session stores (with sensible default instances), creates `WorkspaceIndex`, and conditionally constructs `HarnessMessageHandler` when `harnessServices` is supplied (passing `workspaceStorageService` and `getWebview`).
+- `ZolariSidePanelProvider.constructor(...)`: Initializes all session stores (with sensible default instances), creates `WorkspaceIndex`, and conditionally constructs `HarnessMessageHandler` when `harnessServices` is supplied (passing `workspaceStorageService`, `getWebview`, and optional `registerDiffProvider`).
 - `ZolariSidePanelProvider.flushPersistenceSync()`: Synchronously cancels pending checkpoint/enrichment timers in `HarnessMessageHandler` and queues their latest snapshots for shutdown flush.
 - `ZolariSidePanelProvider.resolveWebviewView(webviewView)`: Sets `enableScripts: true` and least-privilege `localResourceRoots: [this.extensionUri, ...(attachmentsRoot ? [attachmentsRoot] : [])]` (never `storageUri`), assigns the nonce-CSP HTML shell embedding `topBar`, `bookmarks`, `harnessOutput` styles, `mermaid` styles/bootstrap script, and `promptInput` styles/markup/scripts, subscribes `onDidReceiveMessage`, and registers `onDidDispose` cleanup. On webview `ready`, chains `postAttachedContextSync()` and `postChatSelectionsSync()` after `harnessMessageHandler.syncToWebview()` resolves.
 - `ZolariSidePanelProvider.addLineChunksToContext(chunks, focusChatTab = true)` / `syncChatSelections(focusChatTab = true)`: Bridges editor or bookmark `SelectedLineChunk` items into `ContextStore` (converting paths via `toWorkspaceRelativePath`), optionally switches top bar to Chat (`bookmarksMode: 'hidden'`), and posts both `syncAttachedContext` and `syncChatSelections`.
