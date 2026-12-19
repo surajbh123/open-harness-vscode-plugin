@@ -20,7 +20,7 @@ depends_on:
 used_by:
   - src/ui/sidePanel/context/contextMessageHandler.ts
   - src/ui/sidePanel/context/index.ts
-doc_hash: 799c5728cab3
+doc_hash: 13da6eaf1dde
 ---
 
 # `src/ui/sidePanel/context/metadataResolver.ts`

@@ -11,8 +11,20 @@
 /** Display name of the extension shown across the status bar, side panel, logs, and notifications. */
 export const APP_NAME = 'Zolari';
 
-/** Filename for the development log file written inside `context.logUri`. */
-export const DEV_LOG_FILE_NAME = 'zolari-dev.log';
+/** Configuration section, setting keys, directory, naming, buffering, and retention limits for Zolari diagnostic logging. */
+export const LOGGING_CONFIG = {
+	SETTINGS_SECTION: 'zolari',
+	ENABLED_SETTING_KEY: 'logging.enabled',
+	FULL_SETTING_KEY: 'zolari.logging.enabled',
+	LOGS_DIR_NAME: 'logs',
+	DEV_FILE_PREFIX: 'zolari-dev',
+	PROD_FILE_PREFIX: 'zolari',
+	FILE_EXTENSION: '.log',
+	MAX_FILE_SIZE_BYTES: 3 * 1024 * 1024,
+	MAX_RETAINED_FILES: 60,
+	FLUSH_INTERVAL_MS: 2 * 60 * 1000,
+	FLUSH_BUFFER_BYTES: 64 * 1024,
+} as const;
 
 /** Extension and VS Code command identifiers (extension commands must match `package.json`). */
 export const COMMANDS = {
@@ -23,6 +35,7 @@ export const COMMANDS = {
 	CLOSE_AUXILIARY_BAR: 'workbench.action.closeAuxiliaryBar',
 	HARNESS_LOGIN: 'zolari.harness.login',
 	HARNESS_RESTART: 'zolari.harness.restart',
+	OPEN_LOGS_FOLDER: 'zolari.logging.openLogsFolder',
 } as const;
 
 /** Destination identifiers for captured editor selections. */

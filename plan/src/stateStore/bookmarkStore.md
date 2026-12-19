@@ -26,7 +26,7 @@ used_by:
   - src/ui/sidePanel/context/contextSearchService.ts
   - src/ui/sidePanel/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: 5ce748742476
+doc_hash: 1b29f0cedcbe
 ---
 
 # `src/stateStore/bookmarkStore.ts`

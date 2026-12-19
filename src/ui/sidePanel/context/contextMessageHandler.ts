@@ -3,7 +3,9 @@ import * as fs from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { LOG_SCOPES } from '../../../constants';
 import { extractSelectedLineChunks } from '../../../chunkSelector/storeSelectedLines';
+import { logger } from '../../../utils/logger/logger';
 import type { BookmarkStore } from '../../../stateStore/bookmarkStore';
 import type {
 	ContextReference,
@@ -64,6 +66,11 @@ async function handleAttachImageData(
 
 	await fs.mkdir(stageDir, { recursive: true });
 	await fs.writeFile(stagedPath, buffer);
+	logger.debug(LOG_SCOPES.WORKSPACE_CONTEXT, 'Staged image attachment to disk', () => ({
+		stagedPath,
+		mimeType: message.mimeType,
+		byteLength: buffer.length,
+	}));
 
 	const dataUrlPreview =
 		buffer.length <= 256 * 1024
@@ -202,55 +209,86 @@ export function handleContextWebviewMessage(
 				workspaceIndex: deps.workspaceIndex,
 				contextStore: deps.contextStore,
 				bookmarkStore: deps.bookmarkStore,
-			}).then((results) => {
-				deps.postToWebview({
-					type: 'contextSearchResults',
-					requestId: message.requestId,
-					trigger: message.trigger,
-					folders: results.folders,
-					files: results.files,
-					lines: results.lines,
+			})
+				.then((results) => {
+					deps.postToWebview({
+						type: 'contextSearchResults',
+						requestId: message.requestId,
+						trigger: message.trigger,
+						folders: results.folders,
+						files: results.files,
+						lines: results.lines,
+					});
+				})
+				.catch((error: unknown) => {
+					logger.error(LOG_SCOPES.WORKSPACE_CONTEXT, 'Context search failed', () => ({
+						trigger: message.trigger,
+						query: message.query,
+						error,
+					}));
 				});
-			});
 			return true;
 		}
 		case 'attachContextItem': {
-			void resolveContextAttachment(message.item, deps.workspaceIndex).then((resolved) => {
-				const attached: ContextReference = deps.contextStore.addItem(
-					resolved,
-					message.item.contextId
-				);
-				deps.syncAttachedContext();
-				deps.postToWebview({
-					type: 'contextItemAttached',
-					item: attached,
-					insertInline: message.insertInline ?? false,
-					pendingMentionId: message.pendingMentionId,
+			void resolveContextAttachment(message.item, deps.workspaceIndex)
+				.then((resolved) => {
+					const attached: ContextReference = deps.contextStore.addItem(
+						resolved,
+						message.item.contextId
+					);
+					deps.syncAttachedContext();
+					deps.postToWebview({
+						type: 'contextItemAttached',
+						item: attached,
+						insertInline: message.insertInline ?? false,
+						pendingMentionId: message.pendingMentionId,
+					});
+				})
+				.catch((error: unknown) => {
+					logger.error(LOG_SCOPES.WORKSPACE_CONTEXT, 'Failed to attach context item', () => ({
+						kind: message.item.kind,
+						path: message.item.path,
+						error,
+					}));
 				});
-			});
 			return true;
 		}
 		case 'attachDroppedUris': {
 			void Promise.all(
 				message.uris.map((uri) => resolveDroppedUri(uri, deps.workspaceIndex))
-			).then((resolvedItems) => {
-				const valid = resolvedItems.filter(
-					(entry): entry is NonNullable<typeof entry> => entry !== undefined
-				);
-				if (valid.length === 0) {
-					return;
-				}
-				deps.contextStore.addItems(valid);
-				deps.syncAttachedContext();
-			});
+			)
+				.then((resolvedItems) => {
+					const valid = resolvedItems.filter(
+						(entry): entry is NonNullable<typeof entry> => entry !== undefined
+					);
+					if (valid.length === 0) {
+						return;
+					}
+					deps.contextStore.addItems(valid);
+					deps.syncAttachedContext();
+				})
+				.catch((error: unknown) => {
+					logger.error(LOG_SCOPES.WORKSPACE_CONTEXT, 'Failed to attach dropped URIs', () => ({
+						uriCount: message.uris.length,
+						error,
+					}));
+				});
 			return true;
 		}
 		case 'attachImageData': {
-			void handleAttachImageData(message, deps);
+			void handleAttachImageData(message, deps).catch((error: unknown) => {
+				logger.error(LOG_SCOPES.WORKSPACE_CONTEXT, 'Failed to stage image attachment', () => ({
+					displayName: message.displayName,
+					mimeType: message.mimeType,
+					error,
+				}));
+			});
 			return true;
 		}
 		case 'openAddContextPicker': {
-			void handleOpenAddContextPicker(deps);
+			void handleOpenAddContextPicker(deps).catch((error: unknown) => {
+				logger.error(LOG_SCOPES.WORKSPACE_CONTEXT, 'Failed in add-context QuickPick', error);
+			});
 			return true;
 		}
 		case 'removeContextItem': {

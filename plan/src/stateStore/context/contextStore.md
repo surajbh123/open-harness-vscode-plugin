@@ -19,7 +19,7 @@ depends_on:
   - src/utils/logger/logger.ts
 used_by:
   - src/stateStore/context/index.ts
-doc_hash: 3584d14bdd10
+doc_hash: f667181c7b14
 ---
 
 # `src/stateStore/context/contextStore.ts`

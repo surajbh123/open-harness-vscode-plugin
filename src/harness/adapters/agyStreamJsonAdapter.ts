@@ -180,9 +180,7 @@ export class AgyStreamJsonAdapter implements IHarnessAdapter {
 
 		if (this.child?.stdin && !this.child.stdin.destroyed) {
 			const frame = { event: 'user', message: { content: textPayload } };
-			if (typeof __DEV__ !== 'undefined' && __DEV__) {
-				logger.debug(LOG_SCOPES.HARNESS, `[${this.id}] Wire -> user`, redactPayload(frame));
-			}
+			logger.debug(LOG_SCOPES.HARNESS, `[${this.id}] Wire -> user`, () => redactPayload(frame));
 			this.child.stdin.write(`${JSON.stringify(frame)}\n`);
 		}
 
@@ -318,13 +316,9 @@ export class AgyStreamJsonAdapter implements IHarnessAdapter {
 		}
 
 		const eventType = typeof frame.event === 'string' ? frame.event : '';
-		if (typeof __DEV__ !== 'undefined' && __DEV__) {
-			logger.debug(
-				LOG_SCOPES.HARNESS,
-				`[${this.id}] Wire <- ${eventType || 'frame'}`,
-				redactPayload(frame)
-			);
-		}
+		logger.debug(LOG_SCOPES.HARNESS, `[${this.id}] Wire <- ${eventType || 'frame'}`, () =>
+			redactPayload(frame)
+		);
 		const convId =
 			(typeof frame.conversation_id === 'string' && frame.conversation_id) ||
 			this.sessionInfo.sessionId;

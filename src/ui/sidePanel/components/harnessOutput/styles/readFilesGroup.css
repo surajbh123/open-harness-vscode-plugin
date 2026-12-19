@@ -1,187 +1,97 @@
-/* Consolidated Read Files group card for consecutive read tool calls */
+/* Minimalistic consolidated Read Files section for consecutive read tool calls */
 .hk-read-group {
 	display: flex;
 	flex-direction: column;
-	border-radius: 7px;
-	border: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.12));
-	background-color: var(--vscode-editorWidget-background, rgba(255, 255, 255, 0.035));
+	gap: 3px;
+	padding: 4px 2px;
 	font-size: 11.5px;
-	overflow: hidden;
 }
 
 .hk-read-group-header {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
-	gap: 8px;
-	padding: 7px 10px;
+	gap: 6px;
+	width: 100%;
+	padding: 2px 4px;
+	border: none;
+	border-radius: 4px;
+	background: transparent;
+	color: var(--vscode-foreground);
+	font-family: inherit;
+	font-size: 12px;
+	text-align: left;
 	cursor: pointer;
 	user-select: none;
-	transition: background-color 120ms ease;
+	min-width: 0;
+	transition: background-color 110ms ease;
 }
 
 .hk-read-group-header:hover {
 	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.04));
 }
 
-.hk-read-group-header-left {
-	display: flex;
-	align-items: center;
-	gap: 7px;
-	min-width: 0;
-	flex: 1;
-}
-
 .hk-read-group-icon {
 	display: inline-flex;
 	align-items: center;
 	flex-shrink: 0;
-	color: var(--vscode-descriptionForeground);
+	color: var(--vscode-foreground);
 	opacity: 0.9;
 }
 
 .hk-read-group-icon .hk-icon {
-	width: 14px;
-	height: 14px;
+	width: 13px;
+	height: 13px;
 }
 
 .hk-read-group-title {
-	font-size: 12px;
 	font-weight: 600;
 	color: var(--vscode-foreground);
 	white-space: nowrap;
+	flex-shrink: 0;
 }
 
-.hk-read-group-count {
-	display: inline-flex;
-	align-items: center;
-	padding: 1px 6px;
-	border-radius: 4px;
-	border: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.09));
-	background-color: var(--vscode-badge-background, rgba(255, 255, 255, 0.06));
+.hk-read-group-meta {
 	color: var(--vscode-descriptionForeground);
-	font-size: 10.5px;
-	line-height: 1.4;
-	white-space: nowrap;
+	font-size: 11.5px;
+	font-weight: 400;
 	overflow: hidden;
 	text-overflow: ellipsis;
+	white-space: nowrap;
+	min-width: 0;
 }
 
-.hk-read-group-header-right {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
+.hk-read-group-sep {
+	color: var(--vscode-descriptionForeground);
+	opacity: 0.6;
 	flex-shrink: 0;
 }
 
 .hk-read-group-status {
-	display: inline-flex;
-	align-items: center;
-	gap: 5px;
-	padding: 1px 8px;
-	border-radius: 999px;
-	font-size: 10.5px;
+	font-size: 11.5px;
 	font-weight: 500;
-	line-height: 1.45;
 	color: var(--vscode-descriptionForeground);
-	background-color: rgba(255, 255, 255, 0.06);
-	border: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.1));
-}
-
-.hk-read-group-status-dot {
-	width: 5px;
-	height: 5px;
-	border-radius: 50%;
-	background-color: currentColor;
+	white-space: nowrap;
 	flex-shrink: 0;
 }
 
 .hk-read-group-status--completed {
 	color: var(--vscode-testing-iconPassed, #3fb998);
-	background-color: rgba(63, 185, 152, 0.13);
-	border-color: rgba(63, 185, 152, 0.25);
 }
 
 .hk-read-group-status--running {
 	color: var(--vscode-textLink-foreground, #3794ff);
-	background-color: rgba(55, 148, 255, 0.13);
-	border-color: rgba(55, 148, 255, 0.28);
-}
-
-.hk-read-group-status--running .hk-read-group-status-dot {
-	animation: hk-pulse 1.1s ease-in-out infinite;
 }
 
 .hk-read-group-status--failed {
 	color: var(--vscode-errorForeground, #f14c4c);
-	background-color: rgba(241, 76, 76, 0.13);
-	border-color: rgba(241, 76, 76, 0.28);
 }
 
-.hk-read-group-view-btn {
-	padding: 1px 8px;
-	border-radius: 4px;
-	border: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.14));
-	background-color: var(--vscode-editor-background, rgba(255, 255, 255, 0.04));
-	color: var(--vscode-descriptionForeground);
-	font-family: inherit;
-	font-size: 10.5px;
-	line-height: 1.45;
-	cursor: pointer;
-	transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
-}
-
-.hk-read-group-view-btn:hover {
-	color: var(--vscode-foreground);
-	border-color: var(--vscode-focusBorder, rgba(255, 255, 255, 0.25));
-	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.08));
-}
-
-.hk-read-group-view-btn.is-active {
-	color: var(--vscode-textLink-foreground, #3794ff);
-	border-color: rgba(55, 148, 255, 0.4);
-}
-
-.hk-read-group-toggle {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 20px;
-	height: 20px;
-	padding: 0;
-	border: none;
-	border-radius: 4px;
-	background: transparent;
-	color: var(--vscode-descriptionForeground);
-	cursor: pointer;
-	transition: background-color 120ms ease, color 120ms ease;
-}
-
-.hk-read-group-toggle:hover {
-	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.08));
-	color: var(--vscode-foreground);
-}
-
-.hk-read-group-toggle .hk-chevron {
-	width: 12px;
-	height: 12px;
-	transform: rotate(180deg);
-	transition: transform 140ms ease;
-}
-
-.hk-read-group.is-collapsed .hk-read-group-toggle .hk-chevron {
-	transform: rotate(0deg);
-}
-
-/* File rows */
+/* Minimalistic bulleted file rows */
 .hk-read-group-list {
 	display: flex;
 	flex-direction: column;
-	border-top: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.08));
-}
-
-.hk-read-file-item + .hk-read-file-item {
-	border-top: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.06));
+	gap: 1px;
+	padding-left: 4px;
 }
 
 .hk-read-file-row {
@@ -189,20 +99,29 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: 8px;
-	padding: 5px 10px;
+	padding: 2.5px 4px;
+	border-radius: 4px;
 	transition: background-color 110ms ease;
 }
 
 .hk-read-file-row:hover {
-	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.035));
+	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.04));
 }
 
 .hk-read-file-left {
 	display: flex;
 	align-items: center;
-	gap: 7px;
+	gap: 6px;
 	min-width: 0;
 	flex: 1;
+}
+
+.hk-read-file-bullet {
+	color: var(--vscode-descriptionForeground);
+	opacity: 0.6;
+	font-size: 11px;
+	line-height: 1;
+	flex-shrink: 0;
 }
 
 .hk-read-file-icon {
@@ -210,12 +129,12 @@
 	align-items: center;
 	flex-shrink: 0;
 	color: var(--vscode-descriptionForeground);
-	opacity: 0.8;
+	opacity: 0.78;
 }
 
 .hk-read-file-icon .hk-icon {
-	width: 13px;
-	height: 13px;
+	width: 12px;
+	height: 12px;
 }
 
 .hk-read-file-name {
@@ -223,6 +142,7 @@
 	border: none;
 	background: transparent;
 	color: var(--vscode-foreground);
+	opacity: 0.9;
 	font-family: inherit;
 	font-size: 11.5px;
 	font-weight: 400;
@@ -235,18 +155,20 @@
 }
 
 .hk-read-file-name:hover:not(:disabled) {
+	opacity: 1;
 	color: var(--vscode-textLink-foreground, #3794ff);
 	text-decoration: underline;
 }
 
 .hk-read-file-name:disabled {
 	cursor: default;
+	opacity: 0.65;
 }
 
 .hk-read-file-repeat {
 	font-size: 11px;
 	color: var(--vscode-descriptionForeground);
-	opacity: 0.8;
+	opacity: 0.75;
 	flex-shrink: 0;
 }
 
@@ -258,141 +180,47 @@
 }
 
 .hk-read-file-status {
-	padding: 1px 7px;
-	border-radius: 4px;
 	font-size: 10.5px;
-	font-weight: 500;
-	line-height: 1.4;
 	color: var(--vscode-descriptionForeground);
-	background-color: rgba(255, 255, 255, 0.05);
-}
-
-.hk-read-file-status--completed {
-	color: var(--vscode-testing-iconPassed, #3fb998);
-	background-color: rgba(63, 185, 152, 0.13);
 }
 
 .hk-read-file-status--running {
 	color: var(--vscode-textLink-foreground, #3794ff);
-	background-color: rgba(55, 148, 255, 0.13);
 }
 
 .hk-read-file-status--failed {
 	color: var(--vscode-errorForeground, #f14c4c);
-	background-color: rgba(241, 76, 76, 0.13);
 }
 
 .hk-read-file-view-btn {
-	padding: 1px 5px;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 1px 4px;
 	border: none;
 	border-radius: 3px;
 	background: transparent;
 	color: var(--vscode-descriptionForeground);
+	opacity: 0.78;
 	font-family: inherit;
 	font-size: 10.5px;
 	cursor: pointer;
-	transition: background-color 110ms ease, color 110ms ease;
+	transition: opacity 110ms ease, color 110ms ease, background-color 110ms ease;
 }
 
 .hk-read-file-view-btn:hover {
+	opacity: 1;
 	color: var(--vscode-foreground);
 	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.08));
 }
 
-.hk-read-file-view-btn.is-active {
-	color: var(--vscode-textLink-foreground, #3794ff);
-}
-
-/* Inline per-file output drawer */
-.hk-read-file-drawer {
-	margin: 0 10px 7px;
-	border-radius: 5px;
-	border: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.1));
-	background-color: var(--vscode-editor-background, rgba(0, 0, 0, 0.22));
-	overflow: hidden;
-}
-
-.hk-read-file-drawer-header {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 6px;
-	padding: 3px 8px;
-	font-size: 10px;
-	color: var(--vscode-descriptionForeground);
-}
-
-.hk-read-file-drawer-title {
-	font-weight: 500;
-}
-
-.hk-read-file-drawer-copy {
-	padding: 1px 5px;
-	border: none;
-	border-radius: 3px;
-	background: transparent;
-	color: var(--vscode-descriptionForeground);
-	font-family: inherit;
-	font-size: 10px;
-	cursor: pointer;
-}
-
-.hk-read-file-drawer-copy:hover {
-	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.1));
-	color: var(--vscode-foreground);
-}
-
-.hk-read-file-drawer-section {
-	padding: 3px 8px 2px;
-	font-size: 9.5px;
-	font-weight: 600;
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
-	color: var(--vscode-descriptionForeground);
-	border-top: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.08));
-}
-
-.hk-read-file-drawer-pre {
-	margin: 0;
-	padding: 6px 8px;
-	border-top: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.08));
-	font-family: var(--vscode-editor-font-family, monospace);
-	font-size: 11px;
-	line-height: 1.45;
-	color: var(--vscode-editor-foreground, var(--vscode-foreground));
-	white-space: pre-wrap;
-	word-break: break-word;
-	max-height: 180px;
-	overflow: auto;
-}
-
-/* Footer summary */
-.hk-read-group-footer {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	padding: 5px 10px;
-	border-top: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.08));
-	background-color: rgba(0, 0, 0, 0.12);
-	font-size: 10.5px;
-	color: var(--vscode-descriptionForeground);
-}
-
-.hk-read-group-footer-icon {
+.hk-read-file-view-icon {
 	display: inline-flex;
 	align-items: center;
 	flex-shrink: 0;
-	opacity: 0.75;
 }
 
-.hk-read-group-footer-icon .hk-icon {
+.hk-read-file-view-icon .hk-icon {
 	width: 12px;
 	height: 12px;
-}
-
-.hk-read-group-footer-text {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	min-width: 0;
 }

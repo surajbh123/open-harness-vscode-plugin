@@ -24,7 +24,7 @@ used_by:
   - src/ui/sidePanel/harnessMessageHandler.ts
   - src/ui/sidePanel/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: a0ae86c28e2f
+doc_hash: 576f099fec69
 ---
 
 # `src/stateStore/conversationStore.ts`

@@ -160,13 +160,14 @@ export class CursorStreamJsonAdapter implements IHarnessAdapter {
 			throw new Error(`Executable "${this.config.command}" not found on PATH.`);
 		}
 		const spawnSpec = buildSpawnSpec(resolved, args);
-		if (typeof __DEV__ !== 'undefined' && __DEV__) {
-			logger.debug(
-				LOG_SCOPES.HARNESS,
-				`[${this.id}] Wire -> prompt`,
-				redactPayload({ sessionId: resumeId, turnId, modelId: this.sessionInfo.currentModelId, text: textPayload })
-			);
-		}
+		logger.debug(LOG_SCOPES.HARNESS, `[${this.id}] Wire -> prompt`, () =>
+			redactPayload({
+				sessionId: resumeId,
+				turnId,
+				modelId: this.sessionInfo.currentModelId,
+				text: textPayload,
+			})
+		);
 		const child = spawn(spawnSpec.command, spawnSpec.args, {
 			cwd: this.cwd,
 			env: { ...process.env, ...this.env },
@@ -264,13 +265,9 @@ export class CursorStreamJsonAdapter implements IHarnessAdapter {
 		}
 
 		const type = typeof frame.type === 'string' ? frame.type : '';
-		if (typeof __DEV__ !== 'undefined' && __DEV__) {
-			logger.debug(
-				LOG_SCOPES.HARNESS,
-				`[${this.id}] Wire <- ${type || 'frame'}`,
-				redactPayload(frame)
-			);
-		}
+		logger.debug(LOG_SCOPES.HARNESS, `[${this.id}] Wire <- ${type || 'frame'}`, () =>
+			redactPayload(frame)
+		);
 		const frameSessionId =
 			(typeof frame.session_id === 'string' && frame.session_id) ||
 			(typeof frame.chat_id === 'string' && frame.chat_id) ||

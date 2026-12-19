@@ -431,10 +431,10 @@ export class ToolLocationVerifier {
 						logger.debug(
 							LOG_SCOPES.SIDE_PANEL,
 							'Resolved tool location via workspace fallback',
-							{
+							() => ({
 								candidatePath,
 								resolvedPath: matchUri.fsPath,
-							}
+							})
 						);
 						return {
 							resolvedPath: matchUri.fsPath,
@@ -447,10 +447,10 @@ export class ToolLocationVerifier {
 				logger.debug(
 					LOG_SCOPES.SIDE_PANEL,
 					'Workspace fallback search failed for tool location',
-					{
+					() => ({
 						candidatePath,
 						error,
-					}
+					})
 				);
 			}
 		}

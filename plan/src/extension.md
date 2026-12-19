@@ -9,7 +9,7 @@ stability: public-api
 summary: Extension entry point orchestrating activation, core store/harness wiring, local IDE MCP server startup, command registration, and clean deactivation teardown.
 keywords: [activate, deactivate, entrypoint, bootstrap, commands, harness-discovery, mcp-server]
 manifest_refs:
-  - contributes.commands: Zolari.helloWorld, zolari.harness.login, zolari.harness.restart
+  - contributes.commands: Zolari.helloWorld, zolari.harness.login, zolari.harness.restart, zolari.logging.openLogsFolder
 activation_events:
   - onStartupFinished
 # --- Auto-managed by docs:sync (do not edit manually) ---
@@ -26,7 +26,7 @@ depends_on:
   - src/ui/sidePanel/index.ts
   - src/utils/logger/logger.ts
 used_by: []
-doc_hash: a2439b3a5d10
+doc_hash: 380209544d79
 ---
 
 # `src/extension.ts`
@@ -40,8 +40,8 @@ Serves as the VS Code extension entry point (`activate` and `deactivate`), insta
 
 ## Public Contract & References
 ### Behaviour & Side Effects
-- `activate(context)`: Synchronously constructs stores, registers commands (`Zolari.helloWorld`, `zolari.harness.login`, `zolari.harness.restart`), side panel, chunk selector, and launcher, pushes all disposables onto `context.subscriptions`, and kicks off three fire-and-forget async startup tasks (MCP server start, bookmark disk reload, conversation reload + CLI discovery).
-- `deactivate()`: Concurrently flushes pending `activeBookmarkStore` writes and disposes all live child processes in `activeHarnessSessionManager`, clearing module-level references.
+- `activate(context)`: Synchronously constructs stores, registers commands (`Zolari.helloWorld`, `zolari.harness.login`, `zolari.harness.restart`, `zolari.logging.openLogsFolder`), side panel, chunk selector, and launcher, pushes all disposables onto `context.subscriptions`, and kicks off three fire-and-forget async startup tasks (MCP server start, bookmark disk reload, conversation reload + CLI discovery).
+- `deactivate()`: Concurrently flushes pending `activeBookmarkStore` writes and disposes all live child processes in `activeHarnessSessionManager`, clears module-level references, and then awaits `flushLogger()` so all buffered shutdown log entries hit disk before exit.
 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
@@ -60,11 +60,11 @@ Serves as the VS Code extension entry point (`activate` and `deactivate`), insta
   - `src/stateStore/conversationStore.ts` — `ConversationStore`
   - `src/ui/launcher/index.ts` — `registerLauncher`
   - `src/ui/sidePanel/index.ts` — `openSidePanel`, `registerSidePanel`
-  - `src/utils/logger/logger.ts` — `initLogger`, `logger`
-- **External packages:** `vscode`
+  - `src/utils/logger/logger.ts` — `flushLogger`, `getLogDirectoryPath`, `initLogger`, `logger`
+- **External packages:** `fs/promises`, `vscode`
 <!-- AUTO:DEPS:END -->
 
-- **VS Code APIs & Contributions:** Registers `COMMANDS.HELLO_WORLD`, `COMMANDS.HARNESS_LOGIN` (QuickPick + terminal login), `COMMANDS.HARNESS_RESTART`; attaches disposables to `context.subscriptions`.
+- **VS Code APIs & Contributions:** Registers `COMMANDS.HELLO_WORLD`, `COMMANDS.HARNESS_LOGIN` (QuickPick + terminal login), `COMMANDS.HARNESS_RESTART`, and `COMMANDS.OPEN_LOGS_FOLDER` (flushes buffered logs via `flushLogger()` and creates/opens workspace logs directory via `vscode.env.openExternal`); attaches disposables to `context.subscriptions`.
 - **Subprocesses & External I/O:** Starts local `127.0.0.1` HTTP `ZolariIdeMcpServer`; triggers background local CLI probing via `harnessRegistry.discoverAll()`.
 - **State & Storage:** Instantiates workspace-persisted `BookmarkStore` and `ConversationStore`; retains module-level `activeBookmarkStore` and `activeHarnessSessionManager` for `deactivate()`.
 - **Lifecycle & Disposables:** Pushes `harnessDiagnostics`, a wrapper `Disposable` calling `harnessSessionManager.dispose()`, `ideMcpServer`, and all command disposables to `context.subscriptions`.
@@ -72,7 +72,7 @@ Serves as the VS Code extension entry point (`activate` and `deactivate`), insta
 ## Error Handling
 - **Throws:** Neither `activate` nor background startup chains reject unhandled promises; background `.catch()` handlers route errors to `harnessDiagnostics` or dev `logger`.
 - **Surfaces to user:** `Zolari.helloWorld` and `zolari.harness.restart` call `vscode.window.showInformationMessage`.
-- **Logging:** Dev `logger` (`LOG_SCOPES.EXTENSION`) and always-on `HarnessDiagnosticsChannel` (`'extension'`, `'mcp'`).
+- **Logging:** Unified `logger` (`LOG_SCOPES.EXTENSION`) and secret-redacting `HarnessDiagnosticsChannel` facade (`'extension'`, `'mcp'`, routed into the same `logger`).
 
 ## Performance & Async Behaviour
 - **Non-blocking activation:** `ideMcpServer.start()`, `bookmarkStore.initialize()`, and `conversationStore.initialize().then(() => harnessRegistry.discoverAll())` are intentionally unawaited so `activate()` returns immediately on `onStartupFinished`.
@@ -80,8 +80,8 @@ Serves as the VS Code extension entry point (`activate` and `deactivate`), insta
 ## Invariants & Gotchas
 - **Activation budget:** Never `await` disk I/O, HTTP bind, or CLI discovery inside `activate()`.
 - **Single-source bookmark store:** Passes the same `bookmarkStore` instance into `registerSidePanel`, `ZolariIdeMcpServer` (via `sidePanelProvider.getBookmarkStore()`), and `registerChunkSelector` so editor selections, UI actions, and MCP writes stay synchronized.
-- **Shutdown cleanup:** `deactivate()` must flush `BookmarkStore` and terminate `HarnessSessionManager` child processes so no orphaned agent CLIs survive VS Code reload/exit.
+- **Shutdown cleanup:** `deactivate()` must flush `BookmarkStore`, terminate `HarnessSessionManager` child processes, and await `flushLogger()` so no orphaned agent CLIs survive or buffered log entries are lost on VS Code reload/exit.
 
 ## Change Coupling
-- **Manifest (`package.json`):** Command IDs (`Zolari.helloWorld`, `zolari.harness.login`, `zolari.harness.restart`) and `activationEvents` must match `package.json` and `src/constants.ts`.
+- **Manifest (`package.json`):** Command IDs (`Zolari.helloWorld`, `zolari.harness.login`, `zolari.harness.restart`, `zolari.logging.openLogsFolder`) and `activationEvents` must match `package.json` and `src/constants.ts`.
 - **Code siblings:** Changes to `registerSidePanel`, `registerChunkSelector`, or `registerLauncher` option signatures require matching wiring updates here.

@@ -19,7 +19,7 @@ depends_on:
   - src/utils/logger/logger.ts
 used_by:
   - src/ui/sidePanel/toolLocations/index.ts
-doc_hash: f611238c63e0
+doc_hash: b0b0d9273226
 ---
 
 # `src/ui/sidePanel/toolLocations/toolLocationVerifier.ts`

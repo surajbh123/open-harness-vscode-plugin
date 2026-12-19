@@ -6,17 +6,17 @@ domain: core
 tier: standard
 status: active
 stability: public-api
-summary: Single source of truth for branding, command/view/storage IDs, UI copy, logger scopes, and harness configuration keys shared across extension host and webview.
-keywords: [constants, command-ids, view-ids, ui-text, log-scopes, harness-config, storage-keys]
+summary: Single source of truth for branding, command/view/storage IDs, UI copy, logger scopes/settings, and harness configuration keys shared across extension host and webview.
+keywords: [constants, command-ids, view-ids, ui-text, log-scopes, logging-config, harness-config, storage-keys]
 manifest_refs:
-  - contributes.commands: Zolari.helloWorld, Zolari.addSelectionToChat, Zolari.addSelectionToBookmarks, Zolari.openWindow, zolari.harness.login, zolari.harness.restart
+  - contributes.commands: Zolari.helloWorld, Zolari.addSelectionToChat, Zolari.addSelectionToBookmarks, Zolari.openWindow, zolari.harness.login, zolari.harness.restart, zolari.logging.openLogsFolder
   - contributes.viewsContainers: secondarySidebar:zolari-side-panel
   - contributes.views: Zolari.sidePanelView
-  - contributes.configuration: zolari.harnesses
+  - contributes.configuration: zolari.logging.enabled, zolari.harnesses
 # --- Auto-managed by docs:sync (do not edit manually) ---
 exports:
   - APP_NAME
-  - DEV_LOG_FILE_NAME
+  - LOGGING_CONFIG
   - COMMANDS
   - SELECTION_TARGETS
   - SelectionTarget
@@ -40,10 +40,10 @@ used_by:
   - src/harness/adapters/codexAppServerAdapter.ts
   - src/harness/adapters/cursorStreamJsonAdapter.ts
   - src/harness/adapters/vscodeLmAdapter.ts
+  - src/harness/executableResolver.ts
   - src/harness/harnessDiagnosticsChannel.ts
   - src/harness/harnessRegistry.ts
-  - src/harness/harnessSessionManager.ts
-doc_hash: ad78b83c83ce
+doc_hash: cc1ae49132c3
 ---
 
 # `src/constants.ts`
@@ -55,27 +55,27 @@ Provides a zero-dependency central registry of string constants, identifiers, la
 ## Public Contract & References
 ### Behaviour & Side Effects
 - Pure constant definitions and the derived `SelectionTarget` union type; zero side effects.
-- Groups exported tokens by domain: `APP_NAME`, `DEV_LOG_FILE_NAME`, `COMMANDS`, `SELECTION_TARGETS`, `SELECTION_TARGET_LABELS`, `STATUS_BAR`, `SIDE_PANEL`, `TOP_BAR_ITEM_IDS`, `TOP_BAR_LABELS`, `DEFAULT_BOOKMARK_CATEGORY`, `BOOKMARKS_FILTER_IDS`, `BOOKMARK_STORAGE`, `UI_TEXT`, `LOG_SCOPES`, and `HARNESS_CONFIG`.
+- Groups exported tokens by domain: `APP_NAME`, `LOGGING_CONFIG`, `COMMANDS`, `SELECTION_TARGETS`, `SELECTION_TARGET_LABELS`, `STATUS_BAR`, `SIDE_PANEL`, `TOP_BAR_ITEM_IDS`, `TOP_BAR_LABELS`, `DEFAULT_BOOKMARK_CATEGORY`, `BOOKMARKS_FILTER_IDS`, `BOOKMARK_STORAGE`, `UI_TEXT`, `LOG_SCOPES`, and `HARNESS_CONFIG`.
 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `APP_NAME` | const | `src/utils/logger/logger.ts` |
-| `DEV_LOG_FILE_NAME` | const | `src/utils/logger/logger.ts` |
+| `LOGGING_CONFIG` | const | `src/utils/logger/logger.ts` |
 | `COMMANDS` | const | `src/chunkSelector/storeSelectedLines.ts`, `src/extension.ts`, `src/ui/launcher/index.ts` |
 | `SELECTION_TARGETS` | const | `src/chunkSelector/storeSelectedLines.ts` |
 | `SelectionTarget` | type | `src/chunkSelector/storeSelectedLines.ts` |
 | `SELECTION_TARGET_LABELS` | const | `src/chunkSelector/storeSelectedLines.ts` |
 | `STATUS_BAR` | const | `src/ui/launcher/index.ts`, `src/ui/launcher/statusBar.ts` |
-| `SIDE_PANEL` | const | `src/ui/sidePanel/components/topBar/client.ts`, `src/ui/sidePanel/components/topBar/config.ts`, `src/ui/sidePanel/harnessMessageHandler.ts`, `src/ui/sidePanel/index.ts`, `src/ui/sidePanel/sidePanelProvider.ts`, `src/ui/sidePanel/toolLocations/toolLocationVerifier.ts` |
+| `SIDE_PANEL` | const | `src/ui/sidePanel/bookmarksMessageHandler.ts`, `src/ui/sidePanel/components/topBar/client.ts`, `src/ui/sidePanel/components/topBar/config.ts`, `src/ui/sidePanel/harnessMessageHandler.ts`, `src/ui/sidePanel/index.ts`, `src/ui/sidePanel/sidePanelProvider.ts`, `src/ui/sidePanel/toolLocations/toolLocationVerifier.ts` |
 | `TOP_BAR_ITEM_IDS` | const | `src/ui/sidePanel/components/bookmarks/client.ts`, `src/ui/sidePanel/components/promptInput/client.ts`, `src/ui/sidePanel/components/topBar/client.ts`, `src/ui/sidePanel/components/topBar/config.ts`, `src/ui/sidePanel/sidePanelProvider.ts` |
 | `TOP_BAR_LABELS` | const | `src/ui/sidePanel/components/topBar/config.ts` |
 | `DEFAULT_BOOKMARK_CATEGORY` | const | `src/stateStore/bookmarkStore.ts`, `src/ui/sidePanel/components/bookmarks/client/state.ts` |
 | `BOOKMARKS_FILTER_IDS` | const | `src/ui/sidePanel/components/bookmarks/client/listRenderer.ts`, `src/ui/sidePanel/components/bookmarks/client/state.ts`, `src/ui/sidePanel/components/bookmarks/client/toolbarController.ts`, `src/ui/sidePanel/components/bookmarks/markup.ts` |
 | `BOOKMARK_STORAGE` | const | `src/stateStore/bookmarkStore.ts` |
 | `UI_TEXT` | const | `src/extension.ts`, `src/ui/sidePanel/components/bookmarks/config.ts`, `src/ui/sidePanel/components/promptInput/client.ts`, `src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts`, `src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts`, `src/ui/sidePanel/components/promptInput/client/contextTray/compactChipsRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerView.ts`, `src/ui/sidePanel/components/promptInput/client/messages/referenceRowsRenderer.ts`, *(+2 more)* |
-| `LOG_SCOPES` | const | `src/chunkSelector/storeSelectedLines.ts`, `src/extension.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/harnessDiagnosticsChannel.ts`, `src/harness/harnessSessionManager.ts`, *(+15 more)* |
-| `HARNESS_CONFIG` | const | `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/harnessDiagnosticsChannel.ts`, `src/harness/harnessRegistry.ts`, `src/harness/harnessSessionManager.ts`, `src/stateStore/conversationStore.ts` |
+| `LOG_SCOPES` | const | `src/chunkSelector/storeSelectedLines.ts`, `src/extension.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/executableResolver.ts`, `src/harness/harnessDiagnosticsChannel.ts`, *(+18 more)* |
+| `HARNESS_CONFIG` | const | `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/harnessRegistry.ts`, `src/harness/harnessSessionManager.ts`, `src/stateStore/conversationStore.ts` |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
@@ -87,9 +87,9 @@ Provides a zero-dependency central registry of string constants, identifiers, la
 
 ## Invariants & Gotchas
 - **Runtime boundary:** Must NEVER import `vscode` or Node built-in modules (`fs`, `path`, `crypto`, etc.), because browser webview client bundles (`tsconfig.webview.json`) import directly from this file.
-- **Static manifest mirror:** VS Code requires static literal strings in `package.json`; renaming any ID in `COMMANDS`, `SIDE_PANEL`, or `HARNESS_CONFIG` breaks contribution wiring unless `package.json` is updated identically.
+- **Static manifest mirror:** VS Code requires static literal strings in `package.json`; renaming any ID in `COMMANDS`, `SIDE_PANEL`, `LOGGING_CONFIG`, or `HARNESS_CONFIG` breaks contribution wiring unless `package.json` is updated identically.
 - **Persisted key stability:** Renaming `BOOKMARK_STORAGE` or `HARNESS_CONFIG.*_KEY` strings orphans existing user `workspaceState` / `globalState` / `bookmarks.json` data unless a migration is added.
 
 ## Change Coupling
-- **Manifest (`package.json`):** `COMMANDS`, `SIDE_PANEL.CONTAINER_ID`, `SIDE_PANEL.VIEW_ID`, and `HARNESS_CONFIG.SETTINGS_SECTION` / `HARNESSES_SETTING_KEY` must stay byte-for-byte identical to `package.json`.
+- **Manifest (`package.json`):** `COMMANDS`, `SIDE_PANEL.CONTAINER_ID`, `SIDE_PANEL.VIEW_ID`, `LOGGING_CONFIG.FULL_SETTING_KEY`, and `HARNESS_CONFIG.SETTINGS_SECTION` / `HARNESSES_SETTING_KEY` must stay byte-for-byte identical to `package.json`.
 - **High fan-in:** Imported across extension host and webview modules; check `used_by` / run symbol search before renaming or deleting any key.

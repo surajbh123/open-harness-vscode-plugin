@@ -20,7 +20,7 @@ depends_on:
   - src/utils/logger/logger.ts
 used_by:
   - src/ui/launcher/index.ts
-doc_hash: 1be50368f2b0
+doc_hash: 9be125236670
 ---
 
 # `src/ui/launcher/statusBar.ts`

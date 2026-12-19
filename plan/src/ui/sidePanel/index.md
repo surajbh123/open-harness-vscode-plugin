@@ -65,7 +65,7 @@ depends_on:
 used_by:
   - src/extension.ts
   - src/ui/launcher/index.ts
-doc_hash: b9324ecd6f0a
+doc_hash: 0f84c8be9ff9
 ---
 
 # `src/ui/sidePanel/index.ts`

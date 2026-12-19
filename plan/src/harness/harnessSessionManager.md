@@ -25,7 +25,7 @@ depends_on:
   - src/utils/logger/logger.ts
 used_by:
   - src/harness/index.ts
-doc_hash: e1f656dc62f6
+doc_hash: 21a70c5ab77b
 ---
 
 # `src/harness/harnessSessionManager.ts`
@@ -116,7 +116,7 @@ SidePanel / HarnessController
   - `sendPrompt` throws if a turn is already active or if `ensureSession` / `adapter.sendTurn` fails.
   - `setSessionOption` throws if no active pooled session exists for `conversationId`.
 - **Surfaces to user:** Propagates errors to callers (`src/ui/sidePanel/harnessMessageHandler.ts`) and emits `NormalizedHarnessEvent` (`turn.completed` with `status: 'error'`, `harness.auth_required`, `harness.error`).
-- **Logging:** Logs handoff digest sizes, session resume/fallback warnings, external directory references, idle evictions, and restart counts via always-on `HarnessDiagnosticsChannel`. In `__DEV__` builds only (stripped in `--production`), also logs outbound harness commands (`Harness <- sendTurn` with prompt text/context summary at `info`; `setSessionOption`, `cancelTurn`, `resolveInteraction` at `debug`) and inbound normalized harness responses (`Harness -> turn.completed` with assembled `finalText`, `thoughts`, `toolCallCount`, and `usage` at `info`; coalesced `assistant.text.delta` / `assistant.thought.delta` in `flushDeltaBuffer` and all other `NormalizedHarnessEvent`s via `redactPayload` at `debug`) to dev `logger` (`LOG_SCOPES.HARNESS`).
+- **Logging:** Logs handoff digest sizes, session resume/fallback warnings, external directory references, idle evictions, and restart counts via always-on `HarnessDiagnosticsChannel`. Also passes lazy `() => ...` callbacks to `logger` (`LOG_SCOPES.HARNESS`) so outbound harness commands (`Harness <- sendTurn` with redacted prompt text/context summary at `info`; `setSessionOption`, `cancelTurn`, `resolveInteraction` at `debug`) and inbound normalized harness responses (`Harness -> turn.completed` with assembled `finalText`, `thoughts`, `toolCallCount`, and `usage` at `info`; coalesced `assistant.text.delta` / `assistant.thought.delta` in `flushDeltaBuffer` and all other `NormalizedHarnessEvent`s via `redactPayload` at `debug`) are evaluated and logged only when structured logging is active.
 
 ## Performance & Async Behaviour
 - **~40 ms delta coalescing:** Accumulates high-frequency `assistant.text.delta` and `assistant.thought.delta` events per conversation into `PendingDeltaBuffer` and flushes on `HARNESS_CONFIG.DELTA_FLUSH_INTERVAL_MS` (`40 ms`) to prevent overwhelming webview `postMessage` and `MessageStore` writes.

@@ -22,7 +22,7 @@ depends_on:
   - src/utils/logger/logger.ts
 used_by:
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: 0b49f817e597
+doc_hash: 7fff330db6ce
 ---
 
 # `src/ui/sidePanel/harnessMessageHandler.ts`

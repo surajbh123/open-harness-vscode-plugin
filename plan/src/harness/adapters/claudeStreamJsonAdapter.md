@@ -21,7 +21,7 @@ depends_on:
 used_by:
   - src/harness/harnessRegistry.ts
   - src/harness/index.ts
-doc_hash: 7ad23f166208
+doc_hash: da507b8ec8c7
 ---
 
 # `src/harness/adapters/claudeStreamJsonAdapter.ts`
@@ -95,7 +95,7 @@ Native Anthropic Claude Code bidirectional NDJSON `stream-json` + control-protoc
 ## Error Handling
 - **Throws:** `spawnProcess()` throws if the `claude` binary cannot be resolved on `PATH`.
 - **Surfaces to user:** Child `error` events emit fatal `harness.error`; unexpected child `exit` during an active turn emits `turn.completed` (`status: 'error'` on non-zero exit code); `result` frames with `is_error === true` or `subtype.startsWith('error')` emit `turn.completed` (`status: 'error'`).
-- **Logging:** Forwards `stderr` chunks (`warn`), non-JSON `stdout` lines (`debug`), process errors (`error`), and exit status (`info`) to `HarnessDiagnosticsChannel`. In `__DEV__` builds only (stripped in `--production`), also logs redacted outbound `Wire -> <type>` (in `writeJsonLine`) and inbound `Wire <- <type>` (in `handleStdoutLine`) NDJSON frames via dev `logger` (`LOG_SCOPES.HARNESS`) + `redactPayload()`.
+- **Logging:** Forwards `stderr` chunks (`warn`), non-JSON `stdout` lines (`debug`), process errors (`error`), and exit status (`info`) to `HarnessDiagnosticsChannel`. Also passes lazy `() => ...` callbacks to `logger.debug` (`LOG_SCOPES.HARNESS`) with `redactPayload()` for outbound `Wire -> <type>` (in `writeJsonLine`) and inbound `Wire <- <type>` (in `handleStdoutLine`) NDJSON frames (evaluated only when structured logging is active).
 
 ## Security
 - **Process / I/O hardening:** Uses `resolveExecutable()` + `buildSpawnSpec()` with `shell: false` and `windowsHide: true`; all CLI arguments are passed as array elements (never shell-interpolated).

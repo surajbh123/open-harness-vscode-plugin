@@ -22,7 +22,7 @@ exports:
 depends_on: []
 used_by:
   - src/ui/sidePanel/components/harnessOutput/index.ts
-doc_hash: 4c8448656d1b
+doc_hash: 9226800deafd
 ---
 
 # `src/ui/sidePanel/components/harnessOutput/styles.ts`
@@ -37,7 +37,7 @@ Generates the `<link rel="stylesheet">` tag loading the `esbuild`-bundled `dist/
 - `styles/fileLink.css`: Inline clickable file link pills (`.hk-md-file-pill` with file icon and line-range badge) and external HTTP(S) link anchors (`.hk-md-link`).
 - `styles/reasoning.css`: Upgraded collapsible Reasoning/Thinking accordion (`.hk-reasoning`, rotating chevron, live thinking pulse, collapsed preview snippet, and Markdown body).
 - `styles/responseFooter.css`: Completed assistant turn footer bar (`.hk-response-footer`, Copy action, compact usage summary) and sticky floating Jump-to-Bottom button (`.hk-scroll-bottom-btn`).
-- `styles/readFilesGroup.css`: Grouped Read Files tool-call card (`.hk-read-group`, header badge, aggregate status pill, View/collapse controls, deduplicated `.hk-read-file-*` rows, inline output drawers, and common-directory footer).
+- `styles/readFilesGroup.css`: Minimalistic borderless Read Files section (`.hk-read-group`, single-line header summary with inline status, bulleted `.hk-read-file-*` rows, and eye `View` links).
 
 ## Public Contract & References
 <!-- AUTO:REFS:START -->

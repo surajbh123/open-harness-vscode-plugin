@@ -1,6 +1,6 @@
-import * as vscode from 'vscode';
-import { HARNESS_CONFIG, LOG_SCOPES } from '../constants';
-import { logger } from '../utils/logger/logger';
+import type * as vscode from 'vscode';
+import { LOG_SCOPES } from '../constants';
+import { logger, showLoggerOutput } from '../utils/logger/logger';
 
 /** Regex patterns used to scrub tokens, API keys, and credentials from diagnostic logs. */
 const SECRET_PATTERNS: ReadonlyArray<{ pattern: RegExp; replacement: string }> = [
@@ -22,7 +22,7 @@ const SECRET_PATTERNS: ReadonlyArray<{ pattern: RegExp; replacement: string }> =
 	},
 ];
 
-/** Regex pattern matching large inline base64 image data URIs so dev logs stay compact. */
+/** Regex pattern matching large inline base64 image data URIs so logs stay compact. */
 const BASE64_DATA_URI_PATTERN = /(data:[^;,\s"]+;base64,)([A-Za-z0-9+/=]{128,})/g;
 
 /** Redacts known bearer tokens, API keys, and credential assignments from a log string. */
@@ -36,11 +36,14 @@ export function redactSecrets(input: string): string {
 
 /**
  * Redacts secrets and collapses large base64 data URIs inside an arbitrary JSON-serializable
- * payload for safe dev-only logging. Falls back to a redacted string when serialization fails.
+ * payload for safe structured logging. Falls back to a redacted string when serialization fails.
  */
 export function redactPayload(payload: unknown): unknown {
 	if (payload === undefined || payload === null) {
 		return payload;
+	}
+	if (payload instanceof Error) {
+		return redactSecrets(payload.stack ?? payload.message);
 	}
 	if (typeof payload === 'string') {
 		return redactSecrets(payload).replace(
@@ -59,67 +62,60 @@ export function redactPayload(payload: unknown): unknown {
 	}
 }
 
-/** Formats an optional structured payload into a compact, secret-redacted string. */
-function formatDetails(details?: unknown): string {
-	if (details === undefined) {
-		return '';
-	}
-	if (details instanceof Error) {
-		return redactSecrets(details.stack ?? details.message);
-	}
-	try {
-		return redactSecrets(JSON.stringify(details));
-	} catch {
-		return redactSecrets(String(details));
-	}
-}
-
 /**
- * Always-on VS Code `LogOutputChannel` (`"Zolari: Agent Harness"`) that captures
- * harness discovery, lifecycle transitions, spawn failures, and child-process
- * `stderr` even in packaged production builds where the dev logger is stripped.
+ * Secret-redacting harness diagnostics facade over Zolari's unified {@link logger}.
+ * Routes all harness discovery, lifecycle transitions, spawn failures, and child-process
+ * `stderr` into the single `Zolari` Output Channel and session log file (`zolari-dev.log`
+ * in dev builds, `zolari.log` when `zolari.logging.enabled` is enabled in production),
+ * evaluating redaction lazily so disabled production logging incurs zero serialization cost.
  */
 export class HarnessDiagnosticsChannel implements vscode.Disposable {
-	private readonly channel: vscode.LogOutputChannel;
+	/** Creates a redacting harness diagnostics facade backed by the unified {@link logger}. */
+	public constructor(_channelName?: string) {}
 
-	/** Creates the `"Zolari: Agent Harness"` log output channel. */
-	public constructor(channelName: string = HARNESS_CONFIG.DIAGNOSTICS_CHANNEL_NAME) {
-		this.channel = vscode.window.createOutputChannel(channelName, { log: true });
-	}
-
-	/** Logs a verbose trace line (also mirrored to dev `logger.debug` in `__DEV__` builds). */
+	/** Logs a redacted verbose trace line via `logger.debug`. */
 	public trace(scope: string, message: string, details?: unknown): void {
-		const line = this.buildLine(scope, message, details);
-		this.channel.trace(line);
-		logger.debug(LOG_SCOPES.HARNESS, `[${scope}] ${redactSecrets(message)}`);
+		logger.debug(
+			LOG_SCOPES.HARNESS,
+			() => `[${scope}] ${redactSecrets(message)}`,
+			details !== undefined ? () => redactPayload(details) : undefined
+		);
 	}
 
-	/** Logs a debug message to the diagnostics channel and dev logger. */
+	/** Logs a redacted debug message via `logger.debug`. */
 	public debug(scope: string, message: string, details?: unknown): void {
-		const line = this.buildLine(scope, message, details);
-		this.channel.debug(line);
-		logger.debug(LOG_SCOPES.HARNESS, `[${scope}] ${redactSecrets(message)}`);
+		logger.debug(
+			LOG_SCOPES.HARNESS,
+			() => `[${scope}] ${redactSecrets(message)}`,
+			details !== undefined ? () => redactPayload(details) : undefined
+		);
 	}
 
-	/** Logs an informational message to the diagnostics channel and dev logger. */
+	/** Logs a redacted informational message via `logger.info`. */
 	public info(scope: string, message: string, details?: unknown): void {
-		const line = this.buildLine(scope, message, details);
-		this.channel.info(line);
-		logger.info(LOG_SCOPES.HARNESS, `[${scope}] ${redactSecrets(message)}`);
+		logger.info(
+			LOG_SCOPES.HARNESS,
+			() => `[${scope}] ${redactSecrets(message)}`,
+			details !== undefined ? () => redactPayload(details) : undefined
+		);
 	}
 
-	/** Logs a warning message to the diagnostics channel and dev logger. */
+	/** Logs a redacted warning message via `logger.warn`. */
 	public warn(scope: string, message: string, details?: unknown): void {
-		const line = this.buildLine(scope, message, details);
-		this.channel.warn(line);
-		logger.warn(LOG_SCOPES.HARNESS, `[${scope}] ${redactSecrets(message)}`);
+		logger.warn(
+			LOG_SCOPES.HARNESS,
+			() => `[${scope}] ${redactSecrets(message)}`,
+			details !== undefined ? () => redactPayload(details) : undefined
+		);
 	}
 
-	/** Logs an error message to the diagnostics channel and dev logger. */
+	/** Logs a redacted error message via `logger.error`. */
 	public error(scope: string, message: string, details?: unknown): void {
-		const line = this.buildLine(scope, message, details);
-		this.channel.error(line);
-		logger.error(LOG_SCOPES.HARNESS, `[${scope}] ${redactSecrets(message)}`);
+		logger.error(
+			LOG_SCOPES.HARNESS,
+			() => `[${scope}] ${redactSecrets(message)}`,
+			details !== undefined ? () => redactPayload(details) : undefined
+		);
 	}
 
 	/** Logs redacted child-process `stderr` output under the originating harness ID. */
@@ -128,23 +124,14 @@ export class HarnessDiagnosticsChannel implements vscode.Disposable {
 		if (!trimmed) {
 			return;
 		}
-		this.channel.warn(`[${harnessId}:stderr] ${redactSecrets(trimmed)}`);
+		logger.warn(LOG_SCOPES.HARNESS, () => `[${harnessId}:stderr] ${redactSecrets(trimmed)}`);
 	}
 
-	/** Reveals the `"Zolari: Agent Harness"` output channel in VS Code. */
+	/** Reveals the unified `Zolari` output channel in VS Code. */
 	public show(preserveFocus = true): void {
-		this.channel.show(preserveFocus);
+		showLoggerOutput(preserveFocus);
 	}
 
-	/** Disposes the underlying VS Code output channel. */
-	public dispose(): void {
-		this.channel.dispose();
-	}
-
-	/** Builds a single secret-redacted log line with scope and optional serialized details. */
-	private buildLine(scope: string, message: string, details?: unknown): string {
-		const safeMessage = redactSecrets(message);
-		const safeDetails = formatDetails(details);
-		return safeDetails ? `[${scope}] ${safeMessage} ${safeDetails}` : `[${scope}] ${safeMessage}`;
-	}
+	/** No-op dispose kept for `vscode.Disposable` compatibility (channel lifecycle is owned by `initLogger`). */
+	public dispose(): void {}
 }

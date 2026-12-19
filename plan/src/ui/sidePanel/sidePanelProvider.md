@@ -33,7 +33,7 @@ depends_on:
   - src/utils/logger/logger.ts
 used_by:
   - src/ui/sidePanel/index.ts
-doc_hash: faed5ba46059
+doc_hash: dc6f4e859336
 ---
 
 # `src/ui/sidePanel/sidePanelProvider.ts`
@@ -134,7 +134,7 @@ Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI insid
 ## Error Handling
 - **Throws:** Never throws out of `handleWebviewMessage()`; malformed messages missing string `type` are dropped immediately.
 - **Surfaces to user:** Delegates error UI presentation to `HarnessMessageHandler`, `handleContextWebviewMessage`, and `handleBookmarksWebviewMessage`.
-- **Logging:** Uses dev-only `logger` under `LOG_SCOPES.SIDE_PANEL` (compile-time guarded with `__DEV__` so payload loggers and summarizers are completely stripped in `--production` builds): logs `info` on view resolve and stored `sendMessage` submissions (including base64-free attached context summaries), and `debug` on disposal, toolbar/option actions, all inbound `Webview -> Host (<type>)` messages (with `attachImageData.base64Data` collapsed to `base64Length`), and all outbound `Host -> Webview (<type>)` messages (summarizing bulk sync snapshots while preserving live turn payloads).
+- **Logging:** Uses `logger` under `LOG_SCOPES.SIDE_PANEL` with lazy `() => ...` payload callbacks (so summarizers are skipped when logging is inactive): logs `info` on view resolve and stored `sendMessage` submissions (including base64-free attached context summaries), and `debug` on disposal, toolbar/option actions, all inbound `Webview -> Host (<type>)` messages (with `attachImageData.base64Data` collapsed to `base64Length`), and all outbound `Host -> Webview (<type>)` messages (summarizing bulk sync snapshots while preserving live turn payloads).
 
 ## Security
 - **Webview hardening:**

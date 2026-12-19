@@ -320,12 +320,12 @@ export class BookmarkStore {
 			this.trashedBookmarks.push(...hydratedTrashed);
 		}
 
-		logger.info(LOG_SCOPES.BOOKMARK_STORE, 'Initialized BookmarkStore from disk', {
+		logger.info(LOG_SCOPES.BOOKMARK_STORE, 'Initialized BookmarkStore from disk', () => ({
 			categoryCount: this.categories.length,
 			bookmarkCount: this.storedBookmarks.length,
 			trashedCount: this.trashedBookmarks.length,
 			activeCategoryId: this.activeCategoryId,
-		});
+		}));
 	}
 
 	/** Waits for any queued persistence writes to finish (used during extension deactivation). */
@@ -351,7 +351,7 @@ export class BookmarkStore {
 		}
 		this.activeCategoryId = categoryId;
 		this.schedulePersist();
-		logger.debug(LOG_SCOPES.BOOKMARK_STORE, 'Updated active bookmark category', { categoryId });
+		logger.debug(LOG_SCOPES.BOOKMARK_STORE, 'Updated active bookmark category', () => ({ categoryId }));
 		return true;
 	}
 
@@ -386,10 +386,10 @@ export class BookmarkStore {
 			this.activeCategoryId = created.id;
 		}
 		this.schedulePersist();
-		logger.info(LOG_SCOPES.BOOKMARK_STORE, 'Created bookmark category', {
+		logger.info(LOG_SCOPES.BOOKMARK_STORE, 'Created bookmark category', () => ({
 			category: created,
 			activeCategoryId: this.activeCategoryId,
-		});
+		}));
 		return { ...created };
 	}
 
@@ -417,10 +417,10 @@ export class BookmarkStore {
 		}
 
 		this.schedulePersist();
-		logger.info(LOG_SCOPES.BOOKMARK_STORE, 'Deleted bookmark category', {
+		logger.info(LOG_SCOPES.BOOKMARK_STORE, 'Deleted bookmark category', () => ({
 			categoryId,
 			fallbackCategoryId: defaultCategoryId,
-		});
+		}));
 		return true;
 	}
 
@@ -462,12 +462,12 @@ export class BookmarkStore {
 
 		this.storedBookmarks.push(...newBookmarks);
 		this.schedulePersist();
-		logger.info(LOG_SCOPES.BOOKMARK_STORE, 'Stored bookmarks', {
+		logger.info(LOG_SCOPES.BOOKMARK_STORE, 'Stored bookmarks', () => ({
 			addedCount: newBookmarks.length,
 			categoryId: targetCategoryId,
 			totalBookmarks: this.storedBookmarks.length,
 			bookmarks: newBookmarks,
-		});
+		}));
 		return this.storedBookmarks.length;
 	}
 
@@ -483,7 +483,7 @@ export class BookmarkStore {
 			deletedAt: Date.now(),
 		});
 		this.schedulePersist();
-		logger.debug(LOG_SCOPES.BOOKMARK_STORE, 'Moved bookmark to trash', { bookmarkId });
+		logger.debug(LOG_SCOPES.BOOKMARK_STORE, 'Moved bookmark to trash', () => ({ bookmarkId }));
 		return true;
 	}
 
@@ -509,11 +509,11 @@ export class BookmarkStore {
 
 		if (movedCount > 0) {
 			this.schedulePersist();
-			logger.info(LOG_SCOPES.BOOKMARK_STORE, 'Moved bookmarks to trash', {
+			logger.info(LOG_SCOPES.BOOKMARK_STORE, 'Moved bookmarks to trash', () => ({
 				categoryId: categoryId ?? 'all',
 				movedCount,
 				trashedTotal: this.trashedBookmarks.length,
-			});
+			}));
 		}
 		return movedCount;
 	}
@@ -535,7 +535,7 @@ export class BookmarkStore {
 			categoryId: categoryExists ? restored.categoryId : this.getDefaultCategoryId(),
 		});
 		this.schedulePersist();
-		logger.debug(LOG_SCOPES.BOOKMARK_STORE, 'Restored bookmark from trash', { bookmarkId });
+		logger.debug(LOG_SCOPES.BOOKMARK_STORE, 'Restored bookmark from trash', () => ({ bookmarkId }));
 		return true;
 	}
 
@@ -561,9 +561,9 @@ export class BookmarkStore {
 		}
 
 		this.schedulePersist();
-		logger.info(LOG_SCOPES.BOOKMARK_STORE, 'Restored all bookmarks from trash', {
+		logger.info(LOG_SCOPES.BOOKMARK_STORE, 'Restored all bookmarks from trash', () => ({
 			restoredCount: count,
-		});
+		}));
 		return count;
 	}
 
@@ -688,10 +688,10 @@ export class BookmarkStore {
 			} catch (error) {
 				const code = (error as NodeJS.ErrnoException | undefined)?.code;
 				if (code !== 'ENOENT') {
-					logger.warn(LOG_SCOPES.BOOKMARK_STORE, 'Failed to read bookmarks file from disk', {
+					logger.warn(LOG_SCOPES.BOOKMARK_STORE, 'Failed to read bookmarks file from disk', () => ({
 						filePath,
 						error: error instanceof Error ? error.message : String(error),
-					});
+					}));
 				}
 			}
 		}
@@ -712,9 +712,9 @@ export class BookmarkStore {
 		this.persistQueue = this.persistQueue
 			.then(() => this.persistNow())
 			.catch((error: unknown) => {
-				logger.warn(LOG_SCOPES.BOOKMARK_STORE, 'Failed to persist bookmarks', {
+				logger.warn(LOG_SCOPES.BOOKMARK_STORE, 'Failed to persist bookmarks', () => ({
 					error: error instanceof Error ? error.message : String(error),
-				});
+				}));
 			});
 	}
 

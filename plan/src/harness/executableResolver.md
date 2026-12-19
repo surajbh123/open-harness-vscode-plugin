@@ -17,7 +17,9 @@ exports:
   - resolveExecutable
   - buildSpawnSpec
   - probeCommandVersion
-depends_on: []
+depends_on:
+  - src/constants.ts
+  - src/utils/logger/logger.ts
 used_by:
   - src/harness/adapters/acpHarnessAdapter.ts
   - src/harness/adapters/agyStreamJsonAdapter.ts
@@ -26,7 +28,7 @@ used_by:
   - src/harness/adapters/cursorStreamJsonAdapter.ts
   - src/harness/index.ts
   - src/harness/jsonRpcStdioTransport.ts
-doc_hash: 597d2798b5be
+doc_hash: 2d2daf688c7e
 ---
 
 # `src/harness/executableResolver.ts`
@@ -62,7 +64,9 @@ Resolves external agent CLI commands against explicit paths or `PATH`/`PATHEXT`,
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal dependencies:** None.
+- **Internal dependencies:**
+  - `src/constants.ts` — `LOG_SCOPES`
+  - `src/utils/logger/logger.ts` — `logger`
 - **External packages:** `child_process`, `fs/promises`, `path`
 <!-- AUTO:DEPS:END -->
 
@@ -72,6 +76,7 @@ Resolves external agent CLI commands against explicit paths or `PATH`/`PATHEXT`,
 ## Error Handling
 - **Throws:** None of the exported functions throw for missing binaries, unreadable shims, or probe failures; `resolveExecutable` returns `undefined`, and `probeCommandVersion` resolves with `{ executablePath?, version?, error }`.
 - **Surfaces to user:** Callers (adapters and `HarnessRegistry.discoverAll`) interpret `CommandVersionProbeResult` and log/surface status.
+- **Logging:** Emits lazy `logger.debug` entries under `LOG_SCOPES.HARNESS` (`[resolver] ...`) for resolved binaries, shim classification (`kind` + unwrapped `nodeEntrypointPath`), missing binaries, and `--version` probe results, and `logger.warn` on probe timeouts or spawn errors.
 
 ## Security
 - **Process / I/O hardening:** Every `SpawnSpec` enforces `shell: false` (typed as literal `false`) to eliminate shell metacharacter injection. Unwrapping Windows npm `.cmd` shims to `process.execPath` avoids `cmd.exe` argument parsing quirks (CVE-2024-27980 mitigation class) and keeps stdio pipes directly attached to Node.

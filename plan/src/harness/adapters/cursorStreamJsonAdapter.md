@@ -21,7 +21,7 @@ depends_on:
 used_by:
   - src/harness/harnessRegistry.ts
   - src/harness/index.ts
-doc_hash: 71f620bb32e5
+doc_hash: 631f78305cc7
 ---
 
 # `src/harness/adapters/cursorStreamJsonAdapter.ts`
@@ -92,7 +92,7 @@ Optional Cursor Agent CLI NDJSON adapter (`cursor-agent -p --output-format strea
 ## Error Handling
 - **Throws:** `sendTurn()` throws if `cursor-agent` is not found on `PATH`.
 - **Surfaces to user:** Invalid JSON lines on `stdout` are ignored; `result` frames with `is_error === true` or `subtype === 'error'`, or non-zero exit codes (except `SIGINT`) without a prior `result` frame, emit `turn.completed` (`status: 'error'`).
-- **Logging:** Forwards `stderr` chunks as warnings to `HarnessDiagnosticsChannel`. In `__DEV__` builds only (stripped in `--production`), also logs redacted outbound `Wire -> prompt` payloads (in `sendTurn`) and inbound `Wire <- <type>` NDJSON frames (in `handleStdoutLine`) via dev `logger` (`LOG_SCOPES.HARNESS`) + `redactPayload()`.
+- **Logging:** Forwards `stderr` chunks as warnings to `HarnessDiagnosticsChannel`. Also passes lazy `() => redactPayload(...)` callbacks to `logger.debug` (`LOG_SCOPES.HARNESS`) for outbound `Wire -> prompt` payloads (in `sendTurn`) and inbound `Wire <- <type>` NDJSON frames (in `handleStdoutLine`) (evaluated only when structured logging is active).
 
 ## Security
 - **Process / I/O hardening:** Resolves binary via `resolveExecutable()` + `buildSpawnSpec()` and spawns with `shell: false`, `windowsHide: true`, and `stdin: 'ignore'`. Prompt payload is passed as a single argv element, avoiding shell metacharacter interpretation.

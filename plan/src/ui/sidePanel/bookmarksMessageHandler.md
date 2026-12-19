@@ -13,13 +13,15 @@ exports:
   - BookmarksMessageHandlerContext
   - handleBookmarksWebviewMessage
 depends_on:
+  - src/constants.ts
   - src/stateStore/bookmarkStore.ts
   - src/stateStore/bookmarkTypes.ts
   - src/stateStore/lineStore.ts
   - src/ui/sidePanel/components/bookmarks/index.ts
+  - src/utils/logger/logger.ts
 used_by:
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: b634bacb528f
+doc_hash: 2f6fe4325a23
 ---
 
 # `src/ui/sidePanel/bookmarksMessageHandler.ts`
@@ -48,14 +50,17 @@ Processes all bookmarks-specific webview messages on the extension host—coveri
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
 - **Internal dependencies:**
+  - `src/constants.ts` — `LOG_SCOPES`
   - `src/stateStore/bookmarkStore.ts` — `BookmarkStore`
   - `src/stateStore/bookmarkTypes.ts` — `BookmarkItem`
   - `src/stateStore/lineStore.ts` — `LineStore`, `SelectedLineChunk`
   - `src/ui/sidePanel/components/bookmarks/index.ts` — `BookmarksWebviewToExtensionMessage`
+  - `src/utils/logger/logger.ts` — `logger`
 - **External packages:** `crypto`
 <!-- AUTO:DEPS:END -->
 
 - **State & Storage:** Mutates injected `BookmarkStore` and `LineStore` instances; does not access VS Code storage directly.
+- **Logging:** Uses `logger` under `LOG_SCOPES.SIDE_PANEL` with lazy `() => ...` payloads to log `debug` when adding single or batch bookmarks to Chat and `error` if `ctx.openFileInEditor()` rejects.
 
 ### Webview Messaging
 | Direction | Message Type | Payload | Handler / Emitter |

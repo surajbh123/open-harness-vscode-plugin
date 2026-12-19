@@ -238,12 +238,12 @@ export class MessageStore {
 		};
 
 		this.storedMessages.push(message);
-		logger.info(LOG_SCOPES.MESSAGE_STORE, 'Stored user message', {
+		logger.info(LOG_SCOPES.MESSAGE_STORE, 'Stored user message', () => ({
 			id: message.id,
 			role: message.role,
 			textLength: message.text.length,
 			totalMessages: this.storedMessages.length,
-		});
+		}));
 		return message;
 	}
 
@@ -265,11 +265,11 @@ export class MessageStore {
 		};
 
 		this.storedMessages.push(message);
-		logger.debug(LOG_SCOPES.MESSAGE_STORE, 'Created assistant placeholder', {
+		logger.debug(LOG_SCOPES.MESSAGE_STORE, 'Created assistant placeholder', () => ({
 			id: message.id,
 			harnessId: meta.harnessId,
 			turnId: meta.turnId,
-		});
+		}));
 		return message;
 	}
 
@@ -338,14 +338,14 @@ export class MessageStore {
 			message.errorMessage = errorMessage;
 		}
 
-		logger.info(LOG_SCOPES.MESSAGE_STORE, 'Finalized assistant message', {
+		logger.info(LOG_SCOPES.MESSAGE_STORE, 'Finalized assistant message', () => ({
 			id: message.id,
 			harnessId: message.harnessId,
 			turnId: message.turnId,
 			status,
 			textLength: message.text.length,
 			toolCallCount: message.toolCalls?.length ?? 0,
-		});
+		}));
 
 		this.onMessageFinalized?.(message);
 		return message;

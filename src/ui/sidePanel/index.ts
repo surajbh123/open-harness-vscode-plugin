@@ -110,27 +110,27 @@ export function registerSidePanel(
 			}
 		},
 	});
-	logger.debug(LOG_SCOPES.SIDE_PANEL, 'Registered Zolari side panel provider', {
+	logger.debug(LOG_SCOPES.SIDE_PANEL, 'Registered Zolari side panel provider', () => ({
 		containerId: SIDE_PANEL_CONTAINER_ID,
 		viewId: SIDE_PANEL_VIEW_ID,
-	});
+	}));
 
 	return provider;
 }
 
 /** Opens VS Code's Secondary Side Bar if collapsed and focuses the Zolari view tab. */
 export async function openSidePanel(): Promise<void> {
-	logger.debug(LOG_SCOPES.SIDE_PANEL, 'Opening Zolari side panel', {
+	logger.debug(LOG_SCOPES.SIDE_PANEL, 'Opening Zolari side panel', () => ({
 		command: SIDE_PANEL_FOCUS_COMMAND,
-	});
+	}));
 	await vscode.commands.executeCommand(SIDE_PANEL_FOCUS_COMMAND);
 }
 
 /** Closes VS Code's Secondary Side Bar hosting the Zolari view. */
 export async function closeSidePanel(): Promise<void> {
-	logger.debug(LOG_SCOPES.SIDE_PANEL, 'Closing Zolari side panel', {
+	logger.debug(LOG_SCOPES.SIDE_PANEL, 'Closing Zolari side panel', () => ({
 		command: SIDE_PANEL_CLOSE_COMMAND,
-	});
+	}));
 	await vscode.commands.executeCommand(SIDE_PANEL_CLOSE_COMMAND);
 }
 

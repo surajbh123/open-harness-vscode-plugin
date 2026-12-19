@@ -41,7 +41,7 @@ used_by:
   - src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts
   - src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/messages/inlineRefsRenderer.ts
-doc_hash: f5cec9f4e549
+doc_hash: 9e4d5ada53c5
 ---
 
 # `src/stateStore/messageStore.ts`

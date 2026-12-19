@@ -9,8 +9,8 @@ stability: public-api
 summary: Extension manifest defining activation events, Workspace Trust boundaries, settings, commands, menus, Secondary Side Bar views, and npm scripts.
 keywords: [manifest, contributions, commands, menus, views, workspace-trust, settings, scripts]
 manifest_refs:
-  - contributes.configuration: zolari.harnesses
-  - contributes.commands: Zolari.helloWorld, Zolari.addSelectionToChat, Zolari.addSelectionToBookmarks, Zolari.openWindow, zolari.harness.login, zolari.harness.restart
+  - contributes.configuration: zolari.logging.enabled, zolari.harnesses
+  - contributes.commands: Zolari.helloWorld, Zolari.addSelectionToChat, Zolari.addSelectionToBookmarks, Zolari.openWindow, zolari.harness.login, zolari.harness.restart, zolari.logging.openLogsFolder
   - contributes.submenus: Zolari.selectionMenu
   - contributes.viewsContainers: secondarySidebar:zolari-side-panel
   - contributes.views: Zolari.sidePanelView
@@ -20,7 +20,7 @@ activation_events:
 exports: []
 depends_on: []
 used_by: []
-doc_hash: 44683dd27452
+doc_hash: f37c5271bd92
 ---
 
 # `package.json`
@@ -46,6 +46,7 @@ Declares the **Zolari** (`zolari`) VS Code extension manifest: activation lifecy
   - `Zolari.openWindow` (`Zolari: Toggle Zolari`, icon `resources/icon.svg`)
   - `zolari.harness.login` (`Zolari: Sign In to Agent Harness`)
   - `zolari.harness.restart` (`Zolari: Restart Active Agent Harness`)
+  - `zolari.logging.openLogsFolder` (`Zolari: Open Logs Folder`)
 - **Submenus & Menus (`contributes.submenus`, `contributes.menus`):**
   - `editor/context` -> `Zolari.selectionMenu` (`when: "editorHasSelection"`, `group: "Zolari@1"`), exposing `Zolari.addSelectionToChat` (`1_selection@1`) and `Zolari.addSelectionToBookmarks` (`1_selection@2`).
   - `editor/title` -> `Zolari.openWindow` (`group: "navigation@1"`), rendering the top-right Zolari SVG logo when an editor is open.
@@ -63,10 +64,12 @@ Declares the **Zolari** (`zolari`) VS Code extension manifest: activation lifecy
 ## Configuration
 | Setting | Type | Default | Read by |
 |---|---|---|---|
+| `zolari.logging.enabled` | `boolean` | `false` | `src/utils/logger/logger.ts` |
 | `zolari.harnesses` | `object` (`scope: "machine"`) | `{}` | `src/harness/harnessRegistry.ts` |
 
-- Supports per-harness keys: `enabled`, `displayName`, `protocol` (`acp | codex-app-server | claude-stream-json | agy-stream-json | cursor-stream-json | vscode-lm`), `command`, `args`, `extraArgs`, `env`, `cwd`, `connectTimeoutMs` (min `1000`), `idleTimeoutMs` (min `10000`), `defaults` (`model`, `mode`, `effort`).
-- **Reacts to `onDidChangeConfiguration`:** yes (handled in `src/harness/harnessRegistry.ts`)
+- `zolari.logging.enabled`: Enables structured Zolari diagnostic logging (`Zolari` Output Channel and workspace-scoped timestamped session log files under `<storageUri>/logs/` with automatic 3 MiB rotation) in production builds (always enabled in development builds); reacts live to `onDidChangeConfiguration` without requiring a reload.
+- `zolari.harnesses`: Supports per-harness keys: `enabled`, `displayName`, `protocol` (`acp | codex-app-server | claude-stream-json | agy-stream-json | cursor-stream-json | vscode-lm`), `command`, `args`, `extraArgs`, `env`, `cwd`, `connectTimeoutMs` (min `1000`), `idleTimeoutMs` (min `10000`), `defaults` (`model`, `mode`, `effort`).
+- **Reacts to `onDidChangeConfiguration`:** yes (`zolari.logging.enabled` handled live in `src/utils/logger/logger.ts`; `zolari.harnesses` reloaded via `src/harness/harnessRegistry.ts`)
 - **Requires reload:** no
 
 ## Security
@@ -78,5 +81,5 @@ Declares the **Zolari** (`zolari`) VS Code extension manifest: activation lifecy
 - **Entry point:** `main` is `./dist/extension.js` (emitted by `esbuild.js`).
 
 ## Change Coupling
-- **Code siblings:** Command IDs, view IDs, and setting keys must match `src/constants.ts` (`COMMANDS`, `SIDE_PANEL`, `HARNESS_CONFIG`).
+- **Code siblings:** Command IDs, view IDs, and setting keys must match `src/constants.ts` (`COMMANDS`, `SIDE_PANEL`, `LOGGING_CONFIG`, `HARNESS_CONFIG`).
 - **Build & docs:** Updating `scripts` or `devDependencies` affects `esbuild.js`, `scripts/sync-plan-docs.mjs`, and `plan/README.md`.

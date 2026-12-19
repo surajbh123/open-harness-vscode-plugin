@@ -31,16 +31,16 @@ export async function revealFolderInExplorer(folderPath: string): Promise<void> 
 		const uri = await resolveLocalFileUri(folderPath);
 		const stat = await vscode.workspace.fs.stat(uri);
 		if ((stat.type & vscode.FileType.Directory) === 0) {
-			logger.warn(LOG_SCOPES.WORKSPACE_CONTEXT, 'Target path is not a directory', { folderPath });
+			logger.warn(LOG_SCOPES.WORKSPACE_CONTEXT, 'Target path is not a directory', () => ({ folderPath }));
 			vscode.window.showWarningMessage(`Folder not found: ${folderPath}`);
 			return;
 		}
 		await vscode.commands.executeCommand('revealInExplorer', uri);
 	} catch (error) {
-		logger.warn(LOG_SCOPES.WORKSPACE_CONTEXT, 'Failed to reveal folder in Explorer', {
+		logger.warn(LOG_SCOPES.WORKSPACE_CONTEXT, 'Failed to reveal folder in Explorer', () => ({
 			folderPath,
 			error,
-		});
+		}));
 		vscode.window.showWarningMessage(`Unable to reveal folder: ${folderPath}`);
 	}
 }
@@ -56,10 +56,10 @@ export async function openFileInEditor(filePath: string): Promise<void> {
 			await vscode.commands.executeCommand('vscode.open', uri, { preview: false });
 		}
 	} catch (error) {
-		logger.error(LOG_SCOPES.WORKSPACE_CONTEXT, 'Failed to open file in editor', {
+		logger.error(LOG_SCOPES.WORKSPACE_CONTEXT, 'Failed to open file in editor', () => ({
 			filePath,
 			error,
-		});
+		}));
 		vscode.window.showErrorMessage(`Unable to open ${filePath}.`);
 	}
 }
@@ -81,12 +81,12 @@ export async function openSelectionInEditor(
 		editor.selection = new vscode.Selection(range.start, range.end);
 		editor.revealRange(range, vscode.TextEditorRevealType.InCenter);
 	} catch (error) {
-		logger.error(LOG_SCOPES.WORKSPACE_CONTEXT, 'Failed to open selection in editor', {
+		logger.error(LOG_SCOPES.WORKSPACE_CONTEXT, 'Failed to open selection in editor', () => ({
 			filePath,
 			startLine,
 			endLine,
 			error,
-		});
+		}));
 		vscode.window.showErrorMessage(`Unable to open ${filePath}.`);
 	}
 }
@@ -113,16 +113,16 @@ export async function openExternalUrl(rawUrl: string): Promise<void> {
 	try {
 		const parsed = new URL(rawUrl);
 		if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-			logger.warn(LOG_SCOPES.WORKSPACE_CONTEXT, 'Blocked non-HTTP(S) external URL', {
+			logger.warn(LOG_SCOPES.WORKSPACE_CONTEXT, 'Blocked non-HTTP(S) external URL', () => ({
 				protocol: parsed.protocol,
-			});
+			}));
 			return;
 		}
 		await vscode.env.openExternal(vscode.Uri.parse(parsed.toString()));
 	} catch (error) {
-		logger.warn(LOG_SCOPES.WORKSPACE_CONTEXT, 'Failed to open external URL', {
+		logger.warn(LOG_SCOPES.WORKSPACE_CONTEXT, 'Failed to open external URL', () => ({
 			rawUrl,
 			error,
-		});
+		}));
 	}
 }

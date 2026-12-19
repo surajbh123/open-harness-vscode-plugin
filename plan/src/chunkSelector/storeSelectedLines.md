@@ -29,7 +29,7 @@ used_by:
   - src/chunkSelector/index.ts
   - src/ui/sidePanel/context/contextMessageHandler.ts
   - src/ui/sidePanel/context/contextSearchService.ts
-doc_hash: 47eae3d833af
+doc_hash: 1fa12987f480
 ---
 
 # `src/chunkSelector/storeSelectedLines.ts`

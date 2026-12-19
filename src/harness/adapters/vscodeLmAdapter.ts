@@ -181,19 +181,15 @@ export class VsCodeLmAdapter implements IHarnessAdapter {
 		const promptText = await translateToXmlEnvelope(input);
 
 		this.history.push(vscode.LanguageModelChatMessage.User(promptText));
-		if (typeof __DEV__ !== 'undefined' && __DEV__) {
-			logger.debug(
-				LOG_SCOPES.HARNESS,
-				`[${this.id}] Wire -> sendRequest`,
-				redactPayload({
-					sessionId,
-					turnId,
-					modelId: model.id,
-					historyLength: this.history.length,
-					promptText,
-				})
-			);
-		}
+		logger.debug(LOG_SCOPES.HARNESS, `[${this.id}] Wire -> sendRequest`, () =>
+			redactPayload({
+				sessionId,
+				turnId,
+				modelId: model.id,
+				historyLength: this.history.length,
+				promptText,
+			})
+		);
 
 		const cts = new vscode.CancellationTokenSource();
 		this.activeCts = cts;
@@ -261,19 +257,15 @@ export class VsCodeLmAdapter implements IHarnessAdapter {
 					});
 				}
 			}
-			if (typeof __DEV__ !== 'undefined' && __DEV__) {
-				logger.debug(
-					LOG_SCOPES.HARNESS,
-					`[${this.id}] Wire <- streamResponse`,
-					redactPayload({
-						sessionId,
-						turnId,
-						modelId: model.id,
-						cancelled: cts.token.isCancellationRequested,
-						text: fullText,
-					})
-				);
-			}
+			logger.debug(LOG_SCOPES.HARNESS, `[${this.id}] Wire <- streamResponse`, () =>
+				redactPayload({
+					sessionId,
+					turnId,
+					modelId: model.id,
+					cancelled: cts.token.isCancellationRequested,
+					text: fullText,
+				})
+			);
 
 			if (cts.token.isCancellationRequested) {
 				if (fullText.length > 0) {

@@ -91,15 +91,15 @@ export function createSelectionActionHandler(
 		try {
 			const editor = vscode.window.activeTextEditor;
 			if (!editor) {
-				logger.warn(LOG_SCOPES.CHUNK_SELECTOR, 'Command triggered without an active text editor', {
+				logger.warn(LOG_SCOPES.CHUNK_SELECTOR, 'Command triggered without an active text editor', () => ({
 					target,
-				});
+				}));
 				return;
 			}
 
 			const newChunks = extractSelectedLineChunks(editor);
 			if (newChunks.length === 0) {
-				logger.debug(LOG_SCOPES.CHUNK_SELECTOR, 'No non-empty selections found', { target });
+				logger.debug(LOG_SCOPES.CHUNK_SELECTOR, 'No non-empty selections found', () => ({ target }));
 				vscode.window.showInformationMessage(`No lines selected to add to ${targetLabel}.`);
 				return;
 			}
@@ -111,12 +111,12 @@ export function createSelectionActionHandler(
 				await onChunksAdded(newChunks);
 			}
 
-			logger.info(LOG_SCOPES.CHUNK_SELECTOR, `Added selected lines to ${targetLabel}`, {
+			logger.info(LOG_SCOPES.CHUNK_SELECTOR, () => `Added selected lines to ${targetLabel}`, () => ({
 				target,
 				addedLineCount,
 				totalChunks,
 				chunks: newChunks,
-			});
+			}));
 
 			vscode.window.showInformationMessage(
 				`Added ${addedLineCount} line(s) to ${targetLabel}.`

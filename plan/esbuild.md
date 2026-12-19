@@ -34,7 +34,7 @@ Configures and runs dual `esbuild` build contexts: `extensionCtx` (Node CJS bund
   - `node_modules/mermaid/dist/mermaid.min.js` -> copied via `copyMermaidRuntimeAsset()` to `dist/webview/mermaid/mermaid.min.js` for on-demand webview loading.
 
 ## Design Decisions (Why)
-- **Compile-time logger stripping:** Injecting `define: { __DEV__: JSON.stringify(!production) }` in `extensionCtx` plus `drop: production ? ['console'] : []` in both contexts guarantees dead-code elimination of dev logger branches and zero `console.*` calls in shipped builds (`npm run package`).
+- **Dev flag & console stripping:** Injecting `define: { __DEV__: JSON.stringify(!production) }` in `extensionCtx` plus `drop: production ? ['console'] : []` in both contexts strips dev-only `console.*` branches in shipped builds (`npm run package`) while letting `src/utils/logger/logger.ts` switch from always-on dev logging to opt-in production logging via `zolari.logging.enabled`.
 - **Parallel build contexts:** Running `extensionCtx` and `webviewCtx` via `Promise.all` keeps both one-shot rebuilds and `--watch` incremental builds fast.
 
 ## Invariants & Gotchas

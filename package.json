@@ -26,6 +26,11 @@
     "configuration": {
       "title": "Zolari",
       "properties": {
+        "zolari.logging.enabled": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Enable structured Zolari diagnostic logging (Output Channel `Zolari` and workspace-scoped timestamped session log files with 3 MB rotation) in production builds. Always enabled in development builds."
+        },
         "zolari.harnesses": {
           "type": "object",
           "scope": "machine",
@@ -134,6 +139,11 @@
       {
         "command": "zolari.harness.restart",
         "title": "Restart Active Agent Harness",
+        "category": "Zolari"
+      },
+      {
+        "command": "zolari.logging.openLogsFolder",
+        "title": "Open Logs Folder",
         "category": "Zolari"
       }
     ],

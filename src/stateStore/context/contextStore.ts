@@ -80,11 +80,11 @@ export class ContextStore {
 
 		this.items.push(created);
 		this.dedupeIndex.set(key, id);
-		logger.debug(LOG_SCOPES.CONTEXT_STORE, 'Attached context item', {
+		logger.debug(LOG_SCOPES.CONTEXT_STORE, 'Attached context item', () => ({
 			id: created.id,
 			kind: created.kind,
 			relativePath: created.relativePath,
-		});
+		}));
 		return cloneContextReference(created);
 	}
 

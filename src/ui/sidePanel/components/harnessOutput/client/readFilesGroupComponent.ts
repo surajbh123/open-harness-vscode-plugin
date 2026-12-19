@@ -1,11 +1,9 @@
 import { getFileBaseName } from '../../../../../stateStore/context/contextTypes';
 import type { ToolCallViewModel } from '../../promptInput/config';
 import type { ComposerState, VsCodeWebviewApi } from '../../promptInput/client/state/composerState';
-import { copyTextToClipboard } from './codeBlockComponent';
 import { parseFileLinkTarget } from './fileLinkComponent';
-import { stripAnsiCodes } from './outputNormalizer';
 
-/** Controller for a consolidated Read Files card grouping consecutive file-read tool calls. */
+/** Controller for a consolidated minimalistic Read Files section grouping consecutive file-read tool calls. */
 export interface ReadFilesGroupController {
 	readonly element: HTMLDivElement;
 	hasToolCall(toolCallId: string): boolean;
@@ -33,26 +31,18 @@ interface DeduplicatedReadFile {
 	verified?: boolean;
 	calls: ToolCallViewModel[];
 	status: ToolCallViewModel['status'];
-	hasPreview: boolean;
 }
 
 const BOOK_OPEN_ICON_SVG =
 	'<svg class="hk-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.5h4.25A1.75 1.75 0 0 1 8 5.25V13a1.5 1.5 0 0 0-1.5-1.5H2v-8Z"/><path d="M14 3.5H9.75A1.75 1.75 0 0 0 8 5.25V13a1.5 1.5 0 0 1 1.5-1.5H14v-8Z"/></svg>';
 
+const EYE_ICON_SVG =
+	'<svg class="hk-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 8s2.5-4 6.5-4 6.5 4 6.5 4-2.5 4-6.5 4-6.5-4-6.5-4Z"/><circle cx="8" cy="8" r="1.75"/></svg>';
+
 const IMAGE_EXTENSION_RE = /\.(?:png|jpe?g|gif|webp|svg|bmp|ico|avif|tiff?)$/i;
 const READ_TITLE_PREFIX_RE =
 	/^(?:reading|viewing|read\s+file|view\s+file|open\s+file|read|view|file|open)\s+/i;
 const DRIVE_ONLY_RE = /^[A-Za-z]:$/;
-
-/** Returns whether a tool call should be consolidated into a Read Files group card. */
-export function isGroupableReadToolCall(toolCall: ToolCallViewModel): boolean {
-	return toolCall.kind === 'read' && !toolCall.hasDiff;
-}
-
-/** Normalizes slashes and leading `./` segments for consistent file deduplication and prefix matching. */
-function normalizeSlashPath(rawPath: string): string {
-	return rawPath.trim().replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+/g, '/');
-}
 
 const INPUT_PATH_KEYS = [
 	'file_path',
@@ -73,6 +63,16 @@ const INPUT_CONTAINER_KEYS = [
 	'params',
 	'input',
 ] as const;
+
+/** Returns whether a tool call should be consolidated into a Read Files group. */
+export function isGroupableReadToolCall(toolCall: ToolCallViewModel): boolean {
+	return toolCall.kind === 'read' && !toolCall.hasDiff;
+}
+
+/** Normalizes slashes and leading `./` segments for consistent file deduplication and prefix matching. */
+function normalizeSlashPath(rawPath: string): string {
+	return rawPath.trim().replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+/g, '/');
+}
 
 /** Recursively extracts a candidate file path from parsed tool `inputPreview` JSON when `locations` is absent. */
 function findPathInParsedInput(node: unknown, depth = 0): string | undefined {
@@ -247,7 +247,7 @@ function computeAggregateStatus(
 	return 'completed';
 }
 
-/** Formats a concise status badge label for Read Files group headers and rows. */
+/** Formats a concise status label for the Read Files header and non-completed rows. */
 function formatStatusLabel(status: ToolCallViewModel['status']): string {
 	switch (status) {
 		case 'pending':
@@ -261,38 +261,26 @@ function formatStatusLabel(status: ToolCallViewModel['status']): string {
 	}
 }
 
-/** Formats an elapsed read duration in seconds (e.g. `1.4s`, `<0.1s`, or `1m 12s`). */
-function formatElapsedDuration(elapsedMs: number): string {
-	if (elapsedMs < 100) {
-		return '<0.1s';
+/** Formats the optional muted parenthetical summary (e.g. `(7 operations in database/caccendra)`). */
+function formatHeaderMeta(uniqueCount: number, totalReads: number, commonDir: string): string {
+	const hasExtraOps = totalReads > uniqueCount;
+	if (hasExtraOps && commonDir) {
+		return `(${totalReads} operations in ${commonDir})`;
 	}
-	const seconds = elapsedMs / 1000;
-	if (seconds < 60) {
-		return `${seconds.toFixed(1)}s`;
+	if (hasExtraOps) {
+		return `(${totalReads} operations)`;
 	}
-	const mins = Math.floor(seconds / 60);
-	const remSecs = Math.round(seconds % 60);
-	return remSecs > 0 ? `${mins}m ${remSecs}s` : `${mins}m`;
-}
-
-/** Returns sanitized input/output preview strings for a tool call. */
-function getToolPreviewTexts(call: ToolCallViewModel): { inputText: string; outputText: string } {
-	return {
-		inputText: call.inputPreview ? stripAnsiCodes(call.inputPreview).trim() : '',
-		outputText: call.outputPreview ? stripAnsiCodes(call.outputPreview).trim() : '',
-	};
-}
-
-/** Returns whether a tool call carries non-empty input or output preview content. */
-function hasToolPreview(call: ToolCallViewModel): boolean {
-	const { inputText, outputText } = getToolPreviewTexts(call);
-	return Boolean(inputText || outputText);
+	if (commonDir) {
+		return `(in ${commonDir})`;
+	}
+	return '';
 }
 
 /**
- * Creates a collapsible **Read Files** group card that deduplicates consecutive `read`
- * tool calls by file path, displays repeat multipliers (`(2×)`), preserves open output
- * drawers and collapse state across streaming updates, and summarizes the shared folder.
+ * Creates a minimalistic, borderless **Read Files** group consolidating consecutive `read`
+ * tool calls into a single compact header line (`Read 5 files (7 operations in dir) · Done`)
+ * with bulleted filename-only rows, repeat multipliers (`(2×)`), and eye `View` actions that
+ * open files directly in VS Code.
  *
  * @example
  * const group = createReadFilesGroup(state, vscode);
@@ -308,12 +296,7 @@ export function createReadFilesGroup(
 
 	const callsById = new Map<string, ToolCallViewModel>();
 	const callOrder: string[] = [];
-	const expandedFileKeys = new Set<string>();
-
 	let isCollapsed = false;
-	let observedLiveRun = false;
-	let startedAtMs: number | undefined;
-	let completedAtMs: number | undefined;
 
 	/** Opens a file or specific line location inside VS Code via `openContextItem`. */
 	function openFileInEditor(file: DeduplicatedReadFile): void {
@@ -350,9 +333,6 @@ export function createReadFilesGroup(
 					existing.navigable = target.navigable;
 					existing.verified = target.verified;
 				}
-				if (hasToolPreview(call)) {
-					existing.hasPreview = true;
-				}
 			} else {
 				const entry: DeduplicatedReadFile = {
 					key: target.key,
@@ -364,7 +344,6 @@ export function createReadFilesGroup(
 					verified: target.verified,
 					calls: [call],
 					status: call.status,
-					hasPreview: hasToolPreview(call),
 				};
 				byKey.set(target.key, entry);
 				ordered.push(entry);
@@ -377,91 +356,7 @@ export function createReadFilesGroup(
 		return ordered;
 	}
 
-	/** Renders the inline output/input preview drawer beneath an expanded file row. */
-	function renderFileDrawer(file: DeduplicatedReadFile): HTMLDivElement {
-		const drawer = document.createElement('div');
-		drawer.className = 'hk-read-file-drawer';
-
-		const previewCalls = file.calls
-			.map((call, index) => ({
-				index,
-				call,
-				...getToolPreviewTexts(call),
-			}))
-			.filter((entry) => Boolean(entry.inputText || entry.outputText));
-
-		const combinedCopyText = previewCalls
-			.map((entry, idx) => {
-				const body = entry.outputText || entry.inputText;
-				return previewCalls.length > 1 ? `--- Read ${idx + 1} ---\n${body}` : body;
-			})
-			.join('\n\n');
-
-		const drawerHeader = document.createElement('div');
-		drawerHeader.className = 'hk-read-file-drawer-header';
-
-		const drawerTitle = document.createElement('span');
-		drawerTitle.className = 'hk-read-file-drawer-title';
-		drawerTitle.textContent =
-			previewCalls.length > 1 ? `Output (${previewCalls.length} reads)` : 'Output';
-		drawerHeader.appendChild(drawerTitle);
-
-		const copyBtn = document.createElement('button');
-		copyBtn.type = 'button';
-		copyBtn.className = 'hk-read-file-drawer-copy';
-		copyBtn.title = 'Copy read output';
-		copyBtn.textContent = 'Copy';
-		copyBtn.addEventListener('click', (event) => {
-			event.preventDefault();
-			event.stopPropagation();
-			void copyTextToClipboard(combinedCopyText).then((ok) => {
-				if (!ok) {
-					return;
-				}
-				copyBtn.textContent = 'Copied';
-				window.setTimeout(() => {
-					copyBtn.textContent = 'Copy';
-				}, 1400);
-			});
-		});
-		drawerHeader.appendChild(copyBtn);
-		drawer.appendChild(drawerHeader);
-
-		for (let i = 0; i < previewCalls.length; i += 1) {
-			const entry = previewCalls[i];
-			if (previewCalls.length > 1) {
-				const readLabel = document.createElement('div');
-				readLabel.className = 'hk-read-file-drawer-section';
-				readLabel.textContent = `Read ${i + 1}`;
-				drawer.appendChild(readLabel);
-			}
-			if (entry.inputText && entry.outputText) {
-				const inputLabel = document.createElement('div');
-				inputLabel.className = 'hk-read-file-drawer-section';
-				inputLabel.textContent = 'Input';
-				drawer.appendChild(inputLabel);
-
-				const inputPre = document.createElement('pre');
-				inputPre.className = 'hk-read-file-drawer-pre';
-				inputPre.textContent = entry.inputText;
-				drawer.appendChild(inputPre);
-
-				const outputLabel = document.createElement('div');
-				outputLabel.className = 'hk-read-file-drawer-section';
-				outputLabel.textContent = 'Output';
-				drawer.appendChild(outputLabel);
-			}
-
-			const pre = document.createElement('pre');
-			pre.className = 'hk-read-file-drawer-pre';
-			pre.textContent = entry.outputText || entry.inputText;
-			drawer.appendChild(pre);
-		}
-
-		return drawer;
-	}
-
-	/** Rebuilds the Read Files group DOM while preserving collapse and expanded-drawer state. */
+	/** Rebuilds the minimalistic Read Files group DOM while preserving collapse state. */
 	function render(): void {
 		const allCalls: ToolCallViewModel[] = [];
 		for (const id of callOrder) {
@@ -476,123 +371,72 @@ export function createReadFilesGroup(
 		const totalReads = allCalls.length;
 		const groupStatus = computeAggregateStatus(allCalls);
 		const commonDir = extractCommonDirectory(files.map((f) => f.displayPath));
-		const previewableFiles = files.filter((f) => f.hasPreview);
-		const allPreviewsOpen =
-			previewableFiles.length > 0 &&
-			previewableFiles.every((f) => expandedFileKeys.has(f.key));
-
-		// Prune stale expanded keys if a file was removed.
-		const validKeys = new Set(files.map((f) => f.key));
-		for (const key of expandedFileKeys) {
-			if (!validKeys.has(key)) {
-				expandedFileKeys.delete(key);
-			}
-		}
 
 		root.className = `hk-read-group hk-read-group--${groupStatus}${isCollapsed ? ' is-collapsed' : ''}`;
 		root.replaceChildren();
 
-		// Header row
-		const header = document.createElement('div');
+		// Minimalistic single-line header (click to collapse/expand)
+		const header = document.createElement('button');
+		header.type = 'button';
 		header.className = 'hk-read-group-header';
+		header.setAttribute('aria-expanded', String(!isCollapsed));
+		header.title = isCollapsed ? 'Expand read files' : 'Collapse read files';
 		header.addEventListener('click', () => {
 			isCollapsed = !isCollapsed;
 			render();
 		});
 
-		const headerLeft = document.createElement('div');
-		headerLeft.className = 'hk-read-group-header-left';
-
 		const bookIcon = document.createElement('span');
 		bookIcon.className = 'hk-read-group-icon';
 		bookIcon.insertAdjacentHTML('beforeend', BOOK_OPEN_ICON_SVG);
-		headerLeft.appendChild(bookIcon);
+		header.appendChild(bookIcon);
 
 		const titleEl = document.createElement('span');
 		titleEl.className = 'hk-read-group-title';
-		titleEl.textContent = 'Read Files';
-		headerLeft.appendChild(titleEl);
+		titleEl.textContent = `Read ${uniqueCount} ${uniqueCount === 1 ? 'file' : 'files'}`;
+		header.appendChild(titleEl);
 
-		const countBadge = document.createElement('span');
-		countBadge.className = 'hk-read-group-count';
-		const fileWord = uniqueCount === 1 ? 'file' : 'files';
-		countBadge.textContent =
-			totalReads > uniqueCount
-				? `${uniqueCount} ${fileWord} · ${totalReads} reads`
-				: `${uniqueCount} ${fileWord}`;
-		headerLeft.appendChild(countBadge);
-
-		header.appendChild(headerLeft);
-
-		const headerRight = document.createElement('div');
-		headerRight.className = 'hk-read-group-header-right';
-
-		const statusPill = document.createElement('span');
-		statusPill.className = `hk-read-group-status hk-read-group-status--${groupStatus}`;
-		const statusDot = document.createElement('span');
-		statusDot.className = 'hk-read-group-status-dot';
-		statusPill.appendChild(statusDot);
-		const statusLabel = document.createElement('span');
-		statusLabel.textContent = formatStatusLabel(groupStatus);
-		statusPill.appendChild(statusLabel);
-		headerRight.appendChild(statusPill);
-
-		if (previewableFiles.length > 0) {
-			const viewAllBtn = document.createElement('button');
-			viewAllBtn.type = 'button';
-			viewAllBtn.className = `hk-read-group-view-btn${allPreviewsOpen ? ' is-active' : ''}`;
-			viewAllBtn.textContent = allPreviewsOpen ? 'Hide' : 'View';
-			viewAllBtn.title = allPreviewsOpen ? 'Hide all read outputs' : 'View all read outputs';
-			viewAllBtn.addEventListener('click', (event) => {
-				event.stopPropagation();
-				if (allPreviewsOpen) {
-					expandedFileKeys.clear();
-				} else {
-					isCollapsed = false;
-					for (const file of previewableFiles) {
-						expandedFileKeys.add(file.key);
-					}
-				}
-				render();
-			});
-			headerRight.appendChild(viewAllBtn);
+		const metaText = formatHeaderMeta(uniqueCount, totalReads, commonDir);
+		if (metaText) {
+			const metaEl = document.createElement('span');
+			metaEl.className = 'hk-read-group-meta';
+			metaEl.textContent = metaText;
+			metaEl.title = commonDir || metaText;
+			header.appendChild(metaEl);
 		}
 
-		const toggleBtn = document.createElement('button');
-		toggleBtn.type = 'button';
-		toggleBtn.className = 'hk-read-group-toggle';
-		toggleBtn.title = isCollapsed ? 'Expand read files' : 'Collapse read files';
-		toggleBtn.setAttribute('aria-expanded', String(!isCollapsed));
-		if (state.icons.chevron) {
-			toggleBtn.insertAdjacentHTML('beforeend', state.icons.chevron);
-		}
-		toggleBtn.addEventListener('click', (event) => {
-			event.stopPropagation();
-			isCollapsed = !isCollapsed;
-			render();
-		});
-		headerRight.appendChild(toggleBtn);
+		const sepEl = document.createElement('span');
+		sepEl.className = 'hk-read-group-sep';
+		sepEl.textContent = '·';
+		header.appendChild(sepEl);
 
-		header.appendChild(headerRight);
+		const statusEl = document.createElement('span');
+		statusEl.className = `hk-read-group-status hk-read-group-status--${groupStatus}`;
+		statusEl.textContent = formatStatusLabel(groupStatus);
+		header.appendChild(statusEl);
+
 		root.appendChild(header);
 
 		if (isCollapsed) {
 			return;
 		}
 
-		// Deduplicated file rows
+		// Minimalistic bulleted file list
 		const list = document.createElement('div');
 		list.className = 'hk-read-group-list';
 
 		for (const file of files) {
-			const item = document.createElement('div');
-			item.className = 'hk-read-file-item';
-
 			const row = document.createElement('div');
 			row.className = 'hk-read-file-row';
 
 			const rowLeft = document.createElement('div');
 			rowLeft.className = 'hk-read-file-left';
+
+			const bullet = document.createElement('span');
+			bullet.className = 'hk-read-file-bullet';
+			bullet.setAttribute('aria-hidden', 'true');
+			bullet.textContent = '•';
+			rowLeft.appendChild(bullet);
 
 			const isImage = IMAGE_EXTENSION_RE.test(file.normalizedPath);
 			const iconSvg = isImage ? (state.icons.image ?? state.icons.file) : state.icons.file;
@@ -630,18 +474,28 @@ export function createReadFilesGroup(
 			const rowRight = document.createElement('div');
 			rowRight.className = 'hk-read-file-right';
 
-			const rowStatus = document.createElement('span');
-			rowStatus.className = `hk-read-file-status hk-read-file-status--${file.status}`;
-			rowStatus.textContent = formatStatusLabel(file.status);
-			rowRight.appendChild(rowStatus);
+			if (file.status !== 'completed') {
+				const rowStatus = document.createElement('span');
+				rowStatus.className = `hk-read-file-status hk-read-file-status--${file.status}`;
+				rowStatus.textContent = formatStatusLabel(file.status);
+				rowRight.appendChild(rowStatus);
+			}
 
-			const isDrawerOpen = file.hasPreview && expandedFileKeys.has(file.key);
 			if (file.navigable) {
 				const viewBtn = document.createElement('button');
 				viewBtn.type = 'button';
 				viewBtn.className = 'hk-read-file-view-btn';
-				viewBtn.textContent = 'View';
 				viewBtn.title = `Open ${baseTooltip}`;
+
+				const eyeIcon = document.createElement('span');
+				eyeIcon.className = 'hk-read-file-view-icon';
+				eyeIcon.insertAdjacentHTML('beforeend', EYE_ICON_SVG);
+				viewBtn.appendChild(eyeIcon);
+
+				const viewLabel = document.createElement('span');
+				viewLabel.textContent = 'View';
+				viewBtn.appendChild(viewLabel);
+
 				viewBtn.addEventListener('click', () => {
 					openFileInEditor(file);
 				});
@@ -649,53 +503,10 @@ export function createReadFilesGroup(
 			}
 
 			row.appendChild(rowRight);
-			item.appendChild(row);
-
-			if (isDrawerOpen) {
-				item.appendChild(renderFileDrawer(file));
-			}
-
-			list.appendChild(item);
+			list.appendChild(row);
 		}
 
 		root.appendChild(list);
-
-		// Footer summary
-		const footer = document.createElement('div');
-		footer.className = 'hk-read-group-footer';
-
-		if (state.icons.folder) {
-			const folderIcon = document.createElement('span');
-			folderIcon.className = 'hk-read-group-footer-icon';
-			folderIcon.insertAdjacentHTML('beforeend', state.icons.folder);
-			footer.appendChild(folderIcon);
-		}
-
-		const summaryParts: string[] = [];
-		if (commonDir) {
-			summaryParts.push(commonDir);
-		}
-		const uniqueText =
-			uniqueCount === 1 && totalReads === 1
-				? '1 file read'
-				: `${uniqueCount} ${uniqueCount === 1 ? 'unique file' : 'unique files'} read`;
-		const durationSuffix =
-			observedLiveRun &&
-			startedAtMs !== undefined &&
-			completedAtMs !== undefined &&
-			(groupStatus === 'completed' || groupStatus === 'failed')
-				? ` in ${formatElapsedDuration(completedAtMs - startedAtMs)}`
-				: '';
-		summaryParts.push(`${uniqueText}${durationSuffix}`);
-
-		const footerText = document.createElement('span');
-		footerText.className = 'hk-read-group-footer-text';
-		const fullSummary = summaryParts.join(' · ');
-		footerText.textContent = fullSummary;
-		footerText.title = fullSummary;
-		footer.appendChild(footerText);
-
-		root.appendChild(footer);
 	}
 
 	return {
@@ -710,20 +521,6 @@ export function createReadFilesGroup(
 				callOrder.push(toolCall.toolCallId);
 			}
 			callsById.set(toolCall.toolCallId, toolCall);
-
-			if (toolCall.status === 'pending' || toolCall.status === 'running') {
-				observedLiveRun = true;
-				if (startedAtMs === undefined) {
-					startedAtMs = Date.now();
-				}
-				completedAtMs = undefined;
-			} else if (observedLiveRun) {
-				const aggregate = computeAggregateStatus(Array.from(callsById.values()));
-				if (aggregate === 'completed' || aggregate === 'failed') {
-					completedAtMs = Date.now();
-				}
-			}
-
 			render();
 		},
 

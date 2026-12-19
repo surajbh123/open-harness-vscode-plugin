@@ -22,7 +22,7 @@ depends_on:
 used_by:
   - src/ui/sidePanel/context/contextMessageHandler.ts
   - src/ui/sidePanel/context/index.ts
-doc_hash: f8348337250a
+doc_hash: 0289bd7e92ee
 ---
 
 # `src/ui/sidePanel/context/contextNavigator.ts`

@@ -430,13 +430,9 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 		if (!message || typeof message.type !== 'string') {
 			return;
 		}
-		if (typeof __DEV__ !== 'undefined' && __DEV__) {
-			logger.debug(
-				LOG_SCOPES.SIDE_PANEL,
-				`Webview -> Host (${message.type})`,
-				summarizeWebviewMessageForDevLog(message)
-			);
-		}
+		logger.debug(LOG_SCOPES.SIDE_PANEL, `Webview -> Host (${message.type})`, () =>
+			summarizeWebviewMessageForDevLog(message)
+		);
 
 		switch (message.type) {
 			case 'ready': {
@@ -485,17 +481,15 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 					this.postAttachedContextSync();
 					this.postChatSelectionsSync();
 				}
-				if (typeof __DEV__ !== 'undefined' && __DEV__) {
-					logger.info(LOG_SCOPES.SIDE_PANEL, 'Stored side panel message', {
-						id: storedMessage.id,
-						text: storedMessage.text,
-						totalMessages: this.messageStore.getMessages().length,
-						selectedOptions: storedMessage.selectedOptions,
-						attachedContextCount: attachedContext.length,
-						attachedContext: attachedContext.map(summarizeContextRefForDevLog),
-						inlineMentionsCount: storedMessage.inlineMentions?.length ?? 0,
-					});
-				}
+				logger.info(LOG_SCOPES.SIDE_PANEL, 'Stored side panel message', () => ({
+					id: storedMessage.id,
+					text: storedMessage.text,
+					totalMessages: this.messageStore.getMessages().length,
+					selectedOptions: storedMessage.selectedOptions,
+					attachedContextCount: attachedContext.length,
+					attachedContext: attachedContext.map(summarizeContextRefForDevLog),
+					inlineMentionsCount: storedMessage.inlineMentions?.length ?? 0,
+				}));
 				this.postToWebview({ type: 'messageAdded', message: storedMessage });
 				if (this.harnessMessageHandler) {
 					void this.harnessMessageHandler.handlePromptSubmission(storedMessage);
@@ -516,19 +510,19 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 				break;
 			}
 			case 'optionAction': {
-				logger.debug(LOG_SCOPES.SIDE_PANEL, 'Side panel option action', {
+				logger.debug(LOG_SCOPES.SIDE_PANEL, 'Side panel option action', () => ({
 					optionId: message.optionId,
 					value: message.value,
-				});
+				}));
 				break;
 			}
 			case 'topBarAction': {
 				this.syncTopBarItemState(message.actionId, message.active, message.bookmarksMode);
-				logger.debug(LOG_SCOPES.SIDE_PANEL, 'Side panel top bar action', {
+				logger.debug(LOG_SCOPES.SIDE_PANEL, 'Side panel top bar action', () => ({
 					actionId: message.actionId,
 					active: message.active,
 					bookmarksMode: this.bookmarksViewMode,
-				});
+				}));
 				break;
 			}
 			default: {
@@ -641,13 +635,9 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 		if (!this.webviewView) {
 			return;
 		}
-		if (typeof __DEV__ !== 'undefined' && __DEV__) {
-			logger.debug(
-				LOG_SCOPES.SIDE_PANEL,
-				`Host -> Webview (${message.type})`,
-				summarizeHostMessageForDevLog(message)
-			);
-		}
+		logger.debug(LOG_SCOPES.SIDE_PANEL, `Host -> Webview (${message.type})`, () =>
+			summarizeHostMessageForDevLog(message)
+		);
 		void this.webviewView.webview.postMessage(message);
 	}
 

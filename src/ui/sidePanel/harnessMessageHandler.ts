@@ -320,10 +320,10 @@ export class HarnessMessageHandler implements vscode.Disposable {
 			this.postHarnessStateSync();
 		} catch (error) {
 			const errMsg = error instanceof Error ? error.message : String(error);
-			logger.error(LOG_SCOPES.SIDE_PANEL, 'Failed to dispatch prompt to agent harness', {
+			logger.error(LOG_SCOPES.SIDE_PANEL, 'Failed to dispatch prompt to agent harness', () => ({
 				harnessId: targetHarnessId,
 				error: errMsg,
-			});
+			}));
 
 			if (isAuthErrorMessage(errMsg)) {
 				this.connectionState = 'auth_required';
@@ -415,10 +415,10 @@ export class HarnessMessageHandler implements vscode.Disposable {
 			this.harnessConnectionStatuses.set(harnessId, { status: 'ready' });
 		} catch (error) {
 			const errMsg = error instanceof Error ? error.message : String(error);
-			logger.warn(LOG_SCOPES.SIDE_PANEL, 'Failed to connect selected agent harness', {
+			logger.warn(LOG_SCOPES.SIDE_PANEL, 'Failed to connect selected agent harness', () => ({
 				harnessId,
 				error: errMsg,
-			});
+			}));
 			if (isAuthErrorMessage(errMsg)) {
 				this.connectionState = 'auth_required';
 				this.harnessConnectionStatuses.set(harnessId, {
@@ -496,10 +496,10 @@ export class HarnessMessageHandler implements vscode.Disposable {
 			this.harnessConnectionStatuses.set(harnessId, { status: 'ready' });
 		} catch (error) {
 			const errMsg = error instanceof Error ? error.message : String(error);
-			logger.warn(LOG_SCOPES.SIDE_PANEL, 'Harness connection test failed', {
+			logger.warn(LOG_SCOPES.SIDE_PANEL, 'Harness connection test failed', () => ({
 				harnessId,
 				error: errMsg,
-			});
+			}));
 			const authRequired = isAuthErrorMessage(errMsg);
 			this.harnessConnectionStatuses.set(harnessId, {
 				status: authRequired ? 'auth_required' : 'error',
@@ -576,11 +576,11 @@ export class HarnessMessageHandler implements vscode.Disposable {
 			await this.deps.harnessSessionManager.setSessionOption(conversationId, key, value);
 		} catch (error) {
 			const errMsg = error instanceof Error ? error.message : String(error);
-			logger.warn(LOG_SCOPES.SIDE_PANEL, 'Failed to update harness session option', {
+			logger.warn(LOG_SCOPES.SIDE_PANEL, 'Failed to update harness session option', () => ({
 				key,
 				value,
 				error: errMsg,
-			});
+			}));
 			this.lastErrorMessage = errMsg;
 		}
 
@@ -1173,10 +1173,10 @@ export class HarnessMessageHandler implements vscode.Disposable {
 				toolCall: patched,
 			});
 		} catch (error) {
-			logger.debug(LOG_SCOPES.SIDE_PANEL, 'Tool location verification failed', {
+			logger.debug(LOG_SCOPES.SIDE_PANEL, 'Tool location verification failed', () => ({
 				toolCallId,
 				error,
-			});
+			}));
 		}
 	}
 

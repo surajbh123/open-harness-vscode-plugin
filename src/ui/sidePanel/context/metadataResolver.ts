@@ -59,7 +59,7 @@ async function resolveFileMetadata(
 		const lineCount = bytes[bytes.length - 1] === 10 ? newlines : newlines + 1;
 		return { lineCount };
 	} catch (error) {
-		logger.warn(LOG_SCOPES.WORKSPACE_CONTEXT, 'Failed to read file metadata', { fsPath, error });
+		logger.warn(LOG_SCOPES.WORKSPACE_CONTEXT, 'Failed to read file metadata', () => ({ fsPath, error }));
 		return { lineCount: -1 };
 	}
 }
@@ -104,12 +104,12 @@ export async function resolveContextAttachment(
 					lines.push(doc.lineAt(ln - 1).text);
 				}
 			} catch (error) {
-				logger.warn(LOG_SCOPES.WORKSPACE_CONTEXT, 'Failed to load snippet lines', {
+				logger.warn(LOG_SCOPES.WORKSPACE_CONTEXT, 'Failed to load snippet lines', () => ({
 					resolvedPath,
 					startLine,
 					endLine,
 					error,
-				});
+				}));
 			}
 		}
 
@@ -169,10 +169,10 @@ export async function resolveDroppedUri(
 			workspaceIndex
 		);
 	} catch (error) {
-		logger.warn(LOG_SCOPES.WORKSPACE_CONTEXT, 'Ignoring unreadable dropped URI', {
+		logger.warn(LOG_SCOPES.WORKSPACE_CONTEXT, 'Ignoring unreadable dropped URI', () => ({
 			rawUri: trimmed,
 			error,
-		});
+		}));
 		return undefined;
 	}
 }

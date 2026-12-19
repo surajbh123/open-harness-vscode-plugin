@@ -20,7 +20,7 @@ depends_on:
 used_by:
   - src/harness/harnessRegistry.ts
   - src/harness/index.ts
-doc_hash: f349670163c2
+doc_hash: 1356937d4aa9
 ---
 
 # `src/harness/adapters/vscodeLmAdapter.ts`
@@ -75,7 +75,7 @@ Zero-CLI fallback harness adapter implementing `IHarnessAdapter` via VS Code's b
 ## Error Handling
 - **Throws:** `connect()` throws if `vscode.lm` is unavailable or returns zero models; `sendTurn()` throws via `resolveActiveModel()` if no model is connected.
 - **Surfaces to user:** Stream errors emit `turn.completed` with `status: 'error'` and the error message; `vscode.CancellationError` or `cts.token.isCancellationRequested` emits `status: 'cancelled'` (preserving partial text in `history` if non-empty).
-- **Logging:** Logs connection summary (`modelCount`, `selectedModelId`) to `HarnessDiagnosticsChannel`. In `__DEV__` builds only (stripped in `--production`), also logs redacted outbound `Wire -> sendRequest` prompts and completed `Wire <- streamResponse` text via dev `logger` (`LOG_SCOPES.HARNESS`) + `redactPayload()`.
+- **Logging:** Logs connection summary (`modelCount`, `selectedModelId`) to `HarnessDiagnosticsChannel`. Also passes lazy `() => redactPayload(...)` callbacks to `logger.debug` (`LOG_SCOPES.HARNESS`) for outbound `Wire -> sendRequest` prompts and completed `Wire <- streamResponse` text (evaluated only when structured logging is active).
 
 ## Performance & Async Behaviour
 - `sendTurn()` returns `{ turnId }` immediately while `streamResponse()` iterates `for await (const chunk of response.text)` asynchronously.

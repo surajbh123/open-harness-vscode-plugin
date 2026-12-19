@@ -25,7 +25,7 @@ used_by:
   - src/harness/adapters/acpHarnessAdapter.ts
   - src/harness/adapters/codexAppServerAdapter.ts
   - src/harness/index.ts
-doc_hash: f3c8ad5fca74
+doc_hash: c90b0609be40
 ---
 
 # `src/harness/jsonRpcStdioTransport.ts`
@@ -96,12 +96,12 @@ Stderr:   child.stderr --(StringDecoder utf8)--> drainStderrLines() --> HarnessD
 ## Error Handling
 - **Throws:** `sendRequest` rejects with `JsonRpcRemoteError` on remote JSON-RPC errors, or `Error` on timeout, dead process, closed `stdin`, child `'error'`, unexpected exit, or transport disposal.
 - **Surfaces to user:** Does not show VS Code notifications directly; errors propagate to the owning adapter.
-- **Logging:** Logs spawn info, process exit (`code`/`signal`), child errors, notification listener exceptions, ignored non-JSON stdout lines (`debug`), unknown response IDs (`debug`), outbound RPC frame `{ id, method }` (`trace`), and all `stderr` lines (`logStderr`) through `HarnessDiagnosticsChannel`. In `__DEV__` builds only (stripped in `--production`), also logs full redacted outbound (`Wire -> <method|response>`) and inbound (`Wire <- <request|notification|response>`) JSON-RPC frames to dev `logger` (`LOG_SCOPES.HARNESS`) via `redactPayload()`.
+- **Logging:** Logs spawn info, process exit (`code`/`signal`), child errors, notification listener exceptions, ignored non-JSON stdout lines (`debug`), unknown response IDs (`debug`), outbound RPC frame `{ id, method }` (`trace`), and all `stderr` lines (`logStderr`) through `HarnessDiagnosticsChannel`. Also passes lazy `() => ...` callbacks to `logger.debug` (`LOG_SCOPES.HARNESS`) with `redactPayload()` to log full redacted outbound (`Wire -> <method|response>`) and inbound (`Wire <- <request|notification|response>`) JSON-RPC frames only when structured logging is active (always in dev builds, or opt-in in production via `zolari.logging.enabled`).
 
 ## Security
 - **Process / I/O hardening:** Always spawns with `shell: false` using a validated `SpawnSpec` from `executableResolver.ts` and `windowsHide: true`.
 - **Untrusted input:** External CLI `stdout` is parsed defensively inside `try/catch`; non-JSON lines (such as startup banners) and non-object JSON values are ignored rather than crashing the host, and notification listener exceptions are isolated per listener.
-- **Secrets:** Production `trace` logging only logs `{ id, method }` (never full `params` payloads), `stderr` flows through `HarnessDiagnosticsChannel.logStderr()` (`redactSecrets()`), and `__DEV__`-only `Wire ->` / `Wire <-` frame logs pass through `redactPayload()` before hitting dev `logger`.
+- **Secrets:** Always-on diagnostics `trace` logging only logs `{ id, method }` (never full `params` payloads), `stderr` flows through `HarnessDiagnosticsChannel.logStderr()` (`redactSecrets()`), and `Wire ->` / `Wire <-` frame logs pass through `redactPayload()` before hitting `logger`.
 
 ## Performance & Async Behaviour
 - Uses `StringDecoder('utf8')` for both `stdout` and `stderr` so multi-byte UTF-8 characters split across `Buffer` chunks are decoded accurately without corruption.

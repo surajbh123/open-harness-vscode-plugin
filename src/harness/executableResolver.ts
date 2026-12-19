@@ -1,6 +1,8 @@
 import { spawn } from 'child_process';
 import * as fs from 'fs/promises';
 import * as path from 'path';
+import { LOG_SCOPES } from '../constants';
+import { logger } from '../utils/logger/logger';
 
 /** Strategy chosen to launch a resolved executable safely without `shell: true`. */
 export type ExecutableLaunchKind = 'direct' | 'node-script' | 'cmd-shim' | 'ps1-shim';
@@ -152,16 +154,38 @@ export async function resolveExecutable(
 	if (hasPathSeparator) {
 		const directPath = path.resolve(trimmed);
 		if (await isExistingFile(directPath)) {
-			return classifyResolvedPath(trimmed, directPath);
+			const resolved = await classifyResolvedPath(trimmed, directPath);
+			logger.debug(LOG_SCOPES.HARNESS, '[resolver] Resolved explicit executable', () => ({
+				command: trimmed,
+				executablePath: resolved.executablePath,
+				kind: resolved.kind,
+				...(resolved.nodeEntrypointPath
+					? { nodeEntrypointPath: resolved.nodeEntrypointPath }
+					: {}),
+			}));
+			return resolved;
 		}
 		if (isWin && !path.extname(directPath)) {
 			for (const ext of extensions) {
 				const candidate = `${directPath}${ext}`;
 				if (await isExistingFile(candidate)) {
-					return classifyResolvedPath(trimmed, candidate);
+					const resolved = await classifyResolvedPath(trimmed, candidate);
+					logger.debug(LOG_SCOPES.HARNESS, '[resolver] Resolved explicit executable', () => ({
+						command: trimmed,
+						executablePath: resolved.executablePath,
+						kind: resolved.kind,
+						...(resolved.nodeEntrypointPath
+							? { nodeEntrypointPath: resolved.nodeEntrypointPath }
+							: {}),
+					}));
+					return resolved;
 				}
 			}
 		}
+		logger.debug(LOG_SCOPES.HARNESS, '[resolver] Explicit executable not found', () => ({
+			command: trimmed,
+			directPath,
+		}));
 		return undefined;
 	}
 
@@ -178,11 +202,24 @@ export async function resolveExecutable(
 		for (const ext of candidateExts) {
 			const candidate = path.join(dir, `${trimmed}${ext}`);
 			if (await isExistingFile(candidate)) {
-				return classifyResolvedPath(trimmed, candidate);
+				const resolved = await classifyResolvedPath(trimmed, candidate);
+				logger.debug(LOG_SCOPES.HARNESS, '[resolver] Resolved executable on PATH', () => ({
+					command: trimmed,
+					executablePath: resolved.executablePath,
+					kind: resolved.kind,
+					...(resolved.nodeEntrypointPath
+						? { nodeEntrypointPath: resolved.nodeEntrypointPath }
+						: {}),
+				}));
+				return resolved;
 			}
 		}
 	}
 
+	logger.debug(LOG_SCOPES.HARNESS, '[resolver] Executable not found on PATH', () => ({
+		command: trimmed,
+		searchedDirCount: searchDirs.length,
+	}));
 	return undefined;
 }
 
@@ -266,6 +303,11 @@ export async function probeCommandVersion(
 			} catch {
 				// Ignore kill failure on already-exited process.
 			}
+			logger.warn(LOG_SCOPES.HARNESS, '[resolver] Command version probe timed out', () => ({
+				command,
+				executablePath: resolved.executablePath,
+				timeoutMs,
+			}));
 			finish({
 				executablePath: resolved.executablePath,
 				error: `Timed out after ${timeoutMs}ms probing "${command}".`,
@@ -281,6 +323,11 @@ export async function probeCommandVersion(
 		});
 
 		child.on('error', (error: Error) => {
+			logger.warn(LOG_SCOPES.HARNESS, '[resolver] Command version probe spawn failed', () => ({
+				command,
+				executablePath: resolved.executablePath,
+				error: error.message,
+			}));
 			finish({
 				executablePath: resolved.executablePath,
 				error: error.message,
@@ -291,12 +338,23 @@ export async function probeCommandVersion(
 			const combined = (stdout || stderr).trim();
 			const firstLine = combined.split(/\r?\n/)[0]?.trim();
 			if (code === 0) {
+				logger.debug(LOG_SCOPES.HARNESS, '[resolver] Command version probe succeeded', () => ({
+					command,
+					executablePath: resolved.executablePath,
+					version: firstLine || 'installed',
+				}));
 				finish({
 					executablePath: resolved.executablePath,
 					version: firstLine || 'installed',
 				});
 				return;
 			}
+			logger.debug(LOG_SCOPES.HARNESS, '[resolver] Command version probe exited non-zero', () => ({
+				command,
+				executablePath: resolved.executablePath,
+				code,
+				output: firstLine || undefined,
+			}));
 			finish({
 				executablePath: resolved.executablePath,
 				version: firstLine || undefined,

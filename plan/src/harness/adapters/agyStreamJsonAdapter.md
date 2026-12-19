@@ -21,7 +21,7 @@ depends_on:
 used_by:
   - src/harness/harnessRegistry.ts
   - src/harness/index.ts
-doc_hash: 7d3e6430865a
+doc_hash: d2ce673058aa
 ---
 
 # `src/harness/adapters/agyStreamJsonAdapter.ts`
@@ -93,7 +93,7 @@ Native Antigravity headless / `--remote-agent` NDJSON stream adapter (`agy --inp
 ## Error Handling
 - **Throws:** `spawnProcess()` throws if `agy` cannot be resolved on `PATH`.
 - **Surfaces to user:** Non-JSON stdout lines are silently ignored; non-zero exit (excluding `SIGINT`) during an active turn or non-`SUCCESS`/`CANCELLED` `result` status emits `turn.completed` with `status: 'error'`.
-- **Logging:** Forwards `stderr` lines (`warn`) and process exit codes/signals (`info`) to `HarnessDiagnosticsChannel`. In `__DEV__` builds only (stripped in `--production`), also logs redacted outbound `Wire -> user` and inbound `Wire <- <event>` NDJSON frames via dev `logger` (`LOG_SCOPES.HARNESS`) + `redactPayload()`.
+- **Logging:** Forwards `stderr` lines (`warn`) and process exit codes/signals (`info`) to `HarnessDiagnosticsChannel`. Also passes lazy `() => redactPayload(frame)` callbacks to `logger.debug` (`LOG_SCOPES.HARNESS`) for outbound `Wire -> user` and inbound `Wire <- <event>` NDJSON frames (evaluated only when structured logging is active).
 
 ## Security
 - **Process / I/O hardening:** Uses `resolveExecutable()` + `buildSpawnSpec()` with `shell: false` and `windowsHide: true`; all CLI flags and directories are passed as argv elements without shell interpolation.

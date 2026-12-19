@@ -1,5 +1,6 @@
 // The module 'vscode' contains the VS Code extensibility API
 // Import the module and reference it with the alias vscode in your code below
+import * as fs from 'fs/promises';
 import * as vscode from 'vscode';
 import { registerChunkSelector } from './chunkSelector';
 import { COMMANDS, LOG_SCOPES, UI_TEXT } from './constants';
@@ -13,7 +14,7 @@ import { BookmarkStore } from './stateStore/bookmarkStore';
 import { ConversationStore } from './stateStore/conversationStore';
 import { registerLauncher } from './ui/launcher';
 import { openSidePanel, registerSidePanel } from './ui/sidePanel';
-import { initLogger, logger } from './utils/logger/logger';
+import { flushLogger, getLogDirectoryPath, initLogger, logger } from './utils/logger/logger';
 
 let activeHarnessSessionManager: HarnessSessionManager | undefined;
 let activeBookmarkStore: BookmarkStore | undefined;
@@ -132,10 +133,33 @@ export function activate(context: vscode.ExtensionContext) {
 		}
 	);
 
+	const openLogsFolderDisposable = vscode.commands.registerCommand(
+		COMMANDS.OPEN_LOGS_FOLDER,
+		async () => {
+			const logDir = getLogDirectoryPath();
+			if (!logDir) {
+				vscode.window.showWarningMessage('Zolari logs directory is not initialized.');
+				return;
+			}
+			try {
+				await flushLogger();
+				await fs.mkdir(logDir, { recursive: true });
+				await vscode.env.openExternal(vscode.Uri.file(logDir));
+			} catch (error) {
+				logger.error(LOG_SCOPES.EXTENSION, 'Failed to open Zolari logs folder', () => ({
+					logDir,
+					error,
+				}));
+				vscode.window.showErrorMessage(`Failed to open Zolari logs folder: ${logDir}`);
+			}
+		}
+	);
+
 	context.subscriptions.push(
 		helloWorldDisposable,
 		harnessLoginDisposable,
-		harnessRestartDisposable
+		harnessRestartDisposable,
+		openLogsFolderDisposable
 	);
 
 	registerChunkSelector(context, {
@@ -153,7 +177,7 @@ export function activate(context: vscode.ExtensionContext) {
 	registerLauncher(context);
 }
 
-/** Flushes pending bookmark writes and terminates active harness child processes cleanly when VS Code deactivates Zolari. */
+/** Flushes pending bookmark writes, terminates active harness child processes, and flushes buffered logs cleanly when VS Code deactivates Zolari. */
 export async function deactivate(): Promise<void> {
 	const tasks: Promise<void>[] = [];
 	if (activeBookmarkStore) {
@@ -167,4 +191,5 @@ export async function deactivate(): Promise<void> {
 		tasks.push(manager.dispose());
 	}
 	await Promise.all(tasks);
+	await flushLogger();
 }

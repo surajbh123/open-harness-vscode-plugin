@@ -14,6 +14,7 @@ exports:
   - handleContextWebviewMessage
 depends_on:
   - src/chunkSelector/storeSelectedLines.ts
+  - src/constants.ts
   - src/stateStore/bookmarkStore.ts
   - src/stateStore/context/index.ts
   - src/ui/sidePanel/components/promptInput/config.ts
@@ -21,9 +22,10 @@ depends_on:
   - src/ui/sidePanel/context/contextSearchService.ts
   - src/ui/sidePanel/context/metadataResolver.ts
   - src/ui/sidePanel/context/workspaceIndex.ts
+  - src/utils/logger/logger.ts
 used_by:
   - src/ui/sidePanel/context/index.ts
-doc_hash: 5c9a782db3de
+doc_hash: 3220e2c367ef
 ---
 
 # `src/ui/sidePanel/context/contextMessageHandler.ts`
@@ -53,6 +55,7 @@ Routes all context-related webview messages (`searchContext`, `attachContextItem
 <!-- AUTO:DEPS:START -->
 - **Internal dependencies:**
   - `src/chunkSelector/storeSelectedLines.ts` — `extractSelectedLineChunks`
+  - `src/constants.ts` — `LOG_SCOPES`
   - `src/stateStore/bookmarkStore.ts` — `BookmarkStore`
   - `src/stateStore/context/index.ts` — `ContextReference`, `ContextStore`, `ImageContextMimeType`
   - `src/ui/sidePanel/components/promptInput/config.ts` — `ExtensionToWebviewMessage`, `WebviewToExtensionMessage`
@@ -60,6 +63,7 @@ Routes all context-related webview messages (`searchContext`, `attachContextItem
   - `src/ui/sidePanel/context/contextSearchService.ts` — `searchContext`
   - `src/ui/sidePanel/context/metadataResolver.ts` — `resolveContextAttachment`, `resolveDroppedUri`
   - `src/ui/sidePanel/context/workspaceIndex.ts` — `toWorkspaceRelativePath`, `WorkspaceIndex`
+  - `src/utils/logger/logger.ts` — `logger`
 - **External packages:** `crypto`, `fs/promises`, `os`, `path`, `vscode`
 <!-- AUTO:DEPS:END -->
 
@@ -85,8 +89,9 @@ Routes all context-related webview messages (`searchContext`, `attachContextItem
 *(Also triggers `syncAttachedContext` outbound updates via the injected `deps.syncAttachedContext()` callback.)*
 
 ## Error Handling
-- **Throws:** Does not throw synchronously from `handleContextWebviewMessage()`. Note that async branches are dispatched via `void` without an outer `.catch()`, so unexpected I/O failures (e.g., `fs.mkdir`/`fs.writeFile` in `handleAttachImageData`) will reject unobserved.
+- **Throws:** Does not throw synchronously from `handleContextWebviewMessage()`. All async dispatches (`searchContext`, `attachContextItem`, `attachDroppedUris`, `attachImageData`, `openAddContextPicker`) attach `.catch()` handlers so unexpected search or filesystem errors are captured cleanly instead of rejecting unobserved.
 - **Surfaces to user:** `handleOpenAddContextPicker` calls `vscode.window.showInformationMessage` if the user chooses "Add Active Editor Selection" with no active editor or no selected lines.
+- **Logging:** Uses `logger` under `LOG_SCOPES.WORKSPACE_CONTEXT` with lazy `() => ...` payloads: logs `debug` when staging clipboard/dropped images to disk and `error` when any async context handler rejects.
 
 ## Security
 - **Untrusted input:** All webview message payloads are treated as untrusted.

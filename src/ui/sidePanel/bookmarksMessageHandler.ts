@@ -1,7 +1,9 @@
 import * as crypto from 'crypto';
+import { LOG_SCOPES } from '../../constants';
 import type { BookmarkItem } from '../../stateStore/bookmarkTypes';
 import type { BookmarkStore } from '../../stateStore/bookmarkStore';
 import type { LineStore, SelectedLineChunk } from '../../stateStore/lineStore';
+import { logger } from '../../utils/logger/logger';
 import type { BookmarksWebviewToExtensionMessage } from './components/bookmarks';
 
 /** Dependencies required to process bookmark webview messages on the extension host. */
@@ -112,6 +114,12 @@ export function handleBookmarksWebviewMessage(
 			if (bookmark) {
 				const chunk = toChatSelectionChunk(bookmark);
 				ctx.chatSelectionStore.addChunks([chunk]);
+				logger.debug(LOG_SCOPES.SIDE_PANEL, 'Added bookmark to chat', () => ({
+					bookmarkId: bookmark.id,
+					fileName: bookmark.fileName,
+					startLine: bookmark.startLine,
+					endLine: bookmark.endLine,
+				}));
 				if (ctx.addLineChunksToContext) {
 					ctx.addLineChunksToContext([chunk], ctx.shouldFocusChatOnAdd());
 				} else {
@@ -125,6 +133,9 @@ export function handleBookmarksWebviewMessage(
 			if (bookmarks.length > 0) {
 				const chunks = bookmarks.map(toChatSelectionChunk);
 				ctx.chatSelectionStore.addChunks(chunks);
+				logger.debug(LOG_SCOPES.SIDE_PANEL, 'Added bookmarks batch to chat', () => ({
+					count: chunks.length,
+				}));
 				if (ctx.addLineChunksToContext) {
 					ctx.addLineChunksToContext(chunks, ctx.shouldFocusChatOnAdd());
 				} else {
@@ -134,7 +145,12 @@ export function handleBookmarksWebviewMessage(
 			return true;
 		}
 		case 'openFile': {
-			void ctx.openFileInEditor(message.fileName);
+			void ctx.openFileInEditor(message.fileName).catch((error: unknown) => {
+				logger.error(LOG_SCOPES.SIDE_PANEL, 'Failed to open bookmark file', () => ({
+					fileName: message.fileName,
+					error,
+				}));
+			});
 			return true;
 		}
 		default:

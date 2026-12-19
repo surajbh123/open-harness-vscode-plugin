@@ -21,7 +21,6 @@ depends_on: []
 used_by:
   - src/ui/sidePanel/components/harnessOutput/client/index.ts
   - src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts
-  - src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts
 doc_hash: 376c2dd77eab
 ---
 
@@ -43,7 +42,7 @@ Normalizes format differences emitted by heterogeneous agent harnesses and model
 | `NormalizedStreamChunk` | interface | _local / re-exported_ |
 | `SplitEmbeddedThoughtsResult` | interface | _local / re-exported_ |
 | `StreamingOutputNormalizer` | interface | `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts` |
-| `stripAnsiCodes` | `(text: string) -> string` | `src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts` (`appendDelta()`, `finalize()`, `setText()`); `src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts` (`getToolPreviewTexts()`); `src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts` (`renderToolCallCard()`) |
+| `stripAnsiCodes` | `(text: string) -> string` | `src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts` (`appendDelta()`, `finalize()`, `setText()`); `src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts` (`renderToolCallCard()`) |
 | `normalizeRawJsonResponse` | `(text: string) -> string` | `src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts` (`finalize()`, `setText()`) |
 | `createStreamingOutputNormalizer` | `() -> StreamingOutputNormalizer` | `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts` (`getOrCreateStreamNormalizer()`) |
 | `splitEmbeddedThoughts` | `(rawText: string) -> SplitEmbeddedThoughtsResult` | `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts` (`finalizeAssistantTurnElement()`, `renderAssistantTurnElement()`) |

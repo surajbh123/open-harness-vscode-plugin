@@ -30,11 +30,11 @@ export function createLauncherStatusBarItem(commandId?: string): vscode.StatusBa
 	}
 
 	statusBarItem.show();
-	logger.debug(LOG_SCOPES.LAUNCHER, 'Created Zolari status bar launcher item', {
+	logger.debug(LOG_SCOPES.LAUNCHER, 'Created Zolari status bar launcher item', () => ({
 		id: STATUS_BAR_ITEM_ID,
 		priority: STATUS_BAR_PRIORITY,
 		commandId,
-	});
+	}));
 
 	return statusBarItem;
 }

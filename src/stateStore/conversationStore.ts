@@ -115,10 +115,10 @@ export class ConversationStore {
 			this.activeThreadId = savedActiveId;
 		}
 
-		logger.info(LOG_SCOPES.CONVERSATION_STORE, 'Initialized ConversationStore', {
+		logger.info(LOG_SCOPES.CONVERSATION_STORE, 'Initialized ConversationStore', () => ({
 			threadCount: this.threads.size,
 			activeThreadId: this.activeThreadId,
-		});
+		}));
 	}
 
 	/** Creates a new conversation thread, makes it active, and persists it. */
@@ -336,10 +336,10 @@ export class ConversationStore {
 			await fs.mkdir(path.dirname(filePath), { recursive: true });
 			await fs.writeFile(filePath, JSON.stringify(thread.messages), 'utf8');
 		} catch (error) {
-			logger.warn(LOG_SCOPES.CONVERSATION_STORE, 'Failed to write thread transcript file', {
+			logger.warn(LOG_SCOPES.CONVERSATION_STORE, 'Failed to write thread transcript file', () => ({
 				threadId: thread.id,
 				error: error instanceof Error ? error.message : String(error),
-			});
+			}));
 		}
 	}
 
