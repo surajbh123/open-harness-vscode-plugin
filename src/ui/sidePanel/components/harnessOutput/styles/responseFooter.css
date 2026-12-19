@@ -1,0 +1,78 @@
+/* Completed assistant turn action footer & floating Jump-to-Bottom control */
+.hk-response-footer {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-top: 6px;
+	padding-top: 6px;
+	border-top: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.08));
+}
+
+.hk-response-footer-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.hk-response-action-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 2px 7px;
+	border: 1px solid transparent;
+	border-radius: 5px;
+	background: transparent;
+	color: var(--vscode-descriptionForeground);
+	font-family: inherit;
+	font-size: 11px;
+	cursor: pointer;
+	transition: background-color 120ms ease, color 120ms ease;
+}
+
+.hk-response-action-btn:hover {
+	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.08));
+	color: var(--vscode-foreground);
+}
+
+.hk-response-action-btn.is-copied {
+	color: var(--vscode-testing-iconPassed, #3fb998);
+}
+
+.hk-response-footer-meta {
+	font-size: 10.5px;
+	color: var(--vscode-descriptionForeground);
+	opacity: 0.78;
+	white-space: nowrap;
+}
+
+/* Floating Jump-to-Bottom button when user scrolls up during long/streaming responses */
+.hk-scroll-bottom-btn {
+	position: sticky;
+	bottom: 6px;
+	align-self: center;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 4px 10px;
+	margin-top: -28px;
+	border-radius: 999px;
+	border: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.18));
+	background-color: var(--vscode-editorWidget-background, #252526);
+	color: var(--vscode-foreground);
+	font-family: inherit;
+	font-size: 11px;
+	font-weight: 500;
+	box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+	cursor: pointer;
+	z-index: 15;
+	transition: background-color 120ms ease, opacity 120ms ease;
+}
+
+.hk-scroll-bottom-btn:hover {
+	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.14));
+}
+
+.hk-scroll-bottom-btn.is-hidden {
+	display: none;
+}

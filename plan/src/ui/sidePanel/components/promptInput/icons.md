@@ -17,7 +17,7 @@ used_by:
   - src/ui/sidePanel/components/promptInput/index.ts
   - src/ui/sidePanel/components/promptInput/markup.ts
   - src/ui/sidePanel/components/promptInput/script.ts
-doc_hash: baa087db010c
+doc_hash: b83e618a68d4
 ---
 
 # `src/ui/sidePanel/components/promptInput/icons.ts`
@@ -28,7 +28,7 @@ Centralizes inline SVG icon markup strings (`PROMPT_INPUT_ICONS`) and a safe loo
 
 ## Public Contract & References
 ### Behaviour & Side Effects
-- `PROMPT_INPUT_ICONS`: Readonly map of 24 inline `<svg class="hk-icon ...">` strings (`plus`, `code`, `monitor`, `shield`, `bolt`, `sliders`, `mic`, `chevron`, `arrow-up`, `folder`, `file`, `lines`, `paperclip`, `arrow-up-right`, `close`, `stop`, `check`, `terminal`, `alert`, `image`, `diff`, `slash`, `refresh`, `gauge`).
+- `PROMPT_INPUT_ICONS`: Readonly map of 25 inline `<svg class="hk-icon ...">` strings (`plus`, `code`, `monitor`, `shield`, `bolt`, `sliders`, `mic`, `chevron`, `arrow-up`, `folder`, `file`, `lines`, `paperclip`, `arrow-up-right`, `close`, `stop`, `check`, `terminal`, `alert`, `image`, `diff`, `slash`, `refresh`, `gauge`, `copy`).
 - `getPromptInputIconSvg(icon?)`: Returns the registered SVG string for `icon`, or `''` when omitted or unknown.
 
 <!-- AUTO:REFS:START -->

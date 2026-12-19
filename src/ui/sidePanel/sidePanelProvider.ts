@@ -27,6 +27,7 @@ import {
 	getBookmarksScript,
 	getBookmarksStyles,
 } from './components/bookmarks';
+import { getHarnessOutputStyles } from './components/harnessOutput';
 import {
 	DEFAULT_PROMPT_INPUT_CONFIG,
 	ExtensionToWebviewMessage,
@@ -681,6 +682,7 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 	</style>
 	${getTopBarStyles(webview, this.extensionUri)}
 	${getPromptInputStyles(webview, this.extensionUri)}
+	${getHarnessOutputStyles(webview, this.extensionUri)}
 	${getBookmarksStyles(webview, this.extensionUri)}
 </head>
 <body>

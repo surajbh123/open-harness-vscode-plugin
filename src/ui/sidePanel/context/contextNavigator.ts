@@ -1,12 +1,34 @@
+import * as path from 'path';
 import * as vscode from 'vscode';
 import { LOG_SCOPES } from '../../../constants';
 import type { ContextNavigationTarget } from '../../../stateStore/context';
 import { logger } from '../../../utils/logger/logger';
 
+/** Resolves a local absolute or workspace-relative file path into a `vscode.Uri`. */
+async function resolveLocalFileUri(filePath: string): Promise<vscode.Uri> {
+	if (path.isAbsolute(filePath)) {
+		return vscode.Uri.file(filePath);
+	}
+	const folders = vscode.workspace.workspaceFolders ?? [];
+	for (const folder of folders) {
+		const candidate = vscode.Uri.file(path.resolve(folder.uri.fsPath, filePath));
+		try {
+			await vscode.workspace.fs.stat(candidate);
+			return candidate;
+		} catch {
+			// Try the next workspace folder.
+		}
+	}
+	if (folders[0]) {
+		return vscode.Uri.file(path.resolve(folders[0].uri.fsPath, filePath));
+	}
+	return vscode.Uri.file(filePath);
+}
+
 /** Reveals a workspace folder in VS Code's Explorer view after verifying it exists on disk. */
 export async function revealFolderInExplorer(folderPath: string): Promise<void> {
 	try {
-		const uri = vscode.Uri.file(folderPath);
+		const uri = await resolveLocalFileUri(folderPath);
 		const stat = await vscode.workspace.fs.stat(uri);
 		if ((stat.type & vscode.FileType.Directory) === 0) {
 			logger.warn(LOG_SCOPES.WORKSPACE_CONTEXT, 'Target path is not a directory', { folderPath });
@@ -26,7 +48,8 @@ export async function revealFolderInExplorer(folderPath: string): Promise<void> 
 /** Opens the target file in VS Code without altering its selection range. */
 export async function openFileInEditor(filePath: string): Promise<void> {
 	try {
-		const document = await vscode.workspace.openTextDocument(vscode.Uri.file(filePath));
+		const uri = await resolveLocalFileUri(filePath);
+		const document = await vscode.workspace.openTextDocument(uri);
 		await vscode.window.showTextDocument(document, { preview: false });
 	} catch (error) {
 		logger.error(LOG_SCOPES.WORKSPACE_CONTEXT, 'Failed to open file in editor', {
@@ -44,7 +67,8 @@ export async function openSelectionInEditor(
 	endLine: number
 ): Promise<void> {
 	try {
-		const document = await vscode.workspace.openTextDocument(vscode.Uri.file(filePath));
+		const uri = await resolveLocalFileUri(filePath);
+		const document = await vscode.workspace.openTextDocument(uri);
 		const editor = await vscode.window.showTextDocument(document, { preview: false });
 		const startIdx = Math.max(0, Math.min(startLine - 1, document.lineCount - 1));
 		const endIdx = Math.max(startIdx, Math.min(endLine - 1, document.lineCount - 1));
@@ -78,4 +102,23 @@ export async function openContextItem(target: ContextNavigationTarget): Promise<
 		return;
 	}
 	await openFileInEditor(target.path);
+}
+
+/** Validates an external HTTP(S) URL and opens it in the system browser via VS Code. */
+export async function openExternalUrl(rawUrl: string): Promise<void> {
+	try {
+		const parsed = new URL(rawUrl);
+		if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+			logger.warn(LOG_SCOPES.WORKSPACE_CONTEXT, 'Blocked non-HTTP(S) external URL', {
+				protocol: parsed.protocol,
+			});
+			return;
+		}
+		await vscode.env.openExternal(vscode.Uri.parse(parsed.toString()));
+	} catch (error) {
+		logger.warn(LOG_SCOPES.WORKSPACE_CONTEXT, 'Failed to open external URL', {
+			rawUrl,
+			error,
+		});
+	}
 }

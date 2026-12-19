@@ -1,7 +1,8 @@
 .hk-message-item--assistant {
 	display: flex;
 	flex-direction: column;
-	gap: 6px;
+	gap: 8px;
+	white-space: normal;
 }
 
 .hk-assistant-header {
@@ -81,9 +82,8 @@
 }
 
 .hk-assistant-body {
-	white-space: pre-wrap;
 	word-break: break-word;
-	line-height: 1.5;
+	line-height: 1.55;
 	color: var(--vscode-foreground);
 }
 
@@ -333,6 +333,71 @@
 
 .hk-tool-loc-pill:hover {
 	text-decoration: underline;
+}
+
+.hk-tool-output {
+	margin-top: 2px;
+	border-radius: 5px;
+	border: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.1));
+	background-color: var(--vscode-editor-background, rgba(0, 0, 0, 0.22));
+	overflow: hidden;
+}
+
+.hk-tool-output-summary {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+	padding: 3px 7px;
+	cursor: pointer;
+	font-size: 10.5px;
+	color: var(--vscode-descriptionForeground);
+	user-select: none;
+}
+
+.hk-tool-output-summary:hover {
+	color: var(--vscode-foreground);
+	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.05));
+}
+
+.hk-tool-output-copy {
+	padding: 1px 5px;
+	border: none;
+	border-radius: 3px;
+	background: transparent;
+	color: var(--vscode-descriptionForeground);
+	font-family: inherit;
+	font-size: 10px;
+	cursor: pointer;
+}
+
+.hk-tool-output-copy:hover {
+	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.1));
+	color: var(--vscode-foreground);
+}
+
+.hk-tool-output-section {
+	padding: 4px 7px 2px;
+	font-size: 10px;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--vscode-descriptionForeground);
+	border-top: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.08));
+}
+
+.hk-tool-output-pre {
+	margin: 0;
+	padding: 6px 8px;
+	border-top: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.08));
+	font-family: var(--vscode-editor-font-family, monospace);
+	font-size: 11px;
+	line-height: 1.45;
+	color: var(--vscode-editor-foreground, var(--vscode-foreground));
+	white-space: pre-wrap;
+	word-break: break-word;
+	max-height: 180px;
+	overflow: auto;
 }
 
 /* Inline Approval & Question Cards */

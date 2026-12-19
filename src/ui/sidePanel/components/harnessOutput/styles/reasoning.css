@@ -1,0 +1,97 @@
+/* Upgraded collapsible Reasoning / Thinking accordion */
+.hk-reasoning {
+	border-radius: 7px;
+	border: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.1));
+	background-color: var(--vscode-editorWidget-background, rgba(255, 255, 255, 0.025));
+	font-size: 12px;
+	overflow: hidden;
+}
+
+.hk-reasoning.is-thinking {
+	border-color: var(--vscode-focusBorder, rgba(55, 148, 255, 0.4));
+}
+
+.hk-reasoning-summary {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 5px 8px;
+	list-style: none;
+	cursor: pointer;
+	color: var(--vscode-descriptionForeground);
+	user-select: none;
+	min-width: 0;
+}
+
+.hk-reasoning-summary::-webkit-details-marker {
+	display: none;
+}
+
+.hk-reasoning-summary:hover {
+	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.05));
+	color: var(--vscode-foreground);
+}
+
+.hk-reasoning-indicator {
+	display: inline-flex;
+	align-items: center;
+	flex-shrink: 0;
+	transform: rotate(-90deg);
+	transition: transform 140ms ease;
+}
+
+.hk-reasoning[open] .hk-reasoning-indicator {
+	transform: rotate(0deg);
+}
+
+.hk-reasoning-pulse {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background-color: var(--vscode-textLink-foreground, #3794ff);
+	flex-shrink: 0;
+	animation: hk-pulse 1.1s ease-in-out infinite;
+}
+
+.hk-reasoning-pulse.is-hidden {
+	display: none;
+}
+
+.hk-reasoning-label {
+	font-size: 11.5px;
+	font-weight: 500;
+	flex-shrink: 0;
+}
+
+.hk-reasoning-preview {
+	font-size: 11px;
+	color: var(--vscode-descriptionForeground);
+	opacity: 0.65;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	min-width: 0;
+	flex: 1;
+}
+
+.hk-reasoning[open] .hk-reasoning-preview {
+	display: none;
+}
+
+.hk-reasoning-body {
+	padding: 7px 10px 9px;
+	border-top: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.08));
+	color: var(--vscode-descriptionForeground);
+	font-size: 12px;
+	line-height: 1.5;
+	max-height: 220px;
+	overflow-y: auto;
+}
+
+.hk-reasoning-body .hk-md-p {
+	margin-bottom: 6px;
+}
+
+.hk-reasoning-body .hk-md-inline-code {
+	font-size: 11px;
+}

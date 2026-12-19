@@ -76,6 +76,8 @@ export interface ToolCallViewModel {
 	locations?: Array<{ path: string; line?: number }>;
 	hasDiff?: boolean;
 	diffFilePath?: string;
+	inputPreview?: string;
+	outputPreview?: string;
 }
 
 /** Cooperative tool approval prompt view model rendered inline in `#message-list`. */
@@ -219,6 +221,10 @@ export type WebviewToExtensionMessage =
 			path: string;
 			startLine?: number;
 			endLine?: number;
+	  }
+	| {
+			type: 'openExternalUrl';
+			url: string;
 	  }
 	| {
 			type: 'selectHarness';

@@ -6,7 +6,7 @@ domain: side-panel
 tier: full
 status: active
 stability: internal
-summary: Orchestrates #message-list DOM rendering, deduplication, streaming assistant turn updates, approval and question cards, auth banners, empty state, and auto-scroll.
+summary: Orchestrates #message-list DOM rendering, deduplication, streaming assistant turn updates, approval and question cards, auth banners, empty state, and smart sticky auto-scroll.
 keywords: [message-list, chat-controller, streaming, assistant-turn, auth-banner, auto-scroll, webview-ui]
 # --- Auto-managed by docs:sync (do not edit manually) ---
 exports:
@@ -24,7 +24,7 @@ depends_on:
   - src/ui/sidePanel/components/promptInput/config.ts
 used_by:
   - src/ui/sidePanel/components/promptInput/client/messages/index.ts
-doc_hash: d04603f6679d
+doc_hash: 90f3ffc6af01
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`
@@ -44,10 +44,11 @@ Owns all `#message-list` DOM lifecycle operations in the side-panel webview — 
 ## Public Contract & References
 ### Behaviour & Side Effects
 - `createMessageListController(state, messageListEl, emptyState, vscode)`: Returns a `MessageListController` bound to `#message-list` and `#empty-state`.
-- `appendMessage(message)`: Hides `emptyState`, deduplicates by `dataset.messageId`, renders assistant messages via `renderAssistantTurnElement` or user messages with legacy `attachedSelections` chips (only when `attachedContext` is empty), inline-ref text, `renderUserContextRows`, and `renderQuickActionRows`; inserts before `.hk-auth-banner` if present and scrolls to bottom.
-- `syncMessages(messages)`: Removes only `.hk-message-item` nodes (preserving `.hk-auth-banner`), reveals `emptyState` when empty/undefined, otherwise appends every message in order.
-- `handleTurnStarted(messageId, turnId, harnessId, placeholder?)`: Creates a streaming assistant placeholder `UserMessage` if `placeholder` is omitted and appends it via `appendMessage`.
-- `appendAssistantTextDelta` / `appendAssistantThoughtDelta` / `updateTurnPlan` / `updateToolCall`: Locates the bubble by `dataset.messageId` (no-op if missing), delegates in-place DOM updates, and auto-scrolls.
+- `appendMessage(message)`: Hides `emptyState`, deduplicates by `dataset.messageId`, renders assistant messages via `renderAssistantTurnElement` or user messages with legacy `attachedSelections` chips (only when `attachedContext` is empty), inline-ref text, `renderUserContextRows`, and `renderQuickActionRows`; inserts before `.hk-auth-banner` (or the sticky `.hk-scroll-bottom-btn`) and force-scrolls for user messages.
+- `syncMessages(messages)`: Removes only `.hk-message-item` nodes (preserving `.hk-auth-banner` and `.hk-scroll-bottom-btn`), reveals `emptyState` when empty/undefined, otherwise appends every message in order and scrolls to bottom.
+- `handleTurnStarted(messageId, turnId, harnessId, placeholder?)`: Creates a streaming assistant placeholder `UserMessage` if `placeholder` is omitted, appends it via `appendMessage`, and force-scrolls to the new turn.
+- `appendAssistantTextDelta` / `appendAssistantThoughtDelta`: Locate the bubble by `dataset.messageId` (no-op if missing), forward `state` and `vscode` to `assistantTurnRenderer`, and schedule a post-frame `requestAnimationFrame` scroll sync when pinned to bottom.
+- `updateTurnPlan` / `updateToolCall`: Locate the bubble by `dataset.messageId`, delegate in-place DOM updates, and respect sticky scroll pin state.
 - `showToolApproval` / `showAgentQuestion`: Targets the matching assistant bubble or falls back to `messageListEl`, deduplicates via `CSS.escape(request.requestId)`, appends the card, and auto-scrolls.
 - `completeAssistantTurn(messageId, status, finalMessage?, errorMessage?)`: Finalizes the existing bubble in place via `finalizeAssistantTurnElement` (or appends `finalMessage` if no bubble exists) and auto-scrolls.
 - `syncAuthBanner(snapshot)`: Replaces any existing `.hk-auth-banner` using `renderHarnessAuthBanner`; when shown, hides `emptyState`, appends the banner at the bottom of `#message-list`, and auto-scrolls.
@@ -88,7 +89,7 @@ Owns all `#message-list` DOM lifecycle operations in the side-panel webview — 
 
 ## Performance & Async Behaviour
 - Streaming deltas (`appendAssistantTextDelta`, `appendAssistantThoughtDelta`, `updateTurnPlan`, `updateToolCall`) mutate the existing message bubble in place instead of re-rendering `#message-list`.
-- `scrollToBottom()` assigns `messageListEl.scrollTop = messageListEl.scrollHeight` after every append, delta, card insertion, or banner update (unconditional auto-scroll without user scroll-lock detection).
+- Smart sticky auto-scroll tracks a passive `scroll` listener (`AUTO_SCROLL_THRESHOLD_PX = 48`): when pinned near the bottom, streaming deltas schedule a post-frame `requestAnimationFrame` scroll sync; when the user scrolls up to read or select text, auto-scroll pauses and reveals the sticky `.hk-scroll-bottom-btn` (`↓ Jump to bottom`).
 
 ## Design Decisions (Why)
 - **Bottom-pinned auth banner:** `appendMessage` inserts bubbles before `.hk-auth-banner` rather than unconditionally appending, keeping sign-in prompts visible below conversation history without being buried by rehydrated messages.

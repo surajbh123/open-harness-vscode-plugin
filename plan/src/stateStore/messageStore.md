@@ -37,10 +37,10 @@ used_by:
   - src/harness/harnessSessionManager.ts
   - src/harness/harnessTypes.ts
   - src/stateStore/conversationStore.ts
+  - src/ui/sidePanel/components/harnessOutput/client/responseFooterComponent.ts
   - src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts
   - src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/messages/inlineRefsRenderer.ts
-  - src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts
 doc_hash: f5cec9f4e549
 ---
 
@@ -77,7 +77,7 @@ Maintains the active conversation thread's in-memory `ChatMessage[]` list (both 
 | `ToolCallDiff` | interface | `src/harness/harnessTypes.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
 | `ToolCallRecord` | interface | `src/harness/arenaRunner.ts`, `src/harness/harnessSessionManager.ts` |
 | `PlanStepRecord` | interface | `src/harness/crossHarnessHandoff.ts`, `src/harness/harnessTypes.ts` |
-| `MessageUsageRecord` | interface | `src/harness/arenaRunner.ts`, `src/harness/harnessTypes.ts` |
+| `MessageUsageRecord` | interface | `src/harness/arenaRunner.ts`, `src/harness/harnessTypes.ts`, `src/ui/sidePanel/components/harnessOutput/client/responseFooterComponent.ts` |
 | `ChatMessage` | interface | `src/harness/crossHarnessHandoff.ts`, `src/stateStore/conversationStore.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
 | `UserMessage` | type | `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/messages/inlineRefsRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`, `src/ui/sidePanel/components/promptInput/config.ts` |
 | `AddMessageContextOptions` | interface | _local / re-exported_ |

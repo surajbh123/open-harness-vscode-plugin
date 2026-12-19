@@ -6,7 +6,7 @@ domain: context
 tier: standard
 status: active
 stability: public-api
-summary: Executes VS Code IDE navigation actions to reveal folders in Explorer, open files, or jump to and highlight 1-based line ranges.
+summary: Executes VS Code IDE navigation actions to reveal folders in Explorer, open absolute or workspace-relative files/line ranges, and open validated external HTTP(S) URLs.
 keywords: [context-navigator, editor-navigation, reveal-in-explorer, line-range, selection, context]
 # --- Auto-managed by docs:sync (do not edit manually) ---
 exports:
@@ -14,6 +14,7 @@ exports:
   - openFileInEditor
   - openSelectionInEditor
   - openContextItem
+  - openExternalUrl
 depends_on:
   - src/constants.ts
   - src/stateStore/context/index.ts
@@ -21,7 +22,7 @@ depends_on:
 used_by:
   - src/ui/sidePanel/context/contextMessageHandler.ts
   - src/ui/sidePanel/context/index.ts
-doc_hash: 9a55d85fce4b
+doc_hash: 095251963bef
 ---
 
 # `src/ui/sidePanel/context/contextNavigator.ts`
@@ -32,10 +33,11 @@ Executes IDE navigation actions triggered when users click attached context chip
 
 ## Public Contract & References
 ### Behaviour & Side Effects
-- `revealFolderInExplorer(folderPath)`: Verifies the path exists and has `vscode.FileType.Directory` via `vscode.workspace.fs.stat`, then executes the built-in `revealInExplorer` command.
-- `openFileInEditor(filePath)`: Opens the target file via `vscode.workspace.openTextDocument` and `vscode.window.showTextDocument(document, { preview: false })` without modifying selection.
-- `openSelectionInEditor(filePath, startLine, endLine)`: Opens the file with `{ preview: false }`, converts 1-based inclusive line bounds to 0-based indices clamped to `[0, document.lineCount - 1]`, selects through the end of `endIdx`, and reveals the range centered (`vscode.TextEditorRevealType.InCenter`).
+- `revealFolderInExplorer(folderPath)`: Resolves absolute or workspace-relative paths via `resolveLocalFileUri`, verifies the path exists and has `vscode.FileType.Directory` via `vscode.workspace.fs.stat`, then executes the built-in `revealInExplorer` command.
+- `openFileInEditor(filePath)`: Resolves absolute or workspace-relative paths, then opens the target file via `vscode.workspace.openTextDocument` and `vscode.window.showTextDocument(document, { preview: false })` without modifying selection.
+- `openSelectionInEditor(filePath, startLine, endLine)`: Resolves absolute or workspace-relative paths, opens the file with `{ preview: false }`, converts 1-based inclusive line bounds to 0-based indices clamped to `[0, document.lineCount - 1]`, selects through the end of `endIdx`, and reveals the range centered (`vscode.TextEditorRevealType.InCenter`).
 - `openContextItem(target)`: Dispatches `'folder'` to `revealFolderInExplorer`, `'lines'` (when `typeof target.startLine === 'number'`) to `openSelectionInEditor` (defaulting `endLine` to `startLine`), and all other targets (`'file'`, `'image'`, or `'lines'` without `startLine`) to `openFileInEditor`.
+- `openExternalUrl(rawUrl)`: Parses `rawUrl` with `new URL(...)`, rejects non-`http:`/`https:` protocols with a warning log, and delegates valid links to `vscode.env.openExternal`.
 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
@@ -44,6 +46,7 @@ Executes IDE navigation actions triggered when users click attached context chip
 | `openFileInEditor` | `(filePath: string) -> Promise<void>` | `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.handleWebviewMessage()`) |
 | `openSelectionInEditor` | `(filePath: string, startLine: number, endLine: number) -> Promise<void>` | `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.handleWebviewMessage()`) |
 | `openContextItem` | `(target: ContextNavigationTarget) -> Promise<void>` | `src/ui/sidePanel/context/contextMessageHandler.ts` (`handleContextWebviewMessage()`) |
+| `openExternalUrl` | `(rawUrl: string) -> Promise<void>` | `src/ui/sidePanel/context/contextMessageHandler.ts` (`handleContextWebviewMessage()`) |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
@@ -52,7 +55,7 @@ Executes IDE navigation actions triggered when users click attached context chip
   - `src/constants.ts` — `LOG_SCOPES`
   - `src/stateStore/context/index.ts` — `ContextNavigationTarget`
   - `src/utils/logger/logger.ts` — `logger`
-- **External packages:** `vscode`
+- **External packages:** `path`, `vscode`
 <!-- AUTO:DEPS:END -->
 
 - **VS Code APIs & Contributions:** `vscode.Uri.file`, `vscode.workspace.fs.stat`, `vscode.FileType.Directory`, `vscode.commands.executeCommand('revealInExplorer', uri)`, `vscode.workspace.openTextDocument`, `vscode.window.showTextDocument`, `vscode.Range`, `vscode.Selection`, `vscode.TextEditorRevealType.InCenter`, `vscode.window.showWarningMessage`, `vscode.window.showErrorMessage`.

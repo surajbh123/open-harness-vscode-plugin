@@ -34,6 +34,7 @@ depends_on: []
 used_by:
   - src/stateStore/context/contextStore.ts
   - src/stateStore/context/index.ts
+  - src/ui/sidePanel/components/harnessOutput/client/fileLinkComponent.ts
   - src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts
   - src/ui/sidePanel/components/promptInput/client/contextTray/compactChipsRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionParser.ts
@@ -41,7 +42,6 @@ used_by:
   - src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerView.ts
   - src/ui/sidePanel/components/promptInput/client/messages/inlineRefsRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts
-  - src/ui/sidePanel/components/promptInput/client/messages/referenceRowsRenderer.ts
 doc_hash: 909478f10d7c
 ---
 
@@ -77,8 +77,8 @@ Defines the discriminated `ContextReference` data contracts (`folder`, `file`, `
 | `ContextAttachmentCandidate` | interface | `src/ui/sidePanel/components/promptInput/config.ts`, `src/ui/sidePanel/context/metadataResolver.ts` |
 | `ContextNavigationTarget` | interface | `src/ui/sidePanel/context/contextNavigator.ts` |
 | `InlineMentionSpan` | interface | `src/harness/harnessTypes.ts`, `src/stateStore/messageStore.ts`, `src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts`, `src/ui/sidePanel/components/promptInput/config.ts` |
-| `getFileBaseName` | `(filePath: string) -> string` | `src/stateStore/context/contextStore.ts` (`ContextStore.addLineChunks()`); `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`appendMessage()`); `src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts` (`renderToolCallCard()`); `src/ui/sidePanel/context/contextSearchService.ts` (`searchContext()`); `src/ui/sidePanel/context/metadataResolver.ts` (`resolveContextAttachment()`); `src/ui/sidePanel/context/workspaceIndex.ts` (`WorkspaceIndex.buildSnapshot()`) |
-| `formatLineRange` | `(startLine: number, endLine: number) -> string` | `src/ui/sidePanel/components/promptInput/client/contextTray/compactChipsRenderer.ts` (`formatChipLabel()`, `renderCompactContextChips()`); `src/ui/sidePanel/components/promptInput/client/messages/inlineRefsRenderer.ts` (`buildInlineRefPill()`, `formatInlinePillLabel()`); `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`appendMessage()`); `src/ui/sidePanel/components/promptInput/client/messages/referenceRowsRenderer.ts` (`buildReferenceRow()`); `src/ui/sidePanel/context/contextSearchService.ts` (`referenceToCandidate()`, `searchContext()`) |
+| `getFileBaseName` | `(filePath: string) -> string` | `src/stateStore/context/contextStore.ts` (`ContextStore.addLineChunks()`); `src/ui/sidePanel/components/harnessOutput/client/fileLinkComponent.ts` (`buildFilePillLabel()`); `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`appendMessage()`); `src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts` (`renderToolCallCard()`); `src/ui/sidePanel/context/contextSearchService.ts` (`searchContext()`); `src/ui/sidePanel/context/metadataResolver.ts` (`resolveContextAttachment()`); *(+1 more files)* |
+| `formatLineRange` | `(startLine: number, endLine: number) -> string` | `src/ui/sidePanel/components/harnessOutput/client/fileLinkComponent.ts` (`renderFileLinkPill()`); `src/ui/sidePanel/components/promptInput/client/contextTray/compactChipsRenderer.ts` (`formatChipLabel()`, `renderCompactContextChips()`); `src/ui/sidePanel/components/promptInput/client/messages/inlineRefsRenderer.ts` (`buildInlineRefPill()`, `formatInlinePillLabel()`); `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`appendMessage()`); `src/ui/sidePanel/components/promptInput/client/messages/referenceRowsRenderer.ts` (`buildReferenceRow()`); `src/ui/sidePanel/context/contextSearchService.ts` (`referenceToCandidate()`, `searchContext()`) |
 | `normalizePathForKey` | `(filePath: string) -> string` | _entry point / internal_ |
 | `getContextDedupeKey` | `(item: ...) -> string` | `src/stateStore/context/contextStore.ts` (`ContextStore.addItem()`, `ContextStore.removeItem()`); `src/ui/sidePanel/context/contextSearchService.ts` (`searchContext()`) |
 | `extractSnippetPreview` | `(lines: readonly string[], note?: string, maxLength?) -> string` | `src/stateStore/context/contextStore.ts` (`ContextStore.addLineChunks()`); `src/ui/sidePanel/context/contextSearchService.ts` (`searchContext()`); `src/ui/sidePanel/context/metadataResolver.ts` (`resolveContextAttachment()`) |

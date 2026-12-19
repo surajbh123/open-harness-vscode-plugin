@@ -1,0 +1,296 @@
+/* Rich Markdown typography for harness output inside the narrow VS Code Secondary Side Bar */
+.hk-md-root {
+	white-space: normal;
+	word-break: break-word;
+	overflow-wrap: anywhere;
+	font-size: 13px;
+	line-height: 1.55;
+	color: var(--vscode-foreground);
+}
+
+.hk-md-root > :first-child {
+	margin-top: 0;
+}
+
+.hk-md-root > :last-child {
+	margin-bottom: 0;
+}
+
+.hk-md-p {
+	margin: 0 0 8px;
+}
+
+.hk-md-heading {
+	margin: 14px 0 6px;
+	font-weight: 600;
+	line-height: 1.35;
+	color: var(--vscode-foreground);
+}
+
+.hk-md-h1 {
+	font-size: 15.5px;
+	padding-bottom: 4px;
+	border-bottom: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.12));
+}
+
+.hk-md-h2 {
+	font-size: 14.5px;
+	padding-bottom: 3px;
+	border-bottom: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.08));
+}
+
+.hk-md-h3 {
+	font-size: 13.5px;
+}
+
+.hk-md-h4,
+.hk-md-h5,
+.hk-md-h6 {
+	font-size: 12.5px;
+	color: var(--vscode-descriptionForeground);
+}
+
+.hk-md-inline-code {
+	display: inline;
+	padding: 1px 5px;
+	border-radius: 4px;
+	border: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.1));
+	background-color: var(--vscode-textCodeBlock-background, rgba(128, 128, 128, 0.18));
+	color: var(--vscode-textPreformat-foreground, var(--vscode-foreground));
+	font-family: var(--vscode-editor-font-family, monospace);
+	font-size: 11.5px;
+	line-height: 1.35;
+	word-break: break-word;
+}
+
+.hk-md-list {
+	margin: 4px 0 8px;
+	padding-left: 18px;
+}
+
+.hk-md-list .hk-md-list {
+	margin: 4px 0 2px;
+	padding-left: 16px;
+}
+
+.hk-md-ul {
+	list-style-type: disc;
+}
+
+.hk-md-ul .hk-md-ul {
+	list-style-type: circle;
+}
+
+.hk-md-ol {
+	list-style-type: decimal;
+}
+
+.hk-md-li {
+	margin: 3px 0;
+}
+
+.hk-md-li::marker {
+	color: var(--vscode-descriptionForeground);
+}
+
+.hk-md-li-text {
+	display: inline;
+}
+
+.hk-md-li--task {
+	list-style-type: none;
+	display: flex;
+	align-items: flex-start;
+	gap: 6px;
+	margin-left: -16px;
+}
+
+.hk-md-task-box {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 14px;
+	height: 14px;
+	margin-top: 3px;
+	border-radius: 3px;
+	border: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.25));
+	background-color: transparent;
+	font-size: 10px;
+	font-weight: 700;
+	line-height: 1;
+	flex-shrink: 0;
+}
+
+.hk-md-task-box.is-checked {
+	border-color: var(--vscode-testing-iconPassed, #3fb998);
+	background-color: var(--vscode-testing-iconPassed, #3fb998);
+	color: #0b1412;
+}
+
+.hk-md-task-content {
+	min-width: 0;
+	flex: 1;
+}
+
+.hk-md-hr {
+	border: none;
+	border-top: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.14));
+	margin: 12px 0;
+}
+
+/* Blockquotes & GitHub-style Callouts */
+.hk-md-blockquote {
+	margin: 8px 0;
+	padding: 6px 10px;
+	border-left: 3px solid var(--vscode-textBlockQuote-border, rgba(128, 128, 128, 0.45));
+	border-radius: 0 6px 6px 0;
+	background-color: var(--vscode-textBlockQuote-background, rgba(128, 128, 128, 0.08));
+	color: var(--vscode-descriptionForeground);
+}
+
+.hk-md-blockquote > :last-child {
+	margin-bottom: 0;
+}
+
+.hk-md-callout-title {
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	margin-bottom: 4px;
+}
+
+.hk-md-callout--note {
+	border-left-color: var(--vscode-textLink-foreground, #3794ff);
+	color: var(--vscode-foreground);
+}
+
+.hk-md-callout--note .hk-md-callout-title {
+	color: var(--vscode-textLink-foreground, #3794ff);
+}
+
+.hk-md-callout--tip {
+	border-left-color: var(--vscode-testing-iconPassed, #3fb998);
+	color: var(--vscode-foreground);
+}
+
+.hk-md-callout--tip .hk-md-callout-title {
+	color: var(--vscode-testing-iconPassed, #3fb998);
+}
+
+.hk-md-callout--important {
+	border-left-color: var(--vscode-charts-purple, #b180d7);
+	color: var(--vscode-foreground);
+}
+
+.hk-md-callout--important .hk-md-callout-title {
+	color: var(--vscode-charts-purple, #b180d7);
+}
+
+.hk-md-callout--warning {
+	border-left-color: var(--vscode-editorWarning-foreground, #cca700);
+	background-color: var(--vscode-inputValidation-warningBackground, rgba(204, 167, 0, 0.1));
+	color: var(--vscode-foreground);
+}
+
+.hk-md-callout--warning .hk-md-callout-title {
+	color: var(--vscode-editorWarning-foreground, #cca700);
+}
+
+.hk-md-callout--caution {
+	border-left-color: var(--vscode-errorForeground, #f14c4c);
+	background-color: var(--vscode-inputValidation-errorBackground, rgba(241, 76, 76, 0.1));
+	color: var(--vscode-foreground);
+}
+
+.hk-md-callout--caution .hk-md-callout-title {
+	color: var(--vscode-errorForeground, #f14c4c);
+}
+
+/* GFM Tables */
+.hk-md-table-wrap {
+	margin: 8px 0;
+	overflow-x: auto;
+	border: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.14));
+	border-radius: 6px;
+}
+
+.hk-md-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 12px;
+	line-height: 1.45;
+}
+
+.hk-md-table th,
+.hk-md-table td {
+	padding: 5px 8px;
+	text-align: left;
+	border-bottom: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.1));
+	border-right: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.08));
+}
+
+.hk-md-table th:last-child,
+.hk-md-table td:last-child {
+	border-right: none;
+}
+
+.hk-md-table tbody tr:last-child td {
+	border-bottom: none;
+}
+
+.hk-md-table th {
+	background-color: var(--vscode-editorWidget-background, rgba(255, 255, 255, 0.05));
+	font-weight: 600;
+	color: var(--vscode-foreground);
+}
+
+.hk-md-table tbody tr:nth-child(even) td {
+	background-color: rgba(128, 128, 128, 0.04);
+}
+
+/* Safe HTML <details> accordions inside Markdown */
+.hk-md-details {
+	margin: 8px 0;
+	border-radius: 6px;
+	border: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.12));
+	background-color: var(--vscode-editorWidget-background, rgba(255, 255, 255, 0.03));
+	overflow: hidden;
+}
+
+.hk-md-details-summary {
+	padding: 6px 9px;
+	cursor: pointer;
+	font-weight: 500;
+	font-size: 12.5px;
+	color: var(--vscode-foreground);
+	user-select: none;
+}
+
+.hk-md-details-summary:hover {
+	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.06));
+}
+
+.hk-md-details-body {
+	padding: 6px 10px 8px;
+	border-top: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.08));
+}
+
+.hk-md-details-body > :first-child {
+	margin-top: 0;
+}
+
+.hk-md-details-body > :last-child {
+	margin-bottom: 0;
+}
+
+.hk-md-fallback {
+	margin: 6px 0;
+	padding: 6px 8px;
+	border-radius: 5px;
+	background-color: var(--vscode-textCodeBlock-background, rgba(128, 128, 128, 0.12));
+	font-family: var(--vscode-editor-font-family, monospace);
+	font-size: 11.5px;
+	white-space: pre-wrap;
+	word-break: break-word;
+}

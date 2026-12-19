@@ -6,7 +6,7 @@ domain: side-panel
 tier: full
 status: active
 stability: internal
-summary: Renders and incrementally updates assistant turn bubbles (header, streaming text, reasoning accordion, plan checklist, tool cards, errors, quick refs) and 1-click harness auth banners.
+summary: Renders and incrementally updates assistant turn bubbles with rich streaming Markdown, collapsible Reasoning accordions, plan checklists, tool cards, action footers, and 1-click harness auth banners.
 keywords: [assistant-turn, streaming-dom, thought-accordion, plan-checklist, auth-banner, webview-ui]
 # --- Auto-managed by docs:sync (do not edit manually) ---
 exports:
@@ -19,6 +19,7 @@ exports:
   - renderHarnessAuthBanner
 depends_on:
   - src/stateStore/messageStore.ts
+  - src/ui/sidePanel/components/harnessOutput/client/index.ts
   - src/ui/sidePanel/components/promptInput/client/messages/referenceRowsRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
@@ -26,13 +27,13 @@ depends_on:
 used_by:
   - src/ui/sidePanel/components/promptInput/client/messages/index.ts
   - src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts
-doc_hash: 348b1e48bc8b
+doc_hash: 7cd0a291c64d
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts`
 
 ## Purpose
-Builds and incrementally mutates assistant chat turn bubbles (`role === 'assistant'`) — including harness/model header badges, live streaming status pills, collapsible reasoning accordions, structured plan checklists, hydrated tool call cards, error banners, and quick-action reference rows — as well as the 1-click `terminal-auth` sign-in banner inside `#message-list`.
+Builds and incrementally mutates assistant chat turn bubbles (`role === 'assistant'`) — including harness/model header badges, live streaming status pills, incremental streaming Markdown bodies (`createStreamingMarkdownController`), collapsible Reasoning accordions (`createReasoningBlock`), structured plan checklists, hydrated tool call cards, error banners, quick-action reference rows, and completed response footers (`renderResponseFooter`) — as well as the 1-click `terminal-auth` sign-in banner inside `#message-list`.
 - **Out of scope:** Message list orchestration and auto-scroll (`src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`), tool call card markup (`src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts`), inline approval/question cards (`src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts`), and host-side terminal authentication (`src/ui/sidePanel/sidePanelProvider.ts`).
 
 ## Data Flow
@@ -50,20 +51,20 @@ Builds and incrementally mutates assistant chat turn bubbles (`role === 'assista
 
 ## Public Contract & References
 ### Behaviour & Side Effects
-- `renderAssistantTurnElement(message, state, vscode)`: Creates `.hk-message-item.hk-message-item--assistant` (`dataset.messageId = message.id`), resolves the harness display name from `state.harness.availableHarnesses` (falling back to `harnessId` or `'Assistant'`), renders optional `modelId`, body (or `'Waiting for response…'` placeholder when streaming with empty text), and hydrates any persisted `thoughts`, `planSteps`, `toolCalls` (mapping `diff` presence to `ToolCallViewModel` for `upsertToolCallCard`), `errorMessage`, and `references`.
-- `appendAssistantTurnTextDelta(bubbleEl, delta)`: Removes `.hk-assistant-placeholder`, concatenates `delta` onto `.hk-assistant-body.textContent`, and sets the status indicator to `Streaming…`.
-- `appendAssistantTurnThoughtDelta(bubbleEl, delta)`: Lazily inserts a collapsed `<details class="hk-thought-accordion">` before `.hk-assistant-body`, appends `delta` to `.hk-thought-body.textContent`, and marks status as `Thinking…` when already streaming.
+- `renderAssistantTurnElement(message, state, vscode)`: Creates `.hk-message-item.hk-message-item--assistant` (`dataset.messageId = message.id`), resolves the harness display name from `state.harness.availableHarnesses` (falling back to `harnessId` or `'Assistant'`), renders optional `modelId`, splits any embedded `<think>` tags from `message.text` via `splitEmbeddedThoughts`, binds `createStreamingMarkdownController` onto `.hk-assistant-body.hk-md-root` (or `'Waiting for response…'` placeholder when streaming with empty text), and hydrates combined `thoughts` via `createReasoningBlock`, `planSteps`, `toolCalls` (with bounded `inputPreview`/`outputPreview`), `errorMessage`, `references`, and completed `renderResponseFooter`.
+- `appendAssistantTurnTextDelta(bubbleEl, delta, state, vscode)`: Passes `delta` through a per-bubble `StreamingOutputNormalizer` (stripping ANSI codes and routing embedded `<think>`/`<thinking>`/`<thought>` chunks into `ReasoningBlock`), removes `.hk-assistant-placeholder`, settles any active Reasoning accordion once prose arrives, appends visible text via `StreamingMarkdownController`, and sets the status indicator to `Streaming…`.
+- `appendAssistantTurnThoughtDelta(bubbleEl, delta, state, vscode)`: Lazily inserts a `ReasoningBlockController` above `.hk-plan-checklist` / `.hk-tool-list` / `.hk-assistant-body`, appends `delta` as streaming Markdown, and marks status as `Thinking…` when already streaming.
 - `updateAssistantTurnPlan(bubbleEl, steps)`: Removes `.hk-plan-checklist` when `steps` is empty; otherwise replaces it in place (or inserts before `.hk-assistant-body`) with normalized status rows (`✓` for `completed`/`done`, `▸` for `in_progress`, `○` otherwise).
 - `markAssistantTurnThinking(bubbleEl)`: Sets `.hk-assistant-status` directly to `streaming` + `Thinking…`.
-- `finalizeAssistantTurnElement(bubbleEl, status, finalMessage, errorMessage, state, vscode)`: Applies terminal status, strips `.hk-assistant-placeholder`, overwrites `.hk-assistant-body.textContent` if `finalMessage.text` is non-empty, creates or updates `.hk-assistant-error` using `errorMessage ?? finalMessage?.errorMessage`, and appends quick-action reference rows when `finalMessage.references` is non-empty.
+- `finalizeAssistantTurnElement(bubbleEl, status, finalMessage, errorMessage, state, vscode)`: Flushes any buffered `StreamingOutputNormalizer` text/thought tail, applies terminal status, settles any active Reasoning accordion (hydrating embedded thoughts if needed), strips `.hk-assistant-placeholder`, finalizes `StreamingMarkdownController` against stripped visible text, creates or updates `.hk-assistant-error`, deduplicates `.hk-message-ref-rows--action` quick-action rows, and upserts `.hk-response-footer` (Copy Markdown + usage summary).
 - `renderHarnessAuthBanner(snapshot, state, vscode)`: Builds `.hk-auth-banner` (`dataset.authBanner = 'true'`) listing buttons for `snapshot.authMethods` (or a default `terminal-login` button) that post `triggerHarnessLogin`.
 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `renderAssistantTurnElement` | `(message: UserMessage, state: ComposerState, vscode: VsCodeWebviewApi) -> HTMLDivElement` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`appendMessage()`) |
-| `appendAssistantTurnTextDelta` | `(bubbleEl: HTMLElement, delta: string) -> void` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`appendAssistantTextDelta()`) |
-| `appendAssistantTurnThoughtDelta` | `(bubbleEl: HTMLElement, delta: string) -> void` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`appendAssistantThoughtDelta()`) |
+| `appendAssistantTurnTextDelta` | `(bubbleEl: HTMLElement, delta: string, state: ComposerState, vscode: VsCodeWebviewApi) -> void` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`appendAssistantTextDelta()`) |
+| `appendAssistantTurnThoughtDelta` | `(bubbleEl: HTMLElement, delta: string, state: ComposerState, vscode: VsCodeWebviewApi) -> void` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`appendAssistantThoughtDelta()`) |
 | `updateAssistantTurnPlan` | `(bubbleEl: HTMLElement, steps: ...) -> void` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`updateTurnPlan()`) |
 | `markAssistantTurnThinking` | `(bubbleEl: HTMLElement) -> void` | _entry point / internal_ |
 | `finalizeAssistantTurnElement` | `(6 params) -> void` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`completeAssistantTurn()`) |
@@ -74,6 +75,7 @@ Builds and incrementally mutates assistant chat turn bubbles (`role === 'assista
 <!-- AUTO:DEPS:START -->
 - **Internal dependencies:**
   - `src/stateStore/messageStore.ts` — `ChatMessageStatus`, `UserMessage`
+  - `src/ui/sidePanel/components/harnessOutput/client/index.ts` — `createReasoningBlock`, `createStreamingMarkdownController`, `createStreamingOutputNormalizer`, `ReasoningBlockController`, `renderResponseFooter`, `splitEmbeddedThoughts`, `StreamingMarkdownController`, `StreamingOutputNormalizer`
   - `src/ui/sidePanel/components/promptInput/client/messages/referenceRowsRenderer.ts` — `renderQuickActionRows`
   - `src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts` — `upsertToolCallCard`
   - `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` — `ComposerState`, `VsCodeWebviewApi`
@@ -92,17 +94,17 @@ Builds and incrementally mutates assistant chat turn bubbles (`role === 'assista
 - **Webview hardening:** `insertAdjacentHTML('beforeend', ...)` is used solely for static pre-bootstrapped SVG icons (`state.icons.alert`, `state.icons.terminal`).
 
 ## Performance & Async Behaviour
-- High-frequency text and reasoning deltas append directly to `.hk-assistant-body.textContent` and `.hk-thought-body.textContent` without recreating sibling DOM nodes or collapsing user-toggled `<details>` state.
+- High-frequency text and reasoning deltas flow into per-bubble `WeakMap`-tracked `StreamingMarkdownController` / `ReasoningBlockController` instances that batch updates onto `requestAnimationFrame` and freeze completed top-level Markdown blocks in place.
 - Plan updates rebuild only `.hk-plan-checklist` and swap it cleanly via `replaceWith()`.
 
 ## Design Decisions (Why)
-- **Plain `textContent` streaming body:** Writing assistant text via `textContent` (with CSS `white-space: pre-wrap`) keeps incremental delta streaming O(1)-DOM-node and eliminates XSS risk from untrusted model output without a runtime HTML sanitizer.
-- **Insert-before-body layout ordering:** Thought accordions, plan checklists, and tool lists are each inserted before `.hk-assistant-body` so execution artifacts visually lead into the final response regardless of arrival order.
+- **Incremental pure-DOM Markdown rendering:** Delegating body and reasoning rendering to `harnessOutput/client` transforms raw Markdown, fenced code blocks, tables, callouts, and `file:///` links into rich interactive VS Code UI with zero `innerHTML` on model output and minimal per-delta DOM churn.
+- **Insert-before-body layout ordering:** Reasoning blocks, plan checklists, and tool lists are inserted before `.hk-assistant-body` so execution artifacts visually lead into the final response regardless of arrival order.
 
 ## Invariants & Gotchas
 - **Runtime boundary:** Runs inside the browser webview bundle; never import `vscode`.
-- **Placeholder removal before concatenation:** `appendAssistantTurnTextDelta` must remove `.hk-assistant-placeholder` before reading `body.textContent`, otherwise `'Waiting for response…'` would be prepended to the streamed response.
-- **Quick-action deduplication selector mismatch:** `finalizeAssistantTurnElement` guards against duplicate reference rows with `bubbleEl.querySelector('.hk-message-quick-refs')`, whereas `renderQuickActionRows` creates `.hk-message-ref-rows.hk-message-ref-rows--action`. Calling `finalizeAssistantTurnElement` more than once on a bubble with `finalMessage.references` will append duplicate quick-action rows.
+- **Placeholder removal before streaming:** `appendAssistantTurnTextDelta` and `finalizeAssistantTurnElement` remove `.hk-assistant-placeholder` before flushing Markdown blocks so `'Waiting for response…'` never persists alongside streamed content.
+- **Quick-action deduplication:** `finalizeAssistantTurnElement` checks `.hk-message-ref-rows--action` so repeated finalization calls never append duplicate quick-action rows.
 - **Plan step CSS class normalization:** Step status classes use `step.status.toLowerCase()` verbatim (`.hk-plan-step--${normalizedStatus}`), matching `completed`, `done`, `in_progress`, and pending styles in `agentTurn.css`.
 
 ## Change Coupling

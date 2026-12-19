@@ -1,4 +1,5 @@
 import { getFileBaseName } from '../../../../../../stateStore/context/contextTypes';
+import { copyTextToClipboard, stripAnsiCodes } from '../../../harnessOutput/client';
 import type { ToolCallViewModel } from '../../config';
 import type { ComposerState, VsCodeWebviewApi } from '../state/composerState';
 
@@ -106,10 +107,69 @@ export function renderToolCallCard(
 		card.appendChild(locRow);
 	}
 
+	const inputText = toolCall.inputPreview ? stripAnsiCodes(toolCall.inputPreview) : '';
+	const outputText = toolCall.outputPreview ? stripAnsiCodes(toolCall.outputPreview) : '';
+	if (inputText || outputText) {
+		const drawer = document.createElement('details');
+		drawer.className = 'hk-tool-output';
+
+		const summary = document.createElement('summary');
+		summary.className = 'hk-tool-output-summary';
+
+		const label = document.createElement('span');
+		label.textContent = outputText ? 'Output' : 'Input';
+		summary.appendChild(label);
+
+		const copyBtn = document.createElement('button');
+		copyBtn.type = 'button';
+		copyBtn.className = 'hk-tool-output-copy';
+		copyBtn.title = 'Copy tool output';
+		copyBtn.textContent = 'Copy';
+		copyBtn.addEventListener('click', (event) => {
+			event.preventDefault();
+			event.stopPropagation();
+			void copyTextToClipboard(outputText || inputText).then((ok) => {
+				if (!ok) {
+					return;
+				}
+				copyBtn.textContent = 'Copied';
+				window.setTimeout(() => {
+					copyBtn.textContent = 'Copy';
+				}, 1400);
+			});
+		});
+		summary.appendChild(copyBtn);
+		drawer.appendChild(summary);
+
+		if (inputText && outputText) {
+			const inputLabel = document.createElement('div');
+			inputLabel.className = 'hk-tool-output-section';
+			inputLabel.textContent = 'Input';
+			drawer.appendChild(inputLabel);
+
+			const inputPre = document.createElement('pre');
+			inputPre.className = 'hk-tool-output-pre';
+			inputPre.textContent = inputText;
+			drawer.appendChild(inputPre);
+
+			const outputLabel = document.createElement('div');
+			outputLabel.className = 'hk-tool-output-section';
+			outputLabel.textContent = 'Output';
+			drawer.appendChild(outputLabel);
+		}
+
+		const pre = document.createElement('pre');
+		pre.className = 'hk-tool-output-pre';
+		pre.textContent = outputText || inputText;
+		drawer.appendChild(pre);
+
+		card.appendChild(drawer);
+	}
+
 	return card;
 }
 
-/** Upserts a tool call card inside an assistant turn's `.hk-tool-list` container. */
+/** Upserts a tool call card inside an assistant turn's `.hk-tool-list` container, preserving drawer state. */
 export function upsertToolCallCard(
 	bubbleEl: HTMLElement,
 	toolCall: ToolCallViewModel,
@@ -133,6 +193,13 @@ export function upsertToolCallCard(
 		`[data-tool-call-id="${CSS.escape(toolCall.toolCallId)}"]`
 	);
 	if (existing) {
+		const wasOpen = existing.querySelector<HTMLDetailsElement>('.hk-tool-output')?.open ?? false;
+		if (wasOpen) {
+			const nextDrawer = newCard.querySelector<HTMLDetailsElement>('.hk-tool-output');
+			if (nextDrawer) {
+				nextDrawer.open = true;
+			}
+		}
 		existing.replaceWith(newCard);
 	} else {
 		listEl.appendChild(newCard);

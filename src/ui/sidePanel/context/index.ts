@@ -4,6 +4,7 @@ export {
 } from './contextMessageHandler';
 export {
 	openContextItem,
+	openExternalUrl,
 	openFileInEditor,
 	openSelectionInEditor,
 	revealFolderInExplorer,

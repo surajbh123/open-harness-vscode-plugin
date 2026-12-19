@@ -12,7 +12,7 @@ keywords: [esbuild, bundler, production, dev-flag, logger-stripping, webview-ass
 exports: []
 depends_on: []
 used_by: []
-doc_hash: c900a5882cc5
+doc_hash: 6e4bb8f917fa
 ---
 
 # `esbuild.js`
@@ -30,7 +30,7 @@ Configures and runs dual `esbuild` build contexts: `extensionCtx` (Node CJS bund
 - **CLI Flags:** `--production` (enables minification, disables sourcemaps, sets `__DEV__ = false`, drops `console`), `--watch` (runs both contexts in parallel watch mode).
 - **Outputs:**
   - `src/extension.ts` -> `dist/extension.js` (`platform: 'node'`, `format: 'cjs'`, `external: ['vscode']`)
-  - `src/ui/sidePanel/components/{bookmarks,promptInput,topBar}/{client.ts,styles.css}` -> `dist/webview/{bookmarks,promptInput,topBar}/{client.js,styles.css}` (`platform: 'browser'`, `format: 'iife'`, `outbase: 'src/ui/sidePanel/components'`).
+  - `src/ui/sidePanel/components/{bookmarks,promptInput,topBar}/{client.ts,styles.css}` and `src/ui/sidePanel/components/harnessOutput/styles.css` -> `dist/webview/**` (`platform: 'browser'`, `format: 'iife'`, `outbase: 'src/ui/sidePanel/components'`).
 
 ## Design Decisions (Why)
 - **Compile-time logger stripping:** Injecting `define: { __DEV__: JSON.stringify(!production) }` in `extensionCtx` plus `drop: production ? ['console'] : []` in both contexts guarantees dead-code elimination of dev logger branches and zero `console.*` calls in shipped builds (`npm run package`).

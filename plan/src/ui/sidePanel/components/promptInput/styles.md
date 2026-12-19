@@ -23,7 +23,7 @@ exports:
 depends_on: []
 used_by:
   - src/ui/sidePanel/components/promptInput/index.ts
-doc_hash: d8a824e065ef
+doc_hash: e3dcb2d5351d
 ---
 
 # `src/ui/sidePanel/components/promptInput/styles.ts`
@@ -40,7 +40,7 @@ Generates the `<link rel="stylesheet">` HTML tag loading the `esbuild`-bundled `
 - `styles/mentionPicker.css`: Floating `.hk-mention-picker` popover above the composer, trigger badge header, section headers, active/hover rows, kind-tinted icons, type badges, empty state, and shortcut footer.
 - `styles/optionDropdown.css`: Floating `.hk-option-dropdown` popover (`box-sizing: border-box`, `overflow-x: hidden`), header refresh button & spin animation (`@keyframes hk-spin`), section headers, status dots/badges (`ready`, `testing`, `auth_required`, `not_installed`, `untested`, `error`), per-item test action buttons, top-row dropdown chrome, `#hint-status-dot` connection colors, and `.hk-send-btn.is-stop`.
 - `styles/messageRefs.css`: Inline clickable reference pills (`.hk-inline-ref`), stacked message reference rows (`.hk-message-ref-rows`, `.hk-ref-row`), collapsible code preview drawer (`.hk-ref-preview-drawer`), and legacy `.hk-message-chips`.
-- `styles/agentTurn.css`: Streaming assistant turns (`.hk-assistant-header`, badge, model, status with `.hk-streaming-pulse`), auth login banner (`.hk-auth-banner`), thinking accordion (`.hk-thought-accordion`), live plan checklist (`.hk-plan-checklist`), tool & diff cards (`.hk-tool-card`, `.hk-tool-diff-btn`), inline approval & question cards (`.hk-approval-card`, `.hk-question-card`), context window meter + `/compact` button (`.hk-context-meter`, `.hk-compact-btn`), and image thumbnails (`.hk-image-thumb`, `.hk-image-card-thumb`).
+- `styles/agentTurn.css`: Streaming assistant turns (`.hk-message-item--assistant` with normal white-space flow, `.hk-assistant-header`, badge, model, status with `.hk-streaming-pulse`, `.hk-assistant-body`), auth login banner (`.hk-auth-banner`), legacy thinking accordion styles, live plan checklist (`.hk-plan-checklist`), tool & diff cards (`.hk-tool-card`, `.hk-tool-diff-btn`, collapsible `.hk-tool-output` drawer), inline approval & question cards (`.hk-approval-card`, `.hk-question-card`), context window meter + `/compact` button (`.hk-context-meter`, `.hk-compact-btn`), and image thumbnails (`.hk-image-thumb`, `.hk-image-card-thumb`).
 
 ## Public Contract & References
 <!-- AUTO:REFS:START -->

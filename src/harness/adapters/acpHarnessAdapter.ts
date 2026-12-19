@@ -835,7 +835,7 @@ export class AcpHarnessAdapter implements IHarnessAdapter {
 		switch (updateType) {
 			case 'agent_message_chunk': {
 				const content = asRecord(update.content);
-				const delta = asString(content?.text);
+				const delta = this.extractAcpContentDelta(content);
 				if (delta) {
 					this.eventEmitter.fire({
 						type: 'assistant.text.delta',
@@ -1019,6 +1019,43 @@ export class AcpHarnessAdapter implements IHarnessAdapter {
 				this.diagnostics.debug(this.id, `Ignored forward-compatible sessionUpdate "${updateType ?? 'unknown'}"`);
 				break;
 		}
+	}
+
+	/** Normalizes ACP `agent_message_chunk` content blocks (`text`, `resource_link`, `resource`, `image`) into Markdown text. */
+	private extractAcpContentDelta(content: Record<string, unknown> | undefined): string | undefined {
+		if (!content) {
+			return undefined;
+		}
+		const text = asString(content.text);
+		if (text) {
+			return text;
+		}
+		const contentType = asString(content.type);
+		if (contentType === 'resource_link') {
+			const uri = asString(content.uri);
+			if (!uri) {
+				return undefined;
+			}
+			const label = asString(content.name) ?? asString(content.title) ?? uri;
+			return `[${label}](${uri})`;
+		}
+		if (contentType === 'resource') {
+			const resource = asRecord(content.resource);
+			const uri = asString(resource?.uri);
+			const resText = asString(resource?.text);
+			if (resText) {
+				const header = uri ? `[${uri}](${uri})\n` : '';
+				return `${header}\`\`\`\n${resText}\n\`\`\`\n`;
+			}
+			if (uri) {
+				return `[${uri}](${uri})`;
+			}
+		}
+		if (contentType === 'image') {
+			const mimeType = asString(content.mimeType) ?? 'image';
+			return `\n> [Image attachment: ${mimeType}]\n`;
+		}
+		return undefined;
 	}
 
 	/** Extracts any ACP `diff` entries from `tool_call` content and emits normalized diff events. */

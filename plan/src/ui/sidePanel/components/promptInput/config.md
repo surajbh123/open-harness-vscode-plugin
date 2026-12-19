@@ -45,7 +45,7 @@ used_by:
   - src/ui/sidePanel/components/promptInput/index.ts
   - src/ui/sidePanel/components/promptInput/markup.ts
   - src/ui/sidePanel/components/promptInput/script.ts
-doc_hash: 9bda0645fe6f
+doc_hash: 7413eff1dd00
 ---
 
 # `src/ui/sidePanel/components/promptInput/config.ts`
@@ -57,8 +57,8 @@ Defines the shared TypeScript contract between the extension host and the `promp
 ## Public Contract & References
 ### Behaviour & Side Effects
 - `DEFAULT_PROMPT_INPUT_CONFIG`: Provides initial composer defaults with `contextDisplayMode: 'chips'`, `headerHint` (`showStatusDot: true`), `topOptions` (`add` dashed button, `agent` harness dropdown, `default` execution mode dropdown), `footerLeftOptions` (`efficiency` model dropdown, `effort` reasoning effort dropdown, `settings` icon button), and `footerRightActions` (`mic` voice input icon).
-- **View Models:** Defines `HarnessConnectionState`, `HarnessItemConnectionStatus`, `HarnessSummaryView`, `HarnessOptionChoiceView`, `HarnessAuthMethodView`, `HarnessCapabilitiesView`, `HarnessStateSnapshot`, `ToolCallViewModel`, `ToolApprovalViewModel`, `AgentQuestionViewModel`, and `TurnUsageSnapshot`.
-- **IPC Message Unions:** Defines `WebviewToExtensionMessage` (23 variants spanning ready/chat, options, selections/context search/attach/drop, harness selection/test/refresh/login, turn cancel, tool approval/question resolution, diff preview, image paste, and arena compare) and `ExtensionToWebviewMessage` (17 variants spanning messages/config/context sync, harness state sync, streaming deltas, usage, plan/tool updates, and inline approval/question prompts).
+- **View Models:** Defines `HarnessConnectionState`, `HarnessItemConnectionStatus`, `HarnessSummaryView`, `HarnessOptionChoiceView`, `HarnessAuthMethodView`, `HarnessCapabilitiesView`, `HarnessStateSnapshot`, `ToolCallViewModel` (including optional `inputPreview`/`outputPreview`), `ToolApprovalViewModel`, `AgentQuestionViewModel`, and `TurnUsageSnapshot`.
+- **IPC Message Unions:** Defines `WebviewToExtensionMessage` (24 variants spanning ready/chat, options, selections/context search/attach/drop, external URL open, harness selection/test/refresh/login, turn cancel, tool approval/question resolution, diff preview, image paste, and arena compare) and `ExtensionToWebviewMessage` (17 variants spanning messages/config/context sync, harness state sync, streaming deltas, usage, plan/tool updates, and inline approval/question prompts).
 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
@@ -99,7 +99,7 @@ Defines the shared TypeScript contract between the extension host and the `promp
 | Direction | Message Types | Key Domain |
 |---|---|---|
 | `webview -> host` | `ready`, `sendMessage`, `optionAction`, `removeChatSelection`, `openSelection` | Chat composer & line selections |
-| `webview -> host` | `searchContext`, `attachContextItem`, `attachDroppedUris`, `openAddContextPicker`, `removeContextItem`, `clearContextItems`, `openContextItem`, `attachImageData` | Context mentions, tray & image attachments |
+| `webview -> host` | `searchContext`, `attachContextItem`, `attachDroppedUris`, `openAddContextPicker`, `removeContextItem`, `clearContextItems`, `openContextItem`, `openExternalUrl`, `attachImageData` | Context mentions, tray, link navigation & image attachments |
 | `webview -> host` | `selectHarness`, `testHarnessConnection`, `refreshHarnesses`, `setHarnessOption`, `cancelActiveTurn`, `triggerHarnessLogin`, `resolveToolApproval`, `resolveAgentQuestion`, `openDiffPreview`, `runArenaCompare` | Agent harness lifecycle, approvals & turns |
 | `host -> webview` | `syncMessages`, `messageAdded`, `updateConfig`, `syncChatSelections`, `syncAttachedContext`, `contextSearchResults`, `contextItemAttached` | Chat history, config & context sync |
 | `host -> webview` | `syncHarnessState`, `turnStarted`, `assistantTextDelta`, `assistantThoughtDelta`, `turnUsageUpdated`, `turnCompleted`, `turnPlanUpdated`, `toolCallUpdated`, `toolApprovalRequested`, `agentQuestionRequested` | Harness state & streaming turn events |

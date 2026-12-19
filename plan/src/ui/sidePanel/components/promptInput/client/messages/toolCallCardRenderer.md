@@ -6,7 +6,7 @@ domain: side-panel
 tier: standard
 status: active
 stability: internal
-summary: Renders and upserts live tool call execution cards inside assistant bubbles with status badges, clickable file locations, and native VS Code diff preview triggers.
+summary: Renders and upserts live tool call execution cards inside assistant bubbles with status badges, clickable file locations, collapsible output/input drawers, and native VS Code diff preview triggers.
 keywords: [tool-call-card, diff-preview, file-locations, assistant-turn, streaming-dom, webview-ui]
 # --- Auto-managed by docs:sync (do not edit manually) ---
 exports:
@@ -14,13 +14,14 @@ exports:
   - upsertToolCallCard
 depends_on:
   - src/stateStore/context/contextTypes.ts
+  - src/ui/sidePanel/components/harnessOutput/client/index.ts
   - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
   - src/ui/sidePanel/components/promptInput/config.ts
 used_by:
   - src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/messages/index.ts
   - src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts
-doc_hash: 2c62cef01d12
+doc_hash: 7582e0ac1ea9
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts`
@@ -35,8 +36,8 @@ Renders and updates live tool execution cards inside assistant turn bubbles, dis
 
 ## Public Contract & References
 ### Behaviour & Side Effects
-- `renderToolCallCard(toolCall, state, vscode)`: Builds `.hk-tool-card.hk-tool-card--${toolCall.status}` (`dataset.toolCallId = toolCall.toolCallId`) with kind badge, truncated title + full tooltip, optional `View Diff` button (when `toolCall.hasDiff` is true, posting `openDiffPreview`), formatted status label, and optional clickable `.hk-tool-loc-pill` buttons (posting `openContextItem`).
-- `upsertToolCallCard(bubbleEl, toolCall, state, vscode)`: Lazily creates `.hk-tool-list` inside `bubbleEl` (inserted before `.hk-assistant-body` when present) and either replaces the existing `[data-tool-call-id]` card in place or appends the new card.
+- `renderToolCallCard(toolCall, state, vscode)`: Builds `.hk-tool-card.hk-tool-card--${toolCall.status}` (`dataset.toolCallId = toolCall.toolCallId`) with kind badge, truncated title + full tooltip, optional `View Diff` button (when `toolCall.hasDiff` is true, posting `openDiffPreview`), formatted status label, optional clickable `.hk-tool-loc-pill` buttons (posting `openContextItem`), and an optional collapsible `.hk-tool-output` drawer displaying ANSI-stripped `inputPreview` / `outputPreview` with a 1-click Copy button.
+- `upsertToolCallCard(bubbleEl, toolCall, state, vscode)`: Lazily creates `.hk-tool-list` inside `bubbleEl` (inserted before `.hk-assistant-body` when present) and either replaces the existing `[data-tool-call-id]` card in place (preserving any open `.hk-tool-output` drawer state) or appends the new card.
 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
@@ -49,6 +50,7 @@ Renders and updates live tool execution cards inside assistant turn bubbles, dis
 <!-- AUTO:DEPS:START -->
 - **Internal dependencies:**
   - `src/stateStore/context/contextTypes.ts` — `getFileBaseName`
+  - `src/ui/sidePanel/components/harnessOutput/client/index.ts` — `copyTextToClipboard`, `stripAnsiCodes`
   - `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` — `ComposerState`, `VsCodeWebviewApi`
   - `src/ui/sidePanel/components/promptInput/config.ts` — `ToolCallViewModel`
 <!-- AUTO:DEPS:END -->

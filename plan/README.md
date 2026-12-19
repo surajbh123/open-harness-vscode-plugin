@@ -1,6 +1,6 @@
 # Project Features
 
-This document outlines the planned and implemented features for the VS Code plugin. For a fast domain/keyword lookup across all 95 mirrored source specs, start with the auto-generated [Plan Index (`plan/INDEX.md`)](./INDEX.md).
+This document outlines the planned and implemented features for the VS Code plugin. For a fast domain/keyword lookup across all mirrored source specs, start with the auto-generated [Plan Index (`plan/INDEX.md`)](./INDEX.md).
 
 ## Overview
 - **Project**: VS Code Plugin (`ai-plugin`)
@@ -72,6 +72,17 @@ This document outlines the planned and implemented features for the VS Code plug
   - [src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts](./src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.md)
   - [src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts](./src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.md)
   - [src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts](./src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.md)
+  - [src/ui/sidePanel/components/harnessOutput/index.ts](./src/ui/sidePanel/components/harnessOutput/index.md)
+  - [src/ui/sidePanel/components/harnessOutput/styles.ts & styles.css](./src/ui/sidePanel/components/harnessOutput/styles.md)
+  - [src/ui/sidePanel/components/harnessOutput/client/index.ts](./src/ui/sidePanel/components/harnessOutput/client/index.md)
+  - [src/ui/sidePanel/components/harnessOutput/client/outputNormalizer.ts](./src/ui/sidePanel/components/harnessOutput/client/outputNormalizer.md)
+  - [src/ui/sidePanel/components/harnessOutput/client/blockRegistry.ts](./src/ui/sidePanel/components/harnessOutput/client/blockRegistry.md)
+  - [src/ui/sidePanel/components/harnessOutput/client/markdownParser.ts](./src/ui/sidePanel/components/harnessOutput/client/markdownParser.md)
+  - [src/ui/sidePanel/components/harnessOutput/client/fileLinkComponent.ts](./src/ui/sidePanel/components/harnessOutput/client/fileLinkComponent.md)
+  - [src/ui/sidePanel/components/harnessOutput/client/codeBlockComponent.ts](./src/ui/sidePanel/components/harnessOutput/client/codeBlockComponent.md)
+  - [src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts](./src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.md)
+  - [src/ui/sidePanel/components/harnessOutput/client/reasoningComponent.ts](./src/ui/sidePanel/components/harnessOutput/client/reasoningComponent.md)
+  - [src/ui/sidePanel/components/harnessOutput/client/responseFooterComponent.ts](./src/ui/sidePanel/components/harnessOutput/client/responseFooterComponent.md)
   - [src/ui/sidePanel/components/bookmarks/index.ts](./src/ui/sidePanel/components/bookmarks/index.md)
   - [src/ui/sidePanel/components/bookmarks/config.ts](./src/ui/sidePanel/components/bookmarks/config.md)
   - [src/ui/sidePanel/components/bookmarks/icons.ts](./src/ui/sidePanel/components/bookmarks/icons.md)

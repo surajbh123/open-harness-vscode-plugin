@@ -14,7 +14,7 @@ import type {
 	ExtensionToWebviewMessage,
 	WebviewToExtensionMessage,
 } from '../components/promptInput/config';
-import { openContextItem } from './contextNavigator';
+import { openContextItem, openExternalUrl } from './contextNavigator';
 import { searchContext } from './contextSearchService';
 import { resolveContextAttachment, resolveDroppedUri } from './metadataResolver';
 import { WorkspaceIndex, toWorkspaceRelativePath } from './workspaceIndex';
@@ -272,6 +272,10 @@ export function handleContextWebviewMessage(
 				startLine: message.startLine,
 				endLine: message.endLine,
 			});
+			return true;
+		}
+		case 'openExternalUrl': {
+			void openExternalUrl(message.url);
 			return true;
 		}
 		default:

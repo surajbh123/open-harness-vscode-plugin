@@ -1,8 +1,55 @@
 import type { ChatMessageStatus, UserMessage } from '../../../../../../stateStore/messageStore';
+import {
+	createReasoningBlock,
+	createStreamingMarkdownController,
+	createStreamingOutputNormalizer,
+	renderResponseFooter,
+	splitEmbeddedThoughts,
+	type ReasoningBlockController,
+	type StreamingMarkdownController,
+	type StreamingOutputNormalizer,
+} from '../../../harnessOutput/client';
 import type { HarnessStateSnapshot } from '../../config';
 import type { ComposerState, VsCodeWebviewApi } from '../state/composerState';
 import { renderQuickActionRows } from './referenceRowsRenderer';
 import { upsertToolCallCard } from './toolCallCardRenderer';
+
+const bodyControllers = new WeakMap<HTMLElement, StreamingMarkdownController>();
+const reasoningControllers = new WeakMap<HTMLElement, ReasoningBlockController>();
+const streamNormalizers = new WeakMap<HTMLElement, StreamingOutputNormalizer>();
+
+/** Serializes a persisted tool call input/output payload into a bounded string preview. */
+function serializePersistedToolPayload(payload: unknown): string | undefined {
+	if (payload === undefined || payload === null) {
+		return undefined;
+	}
+	const raw =
+		typeof payload === 'string'
+			? payload
+			: (() => {
+					try {
+						return JSON.stringify(payload, null, 2);
+					} catch {
+						return String(payload);
+					}
+				})();
+	const trimmed = raw.trim();
+	if (!trimmed) {
+		return undefined;
+	}
+	return trimmed.length > 4000 ? `${trimmed.slice(0, 4000)}\n… [truncated]` : trimmed;
+}
+
+/** Returns or creates the per-bubble streaming output normalizer extracting embedded `<think>` tags. */
+function getOrCreateStreamNormalizer(bubbleEl: HTMLElement): StreamingOutputNormalizer {
+	const existing = streamNormalizers.get(bubbleEl);
+	if (existing) {
+		return existing;
+	}
+	const created = createStreamingOutputNormalizer();
+	streamNormalizers.set(bubbleEl, created);
+	return created;
+}
 
 /** Resolves a human-friendly display name for a harness ID from synced client state. */
 function resolveHarnessName(state: ComposerState, harnessId?: string): string {
@@ -45,9 +92,83 @@ function renderStatusIndicator(
 	}
 }
 
+/** Returns or initializes the incremental Markdown renderer bound to an assistant turn body. */
+function getOrCreateBodyController(
+	bubbleEl: HTMLElement,
+	state: ComposerState,
+	vscode: VsCodeWebviewApi
+): StreamingMarkdownController | null {
+	const existing = bodyControllers.get(bubbleEl);
+	if (existing) {
+		return existing;
+	}
+	const body = bubbleEl.querySelector<HTMLElement>('.hk-assistant-body');
+	if (!body) {
+		return null;
+	}
+	const controller = createStreamingMarkdownController(body, {
+		icons: state.icons,
+		vscode,
+	});
+	bodyControllers.set(bubbleEl, controller);
+	return controller;
+}
+
+/** Returns or inserts the collapsible Reasoning component above the assistant response body. */
+function getOrCreateReasoningController(
+	bubbleEl: HTMLElement,
+	state: ComposerState,
+	vscode: VsCodeWebviewApi
+): ReasoningBlockController {
+	const existing = reasoningControllers.get(bubbleEl);
+	if (existing) {
+		return existing;
+	}
+	const controller = createReasoningBlock({
+		icons: state.icons,
+		vscode,
+	});
+	const anchor =
+		bubbleEl.querySelector('.hk-plan-checklist') ??
+		bubbleEl.querySelector('.hk-tool-list') ??
+		bubbleEl.querySelector('.hk-assistant-body');
+	if (anchor) {
+		bubbleEl.insertBefore(controller.element, anchor);
+	} else {
+		bubbleEl.appendChild(controller.element);
+	}
+	reasoningControllers.set(bubbleEl, controller);
+	return controller;
+}
+
+/** Appends or replaces the completed assistant response action/telemetry footer. */
+function upsertResponseFooter(
+	bubbleEl: HTMLElement,
+	getRawText: () => string,
+	usage: UserMessage['usage'],
+	state: ComposerState
+): void {
+	const existing = bubbleEl.querySelector('.hk-response-footer');
+	if (!getRawText().trim()) {
+		existing?.remove();
+		return;
+	}
+	const footer = renderResponseFooter({
+		getRawText,
+		usage,
+		icons: state.icons,
+	});
+	if (existing) {
+		existing.replaceWith(footer);
+	} else {
+		bubbleEl.appendChild(footer);
+	}
+}
+
 /**
  * Renders an assistant chat turn bubble (`role === 'assistant'`) with a harness badge,
- * optional model label, live streaming status pill, text body, error box, and quick-action references.
+ * optional model label, live streaming status pill, rich Markdown body, collapsible
+ * reasoning block, plan checklist, tool cards, error box, quick references, and action footer.
  */
 export function renderAssistantTurnElement(
 	message: UserMessage,
@@ -84,19 +205,33 @@ export function renderAssistantTurnElement(
 	item.appendChild(header);
 
 	const body = document.createElement('div');
-	body.className = 'hk-assistant-body';
-	if (message.text.length > 0) {
-		body.textContent = message.text;
+	body.className = 'hk-assistant-body hk-md-root';
+	item.appendChild(body);
+
+	const bodyController = getOrCreateBodyController(item, state, vscode);
+	const split = message.text.length > 0 ? splitEmbeddedThoughts(message.text) : undefined;
+	const combinedThoughts = [message.thoughts ?? '', split?.embeddedThoughts ?? '']
+		.filter((part) => part.trim().length > 0)
+		.join('\n\n');
+	const displayBodyText = split ? split.visibleText : '';
+
+	if (displayBodyText.length > 0) {
+		bodyController?.setText(displayBodyText);
 	} else if (message.status === 'streaming') {
 		const placeholder = document.createElement('span');
 		placeholder.className = 'hk-assistant-placeholder';
 		placeholder.textContent = 'Waiting for response…';
 		body.appendChild(placeholder);
 	}
-	item.appendChild(body);
 
-	if (message.thoughts && message.thoughts.length > 0) {
-		appendAssistantTurnThoughtDelta(item, message.thoughts);
+	if (combinedThoughts.length > 0) {
+		const reasoning = getOrCreateReasoningController(item, state, vscode);
+		if (message.status === 'streaming' && displayBodyText.length === 0) {
+			reasoning.appendDelta(combinedThoughts);
+			renderStatusIndicator(statusEl, 'streaming', true);
+		} else {
+			reasoning.setHydratedText(combinedThoughts);
+		}
 	}
 
 	if (message.planSteps && message.planSteps.length > 0) {
@@ -115,6 +250,8 @@ export function renderAssistantTurnElement(
 					locations: call.locations,
 					hasDiff: Boolean(call.diff),
 					diffFilePath: call.diff?.filePath,
+					inputPreview: serializePersistedToolPayload(call.input),
+					outputPreview: serializePersistedToolPayload(call.output),
 				},
 				state,
 				vscode
@@ -133,20 +270,48 @@ export function renderAssistantTurnElement(
 		item.appendChild(renderQuickActionRows(message.references, state.icons, vscode));
 	}
 
+	if (message.status !== 'streaming' && displayBodyText.length > 0) {
+		upsertResponseFooter(
+			item,
+			() => bodyController?.getText() ?? displayBodyText,
+			message.usage,
+			state
+		);
+	}
+
 	return item;
 }
 
-/** Appends a coalesced text delta directly into an existing streaming assistant bubble. */
-export function appendAssistantTurnTextDelta(bubbleEl: HTMLElement, delta: string): void {
+/** Appends a coalesced Markdown text delta incrementally into an existing streaming assistant bubble. */
+export function appendAssistantTurnTextDelta(
+	bubbleEl: HTMLElement,
+	delta: string,
+	state: ComposerState,
+	vscode: VsCodeWebviewApi
+): void {
 	const body = bubbleEl.querySelector<HTMLElement>('.hk-assistant-body');
 	if (!body) {
 		return;
 	}
+
+	const normalized = getOrCreateStreamNormalizer(bubbleEl).push(delta);
+	if (normalized.thoughtDelta) {
+		appendAssistantTurnThoughtDelta(bubbleEl, normalized.thoughtDelta, state, vscode);
+	}
+	if (!normalized.textDelta) {
+		return;
+	}
+
 	const placeholder = body.querySelector('.hk-assistant-placeholder');
 	if (placeholder) {
 		placeholder.remove();
 	}
-	body.textContent = (body.textContent ?? '') + delta;
+
+	// Settle any active thinking indicator once answer text begins streaming.
+	reasoningControllers.get(bubbleEl)?.setComplete(true);
+
+	const bodyController = getOrCreateBodyController(bubbleEl, state, vscode);
+	bodyController?.appendDelta(normalized.textDelta);
 
 	const statusEl = bubbleEl.querySelector<HTMLElement>('.hk-assistant-status');
 	if (statusEl) {
@@ -154,34 +319,15 @@ export function appendAssistantTurnTextDelta(bubbleEl: HTMLElement, delta: strin
 	}
 }
 
-/** Appends reasoning text into a collapsible thinking accordion and marks the turn as thinking. */
-export function appendAssistantTurnThoughtDelta(bubbleEl: HTMLElement, delta: string): void {
-	let details = bubbleEl.querySelector<HTMLDetailsElement>('.hk-thought-accordion');
-	if (!details) {
-		details = document.createElement('details');
-		details.className = 'hk-thought-accordion';
-
-		const summary = document.createElement('summary');
-		summary.className = 'hk-thought-summary';
-		summary.textContent = 'Reasoning';
-		details.appendChild(summary);
-
-		const thoughtBody = document.createElement('div');
-		thoughtBody.className = 'hk-thought-body';
-		details.appendChild(thoughtBody);
-
-		const body = bubbleEl.querySelector('.hk-assistant-body');
-		if (body) {
-			bubbleEl.insertBefore(details, body);
-		} else {
-			bubbleEl.appendChild(details);
-		}
-	}
-
-	const thoughtBody = details.querySelector<HTMLElement>('.hk-thought-body');
-	if (thoughtBody) {
-		thoughtBody.textContent = (thoughtBody.textContent ?? '') + delta;
-	}
+/** Appends reasoning Markdown deltas into a collapsible thinking accordion and marks the turn as thinking. */
+export function appendAssistantTurnThoughtDelta(
+	bubbleEl: HTMLElement,
+	delta: string,
+	state: ComposerState,
+	vscode: VsCodeWebviewApi
+): void {
+	const reasoning = getOrCreateReasoningController(bubbleEl, state, vscode);
+	reasoning.appendDelta(delta);
 
 	const statusEl = bubbleEl.querySelector<HTMLElement>('.hk-assistant-status');
 	if (statusEl && statusEl.classList.contains('hk-assistant-status--streaming')) {
@@ -249,7 +395,7 @@ export function markAssistantTurnThinking(bubbleEl: HTMLElement): void {
 	}
 }
 
-/** Finalizes an assistant bubble in place with its terminal status, final text, and optional error box. */
+/** Finalizes an assistant bubble in place with terminal status, settled Markdown, error box, and action footer. */
 export function finalizeAssistantTurnElement(
 	bubbleEl: HTMLElement,
 	status: ChatMessageStatus,
@@ -263,15 +409,33 @@ export function finalizeAssistantTurnElement(
 		renderStatusIndicator(statusEl, status);
 	}
 
+	const pendingNormalizer = streamNormalizers.get(bubbleEl);
+	if (pendingNormalizer) {
+		const flushed = pendingNormalizer.flush();
+		if (flushed.thoughtDelta) {
+			getOrCreateReasoningController(bubbleEl, state, vscode).appendDelta(flushed.thoughtDelta);
+		}
+		if (flushed.textDelta) {
+			getOrCreateBodyController(bubbleEl, state, vscode)?.appendDelta(flushed.textDelta);
+		}
+	}
+
+	const splitFinal = finalMessage?.text ? splitEmbeddedThoughts(finalMessage.text) : undefined;
+	if (splitFinal?.embeddedThoughts && !reasoningControllers.has(bubbleEl)) {
+		getOrCreateReasoningController(bubbleEl, state, vscode).setHydratedText(
+			splitFinal.embeddedThoughts
+		);
+	}
+	reasoningControllers.get(bubbleEl)?.setComplete(true);
+
 	const body = bubbleEl.querySelector<HTMLElement>('.hk-assistant-body');
+	const bodyController = getOrCreateBodyController(bubbleEl, state, vscode);
 	if (body) {
 		const placeholder = body.querySelector('.hk-assistant-placeholder');
 		if (placeholder) {
 			placeholder.remove();
 		}
-		if (finalMessage && finalMessage.text.length > 0) {
-			body.textContent = finalMessage.text;
-		}
+		bodyController?.finalize(splitFinal?.visibleText);
 	}
 
 	const resolvedError = errorMessage ?? finalMessage?.errorMessage;
@@ -288,11 +452,18 @@ export function finalizeAssistantTurnElement(
 	}
 
 	if (finalMessage?.references && finalMessage.references.length > 0) {
-		const existingQuick = bubbleEl.querySelector('.hk-message-quick-refs');
+		const existingQuick = bubbleEl.querySelector('.hk-message-ref-rows--action');
 		if (!existingQuick) {
 			bubbleEl.appendChild(renderQuickActionRows(finalMessage.references, state.icons, vscode));
 		}
 	}
+
+	upsertResponseFooter(
+		bubbleEl,
+		() => bodyController?.getText() ?? finalMessage?.text ?? '',
+		finalMessage?.usage,
+		state
+	);
 }
 
 /**

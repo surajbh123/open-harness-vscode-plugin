@@ -32,6 +32,33 @@ import type {
 } from './components/promptInput/config';
 
 const ZOLARI_DIFF_SCHEME = 'zolari-diff';
+const MAX_TOOL_PREVIEW_CHARS = 4000;
+const ANSI_ESCAPE_RE =
+	/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b[@-Z\\-_]/g;
+
+/** Formats a bounded, ANSI-stripped string preview for tool call inputs and outputs. */
+function formatToolPayloadPreview(payload: unknown): string | undefined {
+	if (payload === undefined || payload === null) {
+		return undefined;
+	}
+	let raw: string;
+	if (typeof payload === 'string') {
+		raw = payload;
+	} else {
+		try {
+			raw = JSON.stringify(payload, null, 2);
+		} catch {
+			raw = String(payload);
+		}
+	}
+	const cleaned = raw.replace(ANSI_ESCAPE_RE, '').trim();
+	if (!cleaned) {
+		return undefined;
+	}
+	return cleaned.length > MAX_TOOL_PREVIEW_CHARS
+		? `${cleaned.slice(0, MAX_TOOL_PREVIEW_CHARS)}\n… [truncated]`
+		: cleaned;
+}
 
 /** Host dependencies required by {@link HarnessMessageHandler}. */
 export interface HarnessMessageHandlerDeps {
@@ -702,6 +729,7 @@ export class HarnessMessageHandler implements vscode.Disposable {
 					title: event.title,
 					status: event.status,
 					locations: event.locations,
+					inputPreview: formatToolPayloadPreview(event.input),
 				};
 				this.toolCallsById.set(event.toolCallId, viewModel);
 				if (messageId) {
@@ -724,6 +752,8 @@ export class HarnessMessageHandler implements vscode.Disposable {
 					locations: event.locations ?? existing?.locations,
 					hasDiff: existing?.hasDiff,
 					diffFilePath: existing?.diffFilePath,
+					inputPreview: formatToolPayloadPreview(event.input) ?? existing?.inputPreview,
+					outputPreview: formatToolPayloadPreview(event.output) ?? existing?.outputPreview,
 				};
 				this.toolCallsById.set(event.toolCallId, updated);
 				if (messageId) {
@@ -746,6 +776,8 @@ export class HarnessMessageHandler implements vscode.Disposable {
 					locations: event.locations ?? existing?.locations,
 					hasDiff: existing?.hasDiff,
 					diffFilePath: existing?.diffFilePath,
+					inputPreview: existing?.inputPreview,
+					outputPreview: formatToolPayloadPreview(event.output) ?? existing?.outputPreview,
 				};
 				this.toolCallsById.set(event.toolCallId, completed);
 				if (messageId) {
@@ -770,6 +802,8 @@ export class HarnessMessageHandler implements vscode.Disposable {
 					locations: existing?.locations,
 					hasDiff: true,
 					diffFilePath: event.diff.filePath,
+					inputPreview: existing?.inputPreview,
+					outputPreview: existing?.outputPreview,
 				};
 				this.toolCallsById.set(event.toolCallId, updated);
 				if (messageId) {

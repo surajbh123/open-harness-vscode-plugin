@@ -1,0 +1,148 @@
+/* Fenced code block cards with language badge, Copy/Wrap actions, and syntax highlighting */
+.hk-md-codeblock {
+	margin: 8px 0;
+	border-radius: 8px;
+	border: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.14));
+	background-color: var(--vscode-editor-background, rgba(0, 0, 0, 0.28));
+	overflow: hidden;
+}
+
+.hk-md-codeblock.is-streaming {
+	border-color: var(--vscode-focusBorder, rgba(55, 148, 255, 0.45));
+}
+
+.hk-md-codeblock-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 4px 8px;
+	border-bottom: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.1));
+	background-color: var(--vscode-editorWidget-background, rgba(255, 255, 255, 0.04));
+	font-size: 11px;
+}
+
+.hk-md-codeblock-lang-wrap {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+}
+
+.hk-md-codeblock-lang {
+	font-family: var(--vscode-editor-font-family, monospace);
+	font-size: 10.5px;
+	font-weight: 600;
+	color: var(--vscode-descriptionForeground);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.hk-md-codeblock-live {
+	font-size: 10px;
+	color: var(--vscode-textLink-foreground, #3794ff);
+}
+
+.hk-md-codeblock-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	flex-shrink: 0;
+}
+
+.hk-md-codeblock-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	padding: 2px 6px;
+	border: 1px solid transparent;
+	border-radius: 4px;
+	background: transparent;
+	color: var(--vscode-descriptionForeground);
+	font-family: inherit;
+	font-size: 10.5px;
+	cursor: pointer;
+	transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.hk-md-codeblock-btn:hover {
+	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.1));
+	color: var(--vscode-foreground);
+}
+
+.hk-md-codeblock-btn.is-active {
+	border-color: var(--vscode-focusBorder, rgba(55, 148, 255, 0.45));
+	color: var(--vscode-foreground);
+}
+
+.hk-md-codeblock-btn.is-copied {
+	color: var(--vscode-testing-iconPassed, #3fb998);
+}
+
+.hk-md-codeblock-pre {
+	margin: 0;
+	padding: 8px 10px;
+	overflow-x: auto;
+	max-height: 360px;
+	overflow-y: auto;
+	font-family: var(--vscode-editor-font-family, monospace);
+	font-size: 11.5px;
+	line-height: 1.5;
+	color: var(--vscode-editor-foreground, var(--vscode-foreground));
+	white-space: pre;
+}
+
+.hk-md-codeblock-pre.is-wrap {
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
+.hk-md-codeblock-code {
+	font-family: inherit;
+}
+
+/* Syntax highlight token colors matching VS Code themes */
+.hk-md-tok-comment {
+	color: var(--vscode-descriptionForeground, #6a9955);
+	font-style: italic;
+}
+
+.hk-md-tok-string {
+	color: var(--vscode-charts-orange, #ce9178);
+}
+
+.hk-md-tok-annotation {
+	color: var(--vscode-charts-yellow, #dcdcaa);
+}
+
+.hk-md-tok-keyword {
+	color: var(--vscode-charts-blue, #569cd6);
+}
+
+.hk-md-tok-number {
+	color: var(--vscode-charts-green, #b5cea8);
+}
+
+/* Diff line highlighting */
+.hk-md-diff-line {
+	display: inline-block;
+	min-width: 100%;
+	padding: 0 4px;
+	margin: 0 -4px;
+}
+
+.hk-md-diff-line--add {
+	background-color: var(--vscode-diffEditor-insertedLineBackground, rgba(63, 185, 152, 0.16));
+	color: var(--vscode-testing-iconPassed, #73c991);
+}
+
+.hk-md-diff-line--del {
+	background-color: var(--vscode-diffEditor-removedLineBackground, rgba(241, 76, 76, 0.16));
+	color: var(--vscode-errorForeground, #f14c4c);
+}
+
+.hk-md-diff-line--hunk {
+	color: var(--vscode-textLink-foreground, #3794ff);
+	opacity: 0.9;
+}

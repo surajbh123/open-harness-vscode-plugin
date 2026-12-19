@@ -23,13 +23,13 @@ depends_on:
   - src/ui/sidePanel/context/workspaceIndex.ts
 used_by:
   - src/ui/sidePanel/context/index.ts
-doc_hash: 08239b77387a
+doc_hash: 5c9a782db3de
 ---
 
 # `src/ui/sidePanel/context/contextMessageHandler.ts`
 
 ## Purpose
-Routes all context-related webview messages (`searchContext`, `attachContextItem`, `attachDroppedUris`, `attachImageData`, `openAddContextPicker`, `removeContextItem`, `clearContextItems`, `openContextItem`) on the extension host, coordinating workspace search, metadata resolution, clipboard/dropped image staging on disk, native QuickPick attachment, `ContextStore` mutations, and IDE navigation.
+Routes all context-related webview messages (`searchContext`, `attachContextItem`, `attachDroppedUris`, `attachImageData`, `openAddContextPicker`, `removeContextItem`, `clearContextItems`, `openContextItem`, `openExternalUrl`) on the extension host, coordinating workspace search, metadata resolution, clipboard/dropped image staging on disk, native QuickPick attachment, `ContextStore` mutations, and IDE/external navigation.
 - **Out of scope:** Non-context side panel messages (`src/ui/sidePanel/sidePanelProvider.ts`, `src/ui/sidePanel/bookmarksMessageHandler.ts`), search scoring (`src/ui/sidePanel/context/contextSearchService.ts`), file/URI metadata inspection (`src/ui/sidePanel/context/metadataResolver.ts`), and editor navigation primitives (`src/ui/sidePanel/context/contextNavigator.ts`).
 
 ## Data Flow
@@ -37,7 +37,7 @@ Routes all context-related webview messages (`searchContext`, `attachContextItem
 
 ## Public Contract & References
 ### Behaviour & Side Effects
-- `handleContextWebviewMessage(message, deps)`: Synchronously returns `true` for the 8 context message types and `false` otherwise; asynchronous operations (`searchContext`, `attachContextItem`, `attachDroppedUris`, `attachImageData`, `openAddContextPicker`, `openContextItem`) are launched with `void` and post back via `deps.postToWebview` / `deps.syncAttachedContext`.
+- `handleContextWebviewMessage(message, deps)`: Synchronously returns `true` for the 9 context/navigation message types and `false` otherwise; asynchronous operations (`searchContext`, `attachContextItem`, `attachDroppedUris`, `attachImageData`, `openAddContextPicker`, `openContextItem`, `openExternalUrl`) are launched with `void` and post back via `deps.postToWebview` / `deps.syncAttachedContext`.
 - `attachImageData` (`handleAttachImageData`): Strips any `data:image/...;base64,` prefix, decodes base64 to a `Buffer` (ignoring empty buffers), hashes with SHA-256, writes `<stageDir>/<sha256[0..15]>.<ext>` via `fs/promises`, attaches an `image` item (including a `dataUrlPreview` only when `buffer.length <= 256 * 1024`), syncs attached context, and posts `contextItemAttached`.
 - `openAddContextPicker` (`handleOpenAddContextPicker`): Displays a two-step native `vscode.window.showQuickPick` flow for attaching a workspace file, workspace folder, or active editor selection (`extractSelectedLineChunks`), mutates `ContextStore`, syncs attached context, and emits `contextItemAttached`.
 - `removeContextItem` / `clearContextItems`: Call `deps.syncAttachedContext()` only when `ContextStore` reports an actual removal.
@@ -56,7 +56,7 @@ Routes all context-related webview messages (`searchContext`, `attachContextItem
   - `src/stateStore/bookmarkStore.ts` — `BookmarkStore`
   - `src/stateStore/context/index.ts` — `ContextReference`, `ContextStore`, `ImageContextMimeType`
   - `src/ui/sidePanel/components/promptInput/config.ts` — `ExtensionToWebviewMessage`, `WebviewToExtensionMessage`
-  - `src/ui/sidePanel/context/contextNavigator.ts` — `openContextItem`
+  - `src/ui/sidePanel/context/contextNavigator.ts` — `openContextItem`, `openExternalUrl`
   - `src/ui/sidePanel/context/contextSearchService.ts` — `searchContext`
   - `src/ui/sidePanel/context/metadataResolver.ts` — `resolveContextAttachment`, `resolveDroppedUri`
   - `src/ui/sidePanel/context/workspaceIndex.ts` — `toWorkspaceRelativePath`, `WorkspaceIndex`
@@ -78,6 +78,7 @@ Routes all context-related webview messages (`searchContext`, `attachContextItem
 | `webview -> host` | `removeContextItem` | `{ itemId }` | `handleContextWebviewMessage()` |
 | `webview -> host` | `clearContextItems` | `{}` | `handleContextWebviewMessage()` |
 | `webview -> host` | `openContextItem` | `{ kind, path, startLine?, endLine? }` | `handleContextWebviewMessage()` |
+| `webview -> host` | `openExternalUrl` | `{ url }` | `handleContextWebviewMessage()` -> `openExternalUrl()` |
 | `host -> webview` | `contextSearchResults` | `{ requestId, trigger, folders, files, lines }` | `deps.postToWebview()` |
 | `host -> webview` | `contextItemAttached` | `{ item, insertInline, pendingMentionId? }` | `deps.postToWebview()` |
 

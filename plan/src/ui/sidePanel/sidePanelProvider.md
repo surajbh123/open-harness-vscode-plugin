@@ -24,6 +24,7 @@ depends_on:
   - src/stateStore/messageStore.ts
   - src/ui/sidePanel/bookmarksMessageHandler.ts
   - src/ui/sidePanel/components/bookmarks/index.ts
+  - src/ui/sidePanel/components/harnessOutput/index.ts
   - src/ui/sidePanel/components/promptInput/index.ts
   - src/ui/sidePanel/components/topBar/index.ts
   - src/ui/sidePanel/context/index.ts
@@ -31,13 +32,13 @@ depends_on:
   - src/utils/logger/logger.ts
 used_by:
   - src/ui/sidePanel/index.ts
-doc_hash: 142dec59ba8d
+doc_hash: b7314b33b2bf
 ---
 
 # `src/ui/sidePanel/sidePanelProvider.ts`
 
 ## Purpose
-Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI inside VS Code's Secondary Side Bar webview. Composes the `topBar`, `bookmarks`, and `promptInput` components under a strict nonce-based Content Security Policy, coordinates `MessageStore`, `ContextStore`, `WorkspaceIndex`, `LineStore`, and `BookmarkStore`, and routes inbound webview messages to core handlers, `HarnessMessageHandler`, `handleContextWebviewMessage`, and `handleBookmarksWebviewMessage`.
+Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI inside VS Code's Secondary Side Bar webview. Composes the `topBar`, `bookmarks`, `harnessOutput`, and `promptInput` components under a strict nonce-based Content Security Policy, coordinates `MessageStore`, `ContextStore`, `WorkspaceIndex`, `LineStore`, and `BookmarkStore`, and routes inbound webview messages to core handlers, `HarnessMessageHandler`, `handleContextWebviewMessage`, and `handleBookmarksWebviewMessage`.
 - **Out of scope:** Provider registration and open/close commands (`src/ui/sidePanel/index.ts`), agent harness session/streaming translation (`src/ui/sidePanel/harnessMessageHandler.ts`), context search/navigation (`src/ui/sidePanel/context/*`), bookmark mutations (`src/ui/sidePanel/bookmarksMessageHandler.ts`), and webview DOM rendering (`src/ui/sidePanel/components/*`).
 
 ## Data Flow
@@ -53,7 +54,7 @@ Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI insid
 ## Public Contract & References
 ### Behaviour & Side Effects
 - `ZolariSidePanelProvider.constructor(...)`: Initializes all session stores (with sensible default instances), creates `WorkspaceIndex`, and conditionally constructs `HarnessMessageHandler` when `harnessServices` is supplied.
-- `ZolariSidePanelProvider.resolveWebviewView(webviewView)`: Sets `enableScripts: true` and `localResourceRoots: [this.extensionUri]`, assigns the nonce-CSP HTML shell embedding `topBar`, `bookmarks`, and `promptInput` styles/markup/scripts, subscribes `onDidReceiveMessage`, and registers `onDidDispose` cleanup.
+- `ZolariSidePanelProvider.resolveWebviewView(webviewView)`: Sets `enableScripts: true` and `localResourceRoots: [this.extensionUri]`, assigns the nonce-CSP HTML shell embedding `topBar`, `bookmarks`, `harnessOutput` styles, and `promptInput` styles/markup/scripts, subscribes `onDidReceiveMessage`, and registers `onDidDispose` cleanup.
 - `ZolariSidePanelProvider.addLineChunksToContext(chunks, focusChatTab = true)` / `syncChatSelections(focusChatTab = true)`: Bridges editor or bookmark `SelectedLineChunk` items into `ContextStore` (converting paths via `toWorkspaceRelativePath`), optionally switches top bar to Chat (`bookmarksMode: 'hidden'`), and posts both `syncAttachedContext` and `syncChatSelections`.
 - `ZolariSidePanelProvider.syncBookmarks(focusBookmarksTab = true)`: Opens Bookmarks (`'split'` unless already `'full'`) and posts `syncBookmarks` with active bookmarks, trash, categories, and `activeCategoryId`.
 - `ZolariSidePanelProvider.updatePromptInputConfig` / `updateTopBarConfig` / `updateBookmarksConfig` / `setTopBarActiveItem`: Mutate host declarative config state and immediately sync the change to the active webview.
@@ -95,6 +96,7 @@ Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI insid
   - `src/stateStore/messageStore.ts` — `MessageStore`
   - `src/ui/sidePanel/bookmarksMessageHandler.ts` — `handleBookmarksWebviewMessage`
   - `src/ui/sidePanel/components/bookmarks/index.ts` — `BookmarksConfig`, `BookmarksExtensionToWebviewMessage`, `BookmarksViewMode`, `BookmarksWebviewToExtensionMessage`, `DEFAULT_BOOKMARKS_CONFIG`, `getBookmarksMarkup`, `getBookmarksScript`, `getBookmarksStyles`
+  - `src/ui/sidePanel/components/harnessOutput/index.ts` — `getHarnessOutputStyles`
   - `src/ui/sidePanel/components/promptInput/index.ts` — `DEFAULT_PROMPT_INPUT_CONFIG`, `ExtensionToWebviewMessage`, `getPromptInputMarkup`, `getPromptInputScript`, `getPromptInputStyles`, `PromptInputConfig`, `WebviewToExtensionMessage`
   - `src/ui/sidePanel/components/topBar/index.ts` — `DEFAULT_TOP_BAR_CONFIG`, `getTopBarMarkup`, `getTopBarScript`, `getTopBarStyles`, `TopBarConfig`, `TopBarExtensionToWebviewMessage`, `TopBarWebviewToExtensionMessage`
   - `src/ui/sidePanel/context/index.ts` — `handleContextWebviewMessage`, `openFileInEditor`, `openSelectionInEditor`, `toWorkspaceRelativePath`, `WorkspaceIndex`

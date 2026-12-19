@@ -13,6 +13,7 @@ exports:
   - ContextMessageHandlerDeps
   - handleContextWebviewMessage
   - openContextItem
+  - openExternalUrl
   - openFileInEditor
   - openSelectionInEditor
   - revealFolderInExplorer
@@ -34,7 +35,7 @@ depends_on:
   - src/ui/sidePanel/context/workspaceIndex.ts
 used_by:
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: 4764e030d413
+doc_hash: 93e158d7f323
 ---
 
 # `src/ui/sidePanel/context/index.ts`
@@ -47,7 +48,7 @@ Public barrel entry point for the extension-host context engine, re-exporting th
 <!-- AUTO:REFS:START -->
 **Re-exports:**
 - From `src/ui/sidePanel/context/contextMessageHandler.ts`: `ContextMessageHandlerDeps`, `handleContextWebviewMessage`
-- From `src/ui/sidePanel/context/contextNavigator.ts`: `openContextItem`, `openFileInEditor`, `openSelectionInEditor`, `revealFolderInExplorer`
+- From `src/ui/sidePanel/context/contextNavigator.ts`: `openContextItem`, `openExternalUrl`, `openFileInEditor`, `openSelectionInEditor`, `revealFolderInExplorer`
 - From `src/ui/sidePanel/context/contextSearchService.ts`: `ContextSearchDeps`, `ContextSearchResult`, `searchContext`
 - From `src/ui/sidePanel/context/metadataResolver.ts`: `resolveContextAttachment`, `resolveDroppedUri`
 - From `src/ui/sidePanel/context/workspaceIndex.ts`: `IndexedFileEntry`, `IndexedFolderEntry`, `WorkspaceIndex`, `WorkspaceIndexSnapshot`, `toWorkspaceRelativePath`
@@ -57,7 +58,7 @@ Public barrel entry point for the extension-host context engine, re-exporting th
 <!-- AUTO:DEPS:START -->
 - **Internal dependencies:**
   - `src/ui/sidePanel/context/contextMessageHandler.ts` — `ContextMessageHandlerDeps`, `handleContextWebviewMessage`
-  - `src/ui/sidePanel/context/contextNavigator.ts` — `openContextItem`, `openFileInEditor`, `openSelectionInEditor`, `revealFolderInExplorer`
+  - `src/ui/sidePanel/context/contextNavigator.ts` — `openContextItem`, `openExternalUrl`, `openFileInEditor`, `openSelectionInEditor`, `revealFolderInExplorer`
   - `src/ui/sidePanel/context/contextSearchService.ts` — `ContextSearchDeps`, `ContextSearchResult`, `searchContext`
   - `src/ui/sidePanel/context/metadataResolver.ts` — `resolveContextAttachment`, `resolveDroppedUri`
   - `src/ui/sidePanel/context/workspaceIndex.ts` — `IndexedFileEntry`, `IndexedFolderEntry`, `toWorkspaceRelativePath`, `WorkspaceIndex`, `WorkspaceIndexSnapshot`

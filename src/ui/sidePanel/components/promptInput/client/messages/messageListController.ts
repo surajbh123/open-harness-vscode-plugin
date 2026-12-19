@@ -65,6 +65,30 @@ export function createMessageListController(
 	emptyState: HTMLElement | null,
 	vscode: VsCodeWebviewApi
 ): MessageListController {
+	const AUTO_SCROLL_THRESHOLD_PX = 48;
+	let isPinnedToBottom = true;
+
+	const jumpBottomBtn = document.createElement('button');
+	jumpBottomBtn.type = 'button';
+	jumpBottomBtn.className = 'hk-scroll-bottom-btn is-hidden';
+	jumpBottomBtn.title = 'Jump to latest output';
+	jumpBottomBtn.textContent = '↓ Jump to bottom';
+	jumpBottomBtn.addEventListener('click', () => {
+		isPinnedToBottom = true;
+		scrollToBottom(true);
+	});
+	messageListEl.appendChild(jumpBottomBtn);
+
+	/** Evaluates whether the user viewport is currently anchored near the bottom of `#message-list`. */
+	function updateScrollPinState(): void {
+		const distanceFromBottom =
+			messageListEl.scrollHeight - messageListEl.scrollTop - messageListEl.clientHeight;
+		isPinnedToBottom = distanceFromBottom <= AUTO_SCROLL_THRESHOLD_PX;
+		jumpBottomBtn.classList.toggle('is-hidden', isPinnedToBottom);
+	}
+
+	messageListEl.addEventListener('scroll', updateScrollPinState, { passive: true });
+
 	/** Finds an existing rendered message bubble element by its message ID. */
 	function findMessageElement(messageId: string): HTMLElement | null {
 		const nodes = messageListEl.querySelectorAll<HTMLElement>('.hk-message-item');
@@ -76,9 +100,28 @@ export function createMessageListController(
 		return null;
 	}
 
-	/** Scrolls `#message-list` to the bottom when new content arrives. */
-	function scrollToBottom(): void {
-		messageListEl.scrollTop = messageListEl.scrollHeight;
+	/** Scrolls `#message-list` to the bottom when pinned or forced; otherwise reveals the Jump-to-Bottom button. */
+	function scrollToBottom(force = false): void {
+		if (force || isPinnedToBottom) {
+			messageListEl.scrollTop = messageListEl.scrollHeight;
+			isPinnedToBottom = true;
+			jumpBottomBtn.classList.add('is-hidden');
+			return;
+		}
+		jumpBottomBtn.classList.remove('is-hidden');
+	}
+
+	/** Schedules a post-frame scroll sync so rAF-batched Markdown updates stay pinned to the bottom. */
+	function scheduleScrollToBottom(): void {
+		if (!isPinnedToBottom) {
+			jumpBottomBtn.classList.remove('is-hidden');
+			return;
+		}
+		window.requestAnimationFrame(() => {
+			if (isPinnedToBottom) {
+				messageListEl.scrollTop = messageListEl.scrollHeight;
+			}
+		});
 	}
 
 	/** Appends a single message bubble (user or assistant) safely to `#message-list` and scrolls down. */
@@ -151,9 +194,9 @@ export function createMessageListController(
 		if (authBanner) {
 			messageListEl.insertBefore(item, authBanner);
 		} else {
-			messageListEl.appendChild(item);
+			messageListEl.insertBefore(item, jumpBottomBtn);
 		}
-		scrollToBottom();
+		scrollToBottom(role === 'user');
 	}
 
 	/** Replaces all rendered message bubbles with the provided message list. */
@@ -171,6 +214,7 @@ export function createMessageListController(
 		for (const message of messages) {
 			appendMessage(message);
 		}
+		scrollToBottom(true);
 	}
 
 	/** Creates a live streaming assistant bubble when a harness turn begins. */
@@ -190,6 +234,7 @@ export function createMessageListController(
 			status: 'streaming',
 		};
 		appendMessage(message);
+		scrollToBottom(true);
 	}
 
 	/** Appends a coalesced assistant text chunk to the matching streaming bubble. */
@@ -198,8 +243,8 @@ export function createMessageListController(
 		if (!bubble) {
 			return;
 		}
-		appendAssistantTurnTextDelta(bubble, delta);
-		scrollToBottom();
+		appendAssistantTurnTextDelta(bubble, delta, state, vscode);
+		scheduleScrollToBottom();
 	}
 
 	/** Appends reasoning deltas into the matching assistant bubble's thinking accordion. */
@@ -208,8 +253,8 @@ export function createMessageListController(
 		if (!bubble) {
 			return;
 		}
-		appendAssistantTurnThoughtDelta(bubble, delta);
-		scrollToBottom();
+		appendAssistantTurnThoughtDelta(bubble, delta, state, vscode);
+		scheduleScrollToBottom();
 	}
 
 	/** Updates the structured plan checklist inside the matching assistant bubble. */
@@ -290,7 +335,7 @@ export function createMessageListController(
 			if (emptyState) {
 				emptyState.style.display = 'none';
 			}
-			messageListEl.appendChild(banner);
+			messageListEl.insertBefore(banner, jumpBottomBtn);
 			scrollToBottom();
 		}
 	}

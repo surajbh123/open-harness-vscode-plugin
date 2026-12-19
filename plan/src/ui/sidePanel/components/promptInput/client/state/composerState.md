@@ -22,6 +22,9 @@ depends_on:
   - src/stateStore/messageStore.ts
   - src/ui/sidePanel/components/promptInput/config.ts
 used_by:
+  - src/ui/sidePanel/components/harnessOutput/client/blockRegistry.ts
+  - src/ui/sidePanel/components/harnessOutput/client/fileLinkComponent.ts
+  - src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts
   - src/ui/sidePanel/components/promptInput/client.ts
   - src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts
   - src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts
@@ -29,9 +32,6 @@ used_by:
   - src/ui/sidePanel/components/promptInput/client/contextTray/dropZoneHandler.ts
   - src/ui/sidePanel/components/promptInput/client/contextTray/index.ts
   - src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionParser.ts
-  - src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerController.ts
-  - src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerView.ts
-  - src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts
 doc_hash: 2b616079a640
 ---
 
@@ -49,7 +49,7 @@ Defines the shared mutable webview state container (`ComposerState`), typed VS C
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
-| `VsCodeWebviewApi` | interface | `src/ui/sidePanel/components/promptInput/client.ts`, `src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts`, `src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts`, `src/ui/sidePanel/components/promptInput/client/contextTray/compactChipsRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/contextTray/dropZoneHandler.ts`, `src/ui/sidePanel/components/promptInput/client/contextTray/index.ts`, `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerController.ts`, `src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts`, *(+5 more)* |
+| `VsCodeWebviewApi` | interface | `src/ui/sidePanel/components/harnessOutput/client/blockRegistry.ts`, `src/ui/sidePanel/components/harnessOutput/client/fileLinkComponent.ts`, `src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts`, `src/ui/sidePanel/components/promptInput/client.ts`, `src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts`, `src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts`, `src/ui/sidePanel/components/promptInput/client/contextTray/compactChipsRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/contextTray/dropZoneHandler.ts`, *(+8 more)* |
 | `TrackedMention` | interface | `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionParser.ts` |
 | `MentionPickerState` | interface | _local / re-exported_ |
 | `HarnessClientState` | type | _local / re-exported_ |

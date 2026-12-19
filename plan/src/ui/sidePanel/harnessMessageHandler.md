@@ -21,7 +21,7 @@ depends_on:
   - src/utils/logger/logger.ts
 used_by:
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: f34f0b9ff794
+doc_hash: 45945428808e
 ---
 
 # `src/ui/sidePanel/harnessMessageHandler.ts`
@@ -51,6 +51,7 @@ Bridges the Zolari side-panel webview with `HarnessSessionManager`, `HarnessRegi
 - `HarnessMessageHandler.syncToWebview()`: Called on webview `ready`; hydrates persisted messages, posts `syncMessages` (including any in-flight streaming assistant bubble), posts `syncHarnessState`, and replays all unresolved `pendingApprovals` (`toolApprovalRequested`) and `pendingQuestions` (`agentQuestionRequested`).
 - `HarnessMessageHandler.handleWebviewMessage(message)`: Dispatches 10 harness-specific message types (see Webview Messaging table), returning `true` when handled and `false` otherwise.
 - `HarnessMessageHandler.handlePromptSubmission(storedMessage)`: Persists the user message to `ConversationStore`, resolves target harness (explicit selection -> active session -> first available probe -> first enabled config), calls `harnessSessionManager.sendPrompt(...)`, tracks `turnToMessageId` and `activeTurn`, posts `turnStarted`, and on failure records an error assistant bubble in-thread while classifying auth errors via `isAuthErrorMessage()`.
+- **Tool call preview projection:** `tool.started`, `tool.updated`, and `tool.completed` forward bounded (`<= 4000` chars), ANSI-stripped `inputPreview` and `outputPreview` strings onto `ToolCallViewModel` (preserved across `diff.proposed` / `diff.applied` updates) for inline collapsible tool output drawers.
 - `HarnessMessageHandler.dispose()`: Disposes event subscription, virtual diff provider, and cached maps.
 
 <!-- AUTO:REFS:START -->
