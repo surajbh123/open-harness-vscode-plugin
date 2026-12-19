@@ -25,7 +25,7 @@ depends_on:
   - src/utils/logger/logger.ts
 used_by:
   - src/harness/index.ts
-doc_hash: 21a70c5ab77b
+doc_hash: 00092d6a8879
 ---
 
 # `src/harness/harnessSessionManager.ts`
@@ -56,6 +56,7 @@ SidePanel / HarnessController
   - **Mid-thread handoff:** Switching from `previousHarnessId` to a different `targetHarnessId` on a thread with existing messages stores a bounded (~16 KB) digest in `pendingHandoffs`, consumed and prepended once on the next `sendPrompt` wire call.
   - **Session resume fallback:** When `thread.externalSessionId` exists on the same harness and `capabilities.sessionResume` + `adapter.resumeSession` are available, tries `resumeSession`; if that fails, logs a warning and transparently starts a fresh `startSession`.
   - **Active-turn idle deferral:** When `idleTimer` fires during an active turn (`pooled.activeTurn` is truthy), it re-arms the timer instead of evicting the process.
+  - **Fatal error eviction:** When an adapter emits `harness.error` with `fatal: true`, `handleAdapterEvent` finalizes any remaining `activeTurn` as `'error'`, clears `activeTurn`, and evicts the dead session from `pool` (`disposeConversationSession`) before firing the event to listeners so the next selection or prompt cleanly reconnects and resumes.
 
 ## Public Contract & References
 ### Behaviour & Side Effects

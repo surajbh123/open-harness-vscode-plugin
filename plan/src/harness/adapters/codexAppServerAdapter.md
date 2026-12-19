@@ -21,7 +21,7 @@ depends_on:
 used_by:
   - src/harness/harnessRegistry.ts
   - src/harness/index.ts
-doc_hash: 673d407620e8
+doc_hash: 1aa71aa027cc
 ---
 
 # `src/harness/adapters/codexAppServerAdapter.ts`
@@ -39,15 +39,16 @@ Native OpenAI Codex `app-server` bidirectional JSON-RPC 2.0 adapter (`codex app-
 ## State Machine & Lifecycle
 - **States:** `disconnected` -> `connected` (`initialize`/`initialized` + `model/list` done) -> `thread_active` (`sessionInfo.sessionId` populated) -> `turn_active` (`activeTurnId` set) -> `awaiting_interaction` (`pendingInteractions` holds deferred resolvers) -> `disposed`.
 - **Transitions & Guards:**
-  - All thread/turn RPCs call `requireTransport()` and throw if `connect()` has not run.
+  - All thread/turn RPCs call `requireTransport()` and throw if `connect()` has not run or the transport is no longer alive.
   - `setSessionOption()` updates local `sessionInfo` (`currentModelId`, `currentModeId`, `currentEffortId`) and re-emits `session.ready`; updated values take effect on the next `turn/start` call.
   - `turn/completed` notification clears `activeTurnId` and emits `turn.completed` (`success` | `cancelled` | `error`).
-  - `dispose()` clears `pendingInteractions`, disposes `JsonRpcStdioTransport`, and disposes `eventEmitter`.
+  - Unexpected process exit (`handleProcessExit`, when `!this.disposed`) clears `transport`, rejects all `pendingInteractions`, emits `turn.completed` (`status: 'error'`) if `activeTurnId` is set, and emits a fatal `harness.error` so `HarnessSessionManager` evicts the dead session.
+  - `dispose()` marks `disposed = true`, rejects and clears `pendingInteractions`, clears `activeTurnId`, disposes `JsonRpcStdioTransport`, and disposes `eventEmitter`.
 
 ## Public Contract & References
 ### Behaviour & Side Effects
-- `CodexAppServerAdapter.probe()`: Checks `codex` installation and version via `probeCommandVersion(config.command)`.
-- `CodexAppServerAdapter.connect(options)`: Resolves binary via `resolveExecutable` + `buildSpawnSpec` (default args `['app-server']`), spawns `JsonRpcStdioTransport`, executes `initialize` (`clientInfo: { name: 'zolari', version: '0.1.0' }`) + `initialized` notification, queries `model/list` (continuing gracefully on failure), and returns full Codex capabilities (including `askUserQuestions`, `midTurnSteer`, `sessionFork`, `sessionRollback`, `imageInput`, `dynamicModels`, `dynamicModes`, `dynamicEffortLevels`).
+- `CodexAppServerAdapter.probe()`: Checks `codex` installation and version via `probeCommandVersion(config.command, ['--version'], 5000, { ...process.env, ...config.env })`.
+- `CodexAppServerAdapter.connect(options)`: Merges `{ ...process.env, ...config.env, ...options.env }`, resolves the binary via `resolveExecutable(config.command, mergedEnv)` + `buildSpawnSpec` (default args `['app-server']`), spawns `JsonRpcStdioTransport` with `mergedEnv`, executes `initialize` (`clientInfo: { name: 'zolari', version: '0.1.0' }`) + `initialized` notification, queries `model/list` (continuing gracefully on failure), and returns full Codex capabilities (including `askUserQuestions`, `midTurnSteer`, `sessionFork`, `sessionRollback`, `imageInput`, `dynamicModels`, `dynamicModes`, `dynamicEffortLevels`).
 - `CodexAppServerAdapter.startSession(config)`: Sends `thread/start` with `cwd`, `approvalPolicy` (default `'on-request'`), `sandbox: 'workspace-write'`, and optional `model` / `reasoningEffort`; stores thread ID and emits `session.ready`.
 - `CodexAppServerAdapter.resumeSession(sessionId, config)` / `forkSession(sessionId)`: Calls `thread/resume` or `thread/fork`, updates `sessionInfo.sessionId`, and emits `session.ready`.
 - `CodexAppServerAdapter.rollbackSession(sessionId, beforeTurnId)`: Calls `thread/rollback`, falling back to legacy `thread/revert` on error.
@@ -113,7 +114,7 @@ Native OpenAI Codex `app-server` bidirectional JSON-RPC 2.0 adapter (`codex app-
 ## Invariants & Gotchas
 - **Single active session state:** This adapter tracks one `sessionInfo` and `activeTurnId` at a time per instance (`HarnessSessionManager` isolates sessions or rebinds as needed).
 - **Command vs. file-change approval options:** `item/commandExecution/requestApproval` offers 4 decisions (`Allow Once`, `Allow for Session`, `Deny`, `Cancel Turn`), whereas `item/fileChange/requestApproval` offers 2 (`Apply Change`, `Deny`).
-- **Process exit does not auto-fail `activeTurnId`:** `transport.onExit` logs the exit to diagnostics; callers relying on turn completion after crash depend on `JsonRpcStdioTransport` rejecting pending RPCs or supervisor cleanup.
+- **Unexpected process exit fails active turns and triggers pool eviction:** `transport.onExit` delegates to `handleProcessExit()`, which (unless intentionally disposed) rejects pending interactions, fails `activeTurnId` with `turn.completed` (`status: 'error'`), and emits fatal `harness.error` so `HarnessSessionManager` evicts the dead session and subsequent selections reconnect cleanly.
 - **Request ID namespacing:** Server request IDs are prefixed as `codex-req-<id>` in `pendingInteractions` to avoid collisions across adapters.
 
 ## Change Coupling

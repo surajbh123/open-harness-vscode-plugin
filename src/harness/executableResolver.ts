@@ -21,6 +21,8 @@ export interface SpawnSpec {
 	command: string;
 	args: string[];
 	shell: false;
+	/** Required environment overrides for this launch strategy (e.g., `ELECTRON_RUN_AS_NODE=1` for `node-script`). */
+	env?: NodeJS.ProcessEnv;
 }
 
 /** Result of probing a CLI binary for existence and version string. */
@@ -32,6 +34,40 @@ export interface CommandVersionProbeResult {
 
 const DEFAULT_WINDOWS_PATHEXT = ['.exe', '.cmd', '.bat', '.ps1', '.com'];
 const DEFAULT_VERSION_TIMEOUT_MS = 5_000;
+
+/**
+ * Inline ESM preload passed via `--import` when launching unwrapped Windows npm `.cmd`
+ * entrypoints through Electron's `process.execPath` (`ELECTRON_RUN_AS_NODE=1`).
+ * Defaults `windowsHide: true` on `child_process` calls (and syncs built-in ESM exports)
+ * so npm wrappers like `@openai/codex` and `@github/copilot` do not spawn visible
+ * Windows console/Terminal windows when launching their native `.exe` binaries.
+ */
+const WINDOWS_HIDE_PRELOAD_SOURCE = [
+	'import cp from "node:child_process";',
+	'import { syncBuiltinESMExports } from "node:module";',
+	'for (const fn of ["spawn", "spawnSync", "execFile", "execFileSync"]) {',
+	'  const orig = cp[fn];',
+	'  if (typeof orig !== "function") continue;',
+	'  cp[fn] = function (...a) {',
+	'    const i = Array.isArray(a[1]) ? 2 : 1;',
+	'    const v = a[i];',
+	'    if (v && typeof v === "object" && !Array.isArray(v)) {',
+	'      if (v.windowsHide === undefined) a[i] = { ...v, windowsHide: true };',
+	'    } else if (typeof v === "function") {',
+	'      a.splice(i, 0, { windowsHide: true });',
+	'    } else if (v === undefined) {',
+	'      a[i] = { windowsHide: true };',
+	'    }',
+	'    return orig.apply(this, a);',
+	'  };',
+	'}',
+	'syncBuiltinESMExports();',
+].join('\n');
+
+const WINDOWS_HIDE_PRELOAD_DATA_URL = `data:text/javascript;base64,${Buffer.from(
+	WINDOWS_HIDE_PRELOAD_SOURCE,
+	'utf8'
+).toString('base64')}`;
 
 /** Checks whether a filesystem path exists and is a regular file. */
 async function isExistingFile(filePath: string): Promise<boolean> {
@@ -235,8 +271,12 @@ export function buildSpawnSpec(
 		case 'node-script':
 			return {
 				command: process.execPath,
-				args: [resolved.nodeEntrypointPath!, ...args],
+				args:
+					process.platform === 'win32'
+						? ['--import', WINDOWS_HIDE_PRELOAD_DATA_URL, resolved.nodeEntrypointPath!, ...args]
+						: [resolved.nodeEntrypointPath!, ...args],
 				shell: false,
+				env: { ELECTRON_RUN_AS_NODE: '1' },
 			};
 		case 'cmd-shim':
 			return {
@@ -261,6 +301,27 @@ export function buildSpawnSpec(
 }
 
 /**
+ * Builds a complete child-process environment by layering `process.env` as the base,
+ * caller-supplied overrides, and any launch-strategy variables required by {@link SpawnSpec.env}
+ * (such as `ELECTRON_RUN_AS_NODE=1` when spawning unwrapped npm scripts via Electron's `process.execPath`).
+ */
+export function buildSpawnEnv(
+	spawnSpec: SpawnSpec,
+	...envOverrides: Array<NodeJS.ProcessEnv | undefined>
+): NodeJS.ProcessEnv {
+	const merged: NodeJS.ProcessEnv = { ...process.env };
+	for (const override of envOverrides) {
+		if (override) {
+			Object.assign(merged, override);
+		}
+	}
+	if (spawnSpec.env) {
+		Object.assign(merged, spawnSpec.env);
+	}
+	return merged;
+}
+
+/**
  * Probes an external CLI binary by resolving its path and running `--version`
  * under a bounded timeout without invoking any LLM endpoint.
  */
@@ -270,12 +331,14 @@ export async function probeCommandVersion(
 	timeoutMs: number = DEFAULT_VERSION_TIMEOUT_MS,
 	env: NodeJS.ProcessEnv = process.env
 ): Promise<CommandVersionProbeResult> {
-	const resolved = await resolveExecutable(command, env);
+	const lookupEnv: NodeJS.ProcessEnv = env === process.env ? process.env : { ...process.env, ...env };
+	const resolved = await resolveExecutable(command, lookupEnv);
 	if (!resolved) {
 		return { error: `Executable "${command}" not found on PATH.` };
 	}
 
 	const spec = buildSpawnSpec(resolved, versionArgs);
+	const spawnEnv = buildSpawnEnv(spec, env);
 	return new Promise<CommandVersionProbeResult>((resolve) => {
 		let stdout = '';
 		let stderr = '';
@@ -294,7 +357,7 @@ export async function probeCommandVersion(
 			shell: false,
 			windowsHide: true,
 			stdio: ['ignore', 'pipe', 'pipe'],
-			env,
+			env: spawnEnv,
 		});
 
 		const timer = setTimeout(() => {

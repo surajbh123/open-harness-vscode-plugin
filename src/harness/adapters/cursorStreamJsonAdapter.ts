@@ -4,7 +4,12 @@ import { StringDecoder } from 'string_decoder';
 import * as vscode from 'vscode';
 import { LOG_SCOPES } from '../../constants';
 import { logger } from '../../utils/logger/logger';
-import { buildSpawnSpec, probeCommandVersion, resolveExecutable } from '../executableResolver';
+import {
+	buildSpawnEnv,
+	buildSpawnSpec,
+	probeCommandVersion,
+	resolveExecutable,
+} from '../executableResolver';
 import { redactPayload, type HarnessDiagnosticsChannel } from '../harnessDiagnosticsChannel';
 import {
 	createDefaultHarnessCapabilities,
@@ -61,7 +66,8 @@ export class CursorStreamJsonAdapter implements IHarnessAdapter {
 
 	/** Detects whether the `cursor-agent` CLI binary is installed without invoking an LLM. */
 	public async probe(): Promise<HarnessProbeResult> {
-		const versionProbe = await probeCommandVersion(this.config.command);
+		const env: NodeJS.ProcessEnv = { ...process.env, ...this.config.env };
+		const versionProbe = await probeCommandVersion(this.config.command, ['--version'], 5_000, env);
 		if (!versionProbe.executablePath) {
 			return {
 				id: this.id,
@@ -155,7 +161,8 @@ export class CursorStreamJsonAdapter implements IHarnessAdapter {
 		}
 		args.push(textPayload);
 
-		const resolved = await resolveExecutable(this.config.command);
+		const lookupEnv: NodeJS.ProcessEnv = { ...process.env, ...this.env };
+		const resolved = await resolveExecutable(this.config.command, lookupEnv);
 		if (!resolved) {
 			throw new Error(`Executable "${this.config.command}" not found on PATH.`);
 		}
@@ -170,7 +177,7 @@ export class CursorStreamJsonAdapter implements IHarnessAdapter {
 		);
 		const child = spawn(spawnSpec.command, spawnSpec.args, {
 			cwd: this.cwd,
-			env: { ...process.env, ...this.env },
+			env: buildSpawnEnv(spawnSpec, this.env),
 			stdio: ['ignore', 'pipe', 'pipe'],
 			shell: false,
 			windowsHide: true,

@@ -16,6 +16,7 @@ exports:
   - CommandVersionProbeResult
   - resolveExecutable
   - buildSpawnSpec
+  - buildSpawnEnv
   - probeCommandVersion
 depends_on:
   - src/constants.ts
@@ -28,7 +29,7 @@ used_by:
   - src/harness/adapters/cursorStreamJsonAdapter.ts
   - src/harness/index.ts
   - src/harness/jsonRpcStdioTransport.ts
-doc_hash: 2d2daf688c7e
+doc_hash: 9f010a5dbfba
 ---
 
 # `src/harness/executableResolver.ts`
@@ -38,17 +39,18 @@ Resolves external agent CLI commands against explicit paths or `PATH`/`PATHEXT`,
 - **Out of scope:** Persistent child-process stdio framing (`src/harness/jsonRpcStdioTransport.ts`), harness config/preset management and Workspace Trust approval (`src/harness/harnessRegistry.ts`), and protocol-level auth/health checks (`src/harness/adapters/*`).
 
 ## Data Flow
-`command string` --> `resolveExecutable(command, env)` --> `classifyResolvedPath()` (unwraps Windows npm `.cmd`/`.bat` shims or prefers sibling `.exe`/`.cmd` over `.ps1`) --> `buildSpawnSpec(resolved, args)` --> `SpawnSpec { command, args, shell: false }` --> `child_process.spawn()`
+`command string` --> `resolveExecutable(command, env)` --> `classifyResolvedPath()` (unwraps Windows npm `.cmd`/`.bat` shims or prefers sibling `.exe`/`.cmd` over `.ps1`) --> `buildSpawnSpec(resolved, args)` --> `SpawnSpec { command, args, shell: false, env? }` --> `buildSpawnEnv(spec, ...overrides)` --> `child_process.spawn()`
 
 ## Public Contract & References
 ### Behaviour & Side Effects
 - `resolveExecutable(command, env?)`: Trims `command`, resolves explicit paths (containing `/` or `\`) via `path.resolve`, or searches `PATH` directories (stripping surrounding quotes) with Windows `PATHEXT` extensions (prioritizing `.exe`). Performs async `fs.stat` checks and, on Windows `.cmd`/`.bat` files, reads the shim file to detect and unwrap npm Node entrypoints (`node_modules/.../*.{js,cjs,mjs}`). For `.ps1` shims, checks for sibling `.exe`, `.cmd`, or `.bat` files and recursively classifies the first match.
-- `buildSpawnSpec(resolved, args)`: Pure mapping from `ResolvedExecutable.kind` to `{ command, args, shell: false }`:
-  - `'node-script'` -> `process.execPath` with `[resolved.nodeEntrypointPath, ...args]`
+- `buildSpawnSpec(resolved, args)`: Pure mapping from `ResolvedExecutable.kind` to `{ command, args, shell: false, env? }`:
+  - `'node-script'` -> `process.execPath` with `['--import', WINDOWS_HIDE_PRELOAD_DATA_URL, resolved.nodeEntrypointPath, ...args]` on Windows (or `[resolved.nodeEntrypointPath, ...args]` elsewhere) and `env: { ELECTRON_RUN_AS_NODE: '1' }`. The inline `--import` ESM preload patches `node:child_process` (`spawn`, `spawnSync`, `execFile`, `execFileSync`) and calls `syncBuiltinESMExports()` so npm wrapper scripts (like `@openai/codex` and `@github/copilot`) default `windowsHide: true` instead of popping up visible Windows console/Terminal windows when spawning native `.exe` binaries.
   - `'cmd-shim'` -> `process.env.ComSpec || 'cmd.exe'` with `['/d', '/s', '/c', resolved.executablePath, ...args]`
   - `'ps1-shim'` -> `'powershell.exe'` with `['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', resolved.executablePath, ...args]`
   - `'direct'` -> `resolved.executablePath` with `[...args]`
-- `probeCommandVersion(command, versionArgs = ['--version'], timeoutMs = 5000, env?)`: Resolves the binary, spawns it with `shell: false`, `windowsHide: true`, and `stdio: ['ignore', 'pipe', 'pipe']`, enforces a timeout that kills hung processes, and returns `{ executablePath, version, error }` using the first non-empty line of `stdout` (falling back to `stderr`).
+- `buildSpawnEnv(spawnSpec, ...envOverrides)`: Layers `process.env` as the base, applies any caller-supplied `envOverrides` in order, and finally applies `spawnSpec.env` (guaranteeing `ELECTRON_RUN_AS_NODE=1` for `'node-script'` spawns even if a caller passes a partial env object).
+- `probeCommandVersion(command, versionArgs = ['--version'], timeoutMs = 5000, env?)`: Merges `process.env` with `env` for `PATH` lookup, resolves the binary, spawns it with `shell: false`, `windowsHide: true`, `stdio: ['ignore', 'pipe', 'pipe']`, and `buildSpawnEnv(spec, env)`, enforces a timeout that kills hung processes, and returns `{ executablePath, version, error }` using the first non-empty line of `stdout` (falling back to `stderr`).
 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
@@ -59,6 +61,7 @@ Resolves external agent CLI commands against explicit paths or `PATH`/`PATHEXT`,
 | `CommandVersionProbeResult` | interface | _local / re-exported_ |
 | `resolveExecutable` | `(command: string, env?: NodeJS.ProcessEnv) -> Promise<ResolvedExecutable \| undefined>` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.connect()`); `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter.spawnProcess()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.spawnProcess()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter.connect()`); `src/harness/adapters/cursorStreamJsonAdapter.ts` (`CursorStreamJsonAdapter.sendTurn()`) |
 | `buildSpawnSpec` | `(resolved: ResolvedExecutable, args: readonly string[]) -> SpawnSpec` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.connect()`); `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter.spawnProcess()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.spawnProcess()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter.connect()`); `src/harness/adapters/cursorStreamJsonAdapter.ts` (`CursorStreamJsonAdapter.sendTurn()`) |
+| `buildSpawnEnv` | `(spawnSpec: SpawnSpec, ...envOverrides: Array<NodeJS.ProcessEnv \| undefined>) -> NodeJS.ProcessEnv` | `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter.spawnProcess()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.spawnProcess()`); `src/harness/adapters/cursorStreamJsonAdapter.ts` (`CursorStreamJsonAdapter.sendTurn()`); `src/harness/jsonRpcStdioTransport.ts` (`JsonRpcStdioTransport.constructor()`) |
 | `probeCommandVersion` | `(command: string, versionArgs?: readonly string[], timeoutMs?: number, env?: NodeJS.ProcessEnv) -> Promise<CommandVersionProbeResult>` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.probe()`); `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter.probe()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.probe()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter.probe()`); `src/harness/adapters/cursorStreamJsonAdapter.ts` (`CursorStreamJsonAdapter.probe()`) |
 <!-- AUTO:REFS:END -->
 
@@ -94,7 +97,7 @@ Resolves external agent CLI commands against explicit paths or `PATH`/`PATHEXT`,
 - **Windows `PATH` / `PATHEXT` casing:** Reads both `env.PATH ?? env.Path` and `env.PATHEXT ?? env.PathExt` because Windows environment objects can vary in key capitalization.
 - **`node-script` assumes `nodeEntrypointPath` is set:** `buildSpawnSpec` uses `resolved.nodeEntrypointPath!` when `kind === 'node-script'`, which is guaranteed only when constructed via `resolveExecutable`.
 - **Non-zero exit codes in version probes:** Some CLIs print version text to `stderr` or exit non-zero; `probeCommandVersion` returns `firstLine` as `version` (if present) alongside `error` when `code !== 0`.
-- **`process.execPath` in VS Code extension host:** Inside VS Code, `process.execPath` points to the Electron/Code helper executable (or Node when `ELECTRON_RUN_AS_NODE` is inherited by extension host); callers spawning `'node-script'` specs rely on the extension host's Node runtime environment.
+- **`process.execPath` in VS Code extension host:** Inside VS Code, `process.execPath` points to the Electron/Code executable (`Code.exe` on Windows), which launches the VS Code GUI instead of Node unless `ELECTRON_RUN_AS_NODE=1` is set and has no attached console (`CREATE_NO_WINDOW`). `buildSpawnSpec` attaches `env: { ELECTRON_RUN_AS_NODE: '1' }` plus a Windows `--import` preload hook on `'node-script'` specs (passed via `args` rather than `NODE_OPTIONS` so it does not leak to user subprocesses), and `buildSpawnEnv` layers `process.env` + caller overrides + `spawnSpec.env` so unwrapped npm shims run cleanly in Node mode without opening visible console windows.
 
 ## Examples
 ```ts

@@ -4,7 +4,12 @@ import { StringDecoder } from 'string_decoder';
 import * as vscode from 'vscode';
 import { LOG_SCOPES } from '../../constants';
 import { logger } from '../../utils/logger/logger';
-import { buildSpawnSpec, probeCommandVersion, resolveExecutable } from '../executableResolver';
+import {
+	buildSpawnEnv,
+	buildSpawnSpec,
+	probeCommandVersion,
+	resolveExecutable,
+} from '../executableResolver';
 import { redactPayload, type HarnessDiagnosticsChannel } from '../harnessDiagnosticsChannel';
 import {
 	createDefaultHarnessCapabilities,
@@ -85,7 +90,8 @@ export class AgyStreamJsonAdapter implements IHarnessAdapter {
 
 	/** Detects whether the `agy` CLI binary is installed without invoking an LLM. */
 	public async probe(): Promise<HarnessProbeResult> {
-		const versionProbe = await probeCommandVersion(this.config.command);
+		const env: NodeJS.ProcessEnv = { ...process.env, ...this.config.env };
+		const versionProbe = await probeCommandVersion(this.config.command, ['--version'], 5_000, env);
 		if (!versionProbe.executablePath) {
 			return {
 				id: this.id,
@@ -241,14 +247,15 @@ export class AgyStreamJsonAdapter implements IHarnessAdapter {
 			args.push('--add-dir', dir);
 		}
 
-		const resolved = await resolveExecutable(this.config.command);
+		const lookupEnv: NodeJS.ProcessEnv = { ...process.env, ...this.env };
+		const resolved = await resolveExecutable(this.config.command, lookupEnv);
 		if (!resolved) {
 			throw new Error(`Executable "${this.config.command}" not found on PATH.`);
 		}
 		const spawnSpec = buildSpawnSpec(resolved, args);
 		const child = spawn(spawnSpec.command, spawnSpec.args, {
 			cwd: this.cwd,
-			env: { ...process.env, ...this.env },
+			env: buildSpawnEnv(spawnSpec, this.env),
 			stdio: ['pipe', 'pipe', 'pipe'],
 			shell: false,
 			windowsHide: true,

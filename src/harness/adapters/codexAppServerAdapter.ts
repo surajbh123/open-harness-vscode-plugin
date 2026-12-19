@@ -33,6 +33,7 @@ import { translateToXmlEnvelope } from '../promptContextTranslator';
 interface PendingCodexInteraction {
 	kind: 'approval' | 'question';
 	resolve: (result: unknown) => void;
+	reject: (error: Error) => void;
 }
 
 /** Canonical Codex approval policy modes exposed in the Mode dropdown. */
@@ -84,6 +85,7 @@ export class CodexAppServerAdapter implements IHarnessAdapter {
 	private readonly eventEmitter = new vscode.EventEmitter<NormalizedHarnessEvent>();
 
 	private transport: JsonRpcStdioTransport | undefined;
+	private disposed = false;
 	private sessionInfo: HarnessSessionInfo = {
 		sessionId: '',
 		modes: CODEX_MODES,
@@ -110,7 +112,8 @@ export class CodexAppServerAdapter implements IHarnessAdapter {
 
 	/** Detects whether the `codex` CLI binary is installed without invoking an LLM. */
 	public async probe(): Promise<HarnessProbeResult> {
-		const versionProbe = await probeCommandVersion(this.config.command);
+		const env: NodeJS.ProcessEnv = { ...process.env, ...this.config.env };
+		const versionProbe = await probeCommandVersion(this.config.command, ['--version'], 5_000, env);
 		if (!versionProbe.executablePath) {
 			return {
 				id: this.id,
@@ -133,7 +136,12 @@ export class CodexAppServerAdapter implements IHarnessAdapter {
 	/** Spawns `codex app-server`, performs JSON-RPC `initialize`, and queries `model/list`. */
 	public async connect(options: HarnessConnectOptions): Promise<HarnessCapabilities> {
 		this.activeCwd = options.cwd;
-		const resolved = await resolveExecutable(this.config.command);
+		const mergedEnv: NodeJS.ProcessEnv = {
+			...process.env,
+			...this.config.env,
+			...options.env,
+		};
+		const resolved = await resolveExecutable(this.config.command, mergedEnv);
 		if (!resolved) {
 			throw new Error(`Executable "${this.config.command}" not found on PATH.`);
 		}
@@ -148,14 +156,14 @@ export class CodexAppServerAdapter implements IHarnessAdapter {
 			harnessId: this.id,
 			spawnSpec,
 			cwd: options.cwd,
-			env: { ...this.config.env, ...options.env },
+			env: mergedEnv,
 			diagnostics: this.diagnostics,
 			defaultTimeoutMs: timeoutMs,
 		});
 		transport.onNotification((notification) => this.handleNotification(notification));
 		transport.setRequestHandler((request) => this.handleServerRequest(request));
 		transport.onExit((code, signal) => {
-			this.diagnostics.info(this.id, 'codex app-server exited', { code, signal });
+			this.handleProcessExit(code, signal);
 		});
 		this.transport = transport;
 
@@ -390,7 +398,12 @@ export class CodexAppServerAdapter implements IHarnessAdapter {
 
 	/** Terminates the `codex app-server` child process and cleans up subscriptions. */
 	public async dispose(): Promise<void> {
+		this.disposed = true;
+		for (const [, pending] of this.pendingInteractions) {
+			pending.reject(new Error(`Codex adapter "${this.id}" disposed.`));
+		}
 		this.pendingInteractions.clear();
+		this.activeTurnId = undefined;
 		if (this.transport) {
 			const t = this.transport;
 			this.transport = undefined;
@@ -614,8 +627,8 @@ export class CodexAppServerAdapter implements IHarnessAdapter {
 			method === 'item/commandExecution/requestApproval' ||
 			method === 'item/fileChange/requestApproval'
 		) {
-			return new Promise<unknown>((resolve) => {
-				this.pendingInteractions.set(requestId, { kind: 'approval', resolve });
+			return new Promise<unknown>((resolve, reject) => {
+				this.pendingInteractions.set(requestId, { kind: 'approval', resolve, reject });
 				const isCommand = method === 'item/commandExecution/requestApproval';
 				const options: ApprovalPromptOption[] = isCommand
 					? [
@@ -655,8 +668,8 @@ export class CodexAppServerAdapter implements IHarnessAdapter {
 		}
 
 		if (method === 'item/tool/requestUserInput') {
-			return new Promise<unknown>((resolve) => {
-				this.pendingInteractions.set(requestId, { kind: 'question', resolve });
+			return new Promise<unknown>((resolve, reject) => {
+				this.pendingInteractions.set(requestId, { kind: 'question', resolve, reject });
 				const rawQuestions = (payload.questions ?? []) as Array<Record<string, unknown>>;
 				const questions: AgentQuestionItem[] = rawQuestions.map((q, idx) => ({
 					id: typeof q.id === 'string' ? q.id : `q_${idx}`,
@@ -712,9 +725,47 @@ export class CodexAppServerAdapter implements IHarnessAdapter {
 		});
 	}
 
+	/** Fails active turns/interactions and emits a fatal error when `codex app-server` exits unexpectedly. */
+	private handleProcessExit(code: number | null, signal: NodeJS.Signals | null): void {
+		this.diagnostics.info(this.id, 'codex app-server exited', { code, signal });
+		this.transport = undefined;
+
+		if (this.disposed) {
+			return;
+		}
+
+		const exitMessage = `Codex app-server exited unexpectedly (code=${code ?? 'null'}, signal=${signal ?? 'null'}).`;
+
+		for (const [, pending] of this.pendingInteractions) {
+			pending.reject(new Error(exitMessage));
+		}
+		this.pendingInteractions.clear();
+
+		if (this.activeTurnId) {
+			const turnId = this.activeTurnId;
+			this.activeTurnId = undefined;
+			this.eventEmitter.fire({
+				type: 'turn.completed',
+				harnessId: this.id,
+				sessionId: this.sessionInfo.sessionId,
+				turnId,
+				status: 'error',
+				error: exitMessage,
+			});
+		}
+
+		this.eventEmitter.fire({
+			type: 'harness.error',
+			harnessId: this.id,
+			sessionId: this.sessionInfo.sessionId || undefined,
+			message: exitMessage,
+			fatal: true,
+		});
+	}
+
 	/** Returns the active transport or throws if `connect()` has not been called. */
 	private requireTransport(): JsonRpcStdioTransport {
-		if (!this.transport) {
+		if (!this.transport?.isAlive()) {
 			throw new Error(`Codex adapter "${this.id}" is not connected.`);
 		}
 		return this.transport;

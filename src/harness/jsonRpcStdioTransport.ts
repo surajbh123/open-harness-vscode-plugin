@@ -3,7 +3,7 @@ import { StringDecoder } from 'string_decoder';
 import { LOG_SCOPES } from '../constants';
 import { logger } from '../utils/logger/logger';
 import { redactPayload, type HarnessDiagnosticsChannel } from './harnessDiagnosticsChannel';
-import type { SpawnSpec } from './executableResolver';
+import { buildSpawnEnv, type SpawnSpec } from './executableResolver';
 
 /** Incoming JSON-RPC 2.0 notification packet without an `id` field. */
 export interface JsonRpcNotification {
@@ -96,7 +96,7 @@ export class JsonRpcStdioTransport {
 
 		this.child = spawn(options.spawnSpec.command, options.spawnSpec.args, {
 			cwd: options.cwd,
-			env: options.env ?? process.env,
+			env: buildSpawnEnv(options.spawnSpec, options.env),
 			shell: false,
 			windowsHide: true,
 			stdio: ['pipe', 'pipe', 'pipe'],
@@ -411,12 +411,18 @@ export class JsonRpcStdioTransport {
 
 		try {
 			const result = await this.requestHandler(request);
+			if (!this.isAlive()) {
+				return;
+			}
 			this.writeFrame({
 				jsonrpc: '2.0',
 				id: request.id,
 				result: result ?? null,
 			});
 		} catch (error) {
+			if (!this.isAlive()) {
+				return;
+			}
 			const rpcError: JsonRpcErrorObject =
 				error instanceof JsonRpcRemoteError
 					? { code: error.code, message: error.message, data: error.data }
@@ -424,11 +430,15 @@ export class JsonRpcStdioTransport {
 							code: -32603,
 							message: error instanceof Error ? error.message : String(error),
 						};
-			this.writeFrame({
-				jsonrpc: '2.0',
-				id: request.id,
-				error: rpcError,
-			});
+			try {
+				this.writeFrame({
+					jsonrpc: '2.0',
+					id: request.id,
+					error: rpcError,
+				});
+			} catch {
+				// Ignore broken pipe if the child exited while formatting the error reply.
+			}
 		}
 	}
 

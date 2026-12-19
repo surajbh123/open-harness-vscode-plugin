@@ -21,7 +21,7 @@ depends_on:
 used_by:
   - src/harness/harnessRegistry.ts
   - src/harness/index.ts
-doc_hash: 631f78305cc7
+doc_hash: 1a7c3c4750b9
 ---
 
 # `src/harness/adapters/cursorStreamJsonAdapter.ts`
@@ -43,7 +43,7 @@ Optional Cursor Agent CLI NDJSON adapter (`cursor-agent -p --output-format strea
 
 ## Public Contract & References
 ### Behaviour & Side Effects
-- `CursorStreamJsonAdapter.probe()`: Checks `cursor-agent` binary installation and version via `probeCommandVersion(config.command)`.
+- `CursorStreamJsonAdapter.probe()`: Checks `cursor-agent` binary installation and version via `probeCommandVersion(config.command, ['--version'], 5000, { ...process.env, ...config.env })`.
 - `CursorStreamJsonAdapter.connect(options)`: Stores `cwd` and merged `env` and returns `{ streamingText: true, midTurnCancel: true, sessionResume: true }`.
 - `CursorStreamJsonAdapter.startSession(config)`: Resets `sessionInfo` (`sessionId: ''`, optional `currentModelId`) and emits `session.ready`.
 - `CursorStreamJsonAdapter.resumeSession(sessionId, config)`: Stores `sessionId` so subsequent `sendTurn()` calls pass `--resume <sessionId>`, and emits `session.ready`.
@@ -76,7 +76,7 @@ Optional Cursor Agent CLI NDJSON adapter (`cursor-agent -p --output-format strea
 <!-- AUTO:DEPS:START -->
 - **Internal dependencies:**
   - `src/constants.ts` — `LOG_SCOPES`
-  - `src/harness/executableResolver.ts` — `buildSpawnSpec`, `probeCommandVersion`, `resolveExecutable`
+  - `src/harness/executableResolver.ts` — `buildSpawnEnv`, `buildSpawnSpec`, `probeCommandVersion`, `resolveExecutable`
   - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`, `redactPayload`
   - `src/harness/harnessTypes.ts` — `ApprovalResolution`, `createDefaultHarnessCapabilities`, `HarnessCapabilities`, `HarnessConnectOptions`, `HarnessId`, `HarnessProbeResult`, `HarnessProtocol`, `HarnessSessionConfig` *(+6 more)*
   - `src/harness/promptContextTranslator.ts` — `translateToXmlEnvelope`
@@ -95,7 +95,7 @@ Optional Cursor Agent CLI NDJSON adapter (`cursor-agent -p --output-format strea
 - **Logging:** Forwards `stderr` chunks as warnings to `HarnessDiagnosticsChannel`. Also passes lazy `() => redactPayload(...)` callbacks to `logger.debug` (`LOG_SCOPES.HARNESS`) for outbound `Wire -> prompt` payloads (in `sendTurn`) and inbound `Wire <- <type>` NDJSON frames (in `handleStdoutLine`) (evaluated only when structured logging is active).
 
 ## Security
-- **Process / I/O hardening:** Resolves binary via `resolveExecutable()` + `buildSpawnSpec()` and spawns with `shell: false`, `windowsHide: true`, and `stdin: 'ignore'`. Prompt payload is passed as a single argv element, avoiding shell metacharacter interpretation.
+- **Process / I/O hardening:** Resolves binary via `resolveExecutable(..., { ...process.env, ...this.env })` + `buildSpawnSpec()` + `buildSpawnEnv()` and spawns with `shell: false`, `windowsHide: true`, and `stdin: 'ignore'`. Prompt payload is passed as a single argv element, avoiding shell metacharacter interpretation.
 - **Untrusted input:** Parses stdout NDJSON inside `try/catch` and validates frame field types before emitting events.
 
 ## Performance & Async Behaviour

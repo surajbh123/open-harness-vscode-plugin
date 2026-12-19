@@ -11,6 +11,7 @@ export { CodexAppServerAdapter } from './adapters/codexAppServerAdapter';
 export { CursorStreamJsonAdapter } from './adapters/cursorStreamJsonAdapter';
 export { VsCodeLmAdapter } from './adapters/vscodeLmAdapter';
 export {
+	buildSpawnEnv,
 	buildSpawnSpec,
 	probeCommandVersion,
 	resolveExecutable,

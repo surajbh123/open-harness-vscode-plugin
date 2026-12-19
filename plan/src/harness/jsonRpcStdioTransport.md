@@ -25,7 +25,7 @@ used_by:
   - src/harness/adapters/acpHarnessAdapter.ts
   - src/harness/adapters/codexAppServerAdapter.ts
   - src/harness/index.ts
-doc_hash: c90b0609be40
+doc_hash: 66286e4ca677
 ---
 
 # `src/harness/jsonRpcStdioTransport.ts`
@@ -56,7 +56,7 @@ Stderr:   child.stderr --(StringDecoder utf8)--> drainStderrLines() --> HarnessD
 ## Public Contract & References
 ### Behaviour & Side Effects
 - `JsonRpcRemoteError`: `Error` subclass (`name = 'JsonRpcRemoteError'`) preserving JSON-RPC numeric `code` and optional `data` payload; thrown when a remote peer returns an error envelope and recognized in `handleIncomingRequest` to preserve custom error codes on outbound replies.
-- `JsonRpcStdioTransport.constructor(options)`: Immediately spawns `options.spawnSpec` with `cwd`, `env ?? process.env`, `shell: false`, `windowsHide: true`, and `stdio: ['pipe', 'pipe', 'pipe']`, logs launch metadata to `diagnostics`, and attaches `stdout`/`stderr`/`error`/`exit` listeners.
+- `JsonRpcStdioTransport.constructor(options)`: Immediately spawns `options.spawnSpec` with `cwd`, `buildSpawnEnv(options.spawnSpec, options.env)` (always preserving `process.env` as the base, layering `options.env`, and enforcing any `spawnSpec.env` requirements such as `ELECTRON_RUN_AS_NODE=1`), `shell: false`, `windowsHide: true`, and `stdio: ['pipe', 'pipe', 'pipe']`, logs launch metadata to `diagnostics`, and attaches `stdout`/`stderr`/`error`/`exit` listeners.
 - `JsonRpcStdioTransport.sendRequest(method, params?, timeoutMs?)`: Assigns a monotonic integer `id` starting at `1`, writes an NDJSON frame to `stdin`, and resolves with `message.result` or rejects on remote error, timeout (defaults to `defaultTimeoutMs` = `30000 ms`; pass `0` to disable timeout for long-running turns like `session/prompt`), or process exit.
 - `JsonRpcStdioTransport.setRequestHandler(handler?)`: Registers a single async handler for server-to-client requests (e.g., ACP `session/request_permission`, `fs/read_text_file`, terminal callbacks). Automatically writes `{ jsonrpc: '2.0', id, result: result ?? null }` or `{ jsonrpc: '2.0', id, error }` (returns `-32601 Method not implemented` when no handler is registered, or `-32603` for non-`JsonRpcRemoteError` exceptions).
 - `JsonRpcStdioTransport.onNotification(listener)` / `onExit(listener)`: Returns an unsubscribe closure `() => void`.
@@ -70,7 +70,7 @@ Stderr:   child.stderr --(StringDecoder utf8)--> drainStderrLines() --> HarnessD
 | `JsonRpcRemoteError` | class | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.handleServerRequest()`, `AcpHarnessAdapter.maybeEmitAuthRequired()`) |
 | `JsonRpcStdioTransportOptions` | interface | _local / re-exported_ |
 | `JsonRpcStdioTransport` | class | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter`, `AcpHarnessAdapter.connect()`, `AcpHarnessAdapter.requireTransport()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter`, `CodexAppServerAdapter.connect()`, `CodexAppServerAdapter.requireTransport()`) |
-| `JsonRpcStdioTransport.isAlive` | `() -> boolean` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.cancelTurn()`, `AcpHarnessAdapter.connect()`, `AcpHarnessAdapter.requireTransport()`) |
+| `JsonRpcStdioTransport.isAlive` | `() -> boolean` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.cancelTurn()`, `AcpHarnessAdapter.connect()`, `AcpHarnessAdapter.requireTransport()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter.requireTransport()`) |
 | `JsonRpcStdioTransport.onNotification` | `(listener: (notification: JsonRpcNotification) => void) -> () => void` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.connect()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter.connect()`) |
 | `JsonRpcStdioTransport.onExit` | `(listener: ...) -> () => void` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.connect()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter.connect()`) |
 | `JsonRpcStdioTransport.setRequestHandler` | `(handler?: ...) -> void` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.connect()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter.connect()`) |
@@ -83,7 +83,7 @@ Stderr:   child.stderr --(StringDecoder utf8)--> drainStderrLines() --> HarnessD
 <!-- AUTO:DEPS:START -->
 - **Internal dependencies:**
   - `src/constants.ts` — `LOG_SCOPES`
-  - `src/harness/executableResolver.ts` — `SpawnSpec`
+  - `src/harness/executableResolver.ts` — `buildSpawnEnv`, `SpawnSpec`
   - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`, `redactPayload`
   - `src/utils/logger/logger.ts` — `logger`
 - **External packages:** `child_process`, `string_decoder`
@@ -116,7 +116,7 @@ Stderr:   child.stderr --(StringDecoder utf8)--> drainStderrLines() --> HarnessD
 - **Single request handler slot:** `setRequestHandler` replaces any previously registered handler (unlike `onNotification` and `onExit`, which support multiple subscribers).
 - **Trailing line without newline on exit:** `drainStdoutLines` and `drainStderrLines` only emit lines terminated by `\n`; on `'exit'`, `stdoutDecoder.end()`/`stderrDecoder.end()` flushes incomplete multi-byte sequences into the buffer, so an unterminated final fragment without `\n` is not dispatched.
 - **Response routing rule:** A parsed JSON object with both `id` (string/number) and `method` (string) is routed as an incoming server-to-client request; `id` without `method` is routed as a response to an outbound request; `method` without `id` is routed as a notification.
-- **Broken pipe during incoming request reply:** If the child exits while an async `requestHandler` is running, `writeFrame` will throw inside `handleIncomingRequest` — adapters should expect transport disposal during pending user approvals.
+- **Broken pipe during incoming request reply:** If the child exits while an async `requestHandler` is running, `handleIncomingRequest` checks `isAlive()` before writing a response/error frame and ignores broken-pipe write errors so pending approvals rejected during teardown never trigger unhandled rejections.
 
 ## Change Coupling
 - **Code siblings:** Consumed by `src/harness/adapters/acpHarnessAdapter.ts` and `src/harness/adapters/codexAppServerAdapter.ts`; depends on `SpawnSpec` from `src/harness/executableResolver.ts` and `HarnessDiagnosticsChannel` from `src/harness/harnessDiagnosticsChannel.ts`.

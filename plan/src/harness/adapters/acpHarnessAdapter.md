@@ -21,7 +21,7 @@ depends_on:
 used_by:
   - src/harness/harnessRegistry.ts
   - src/harness/index.ts
-doc_hash: c51620bac80f
+doc_hash: 1cdd41d0d632
 ---
 
 # `src/harness/adapters/acpHarnessAdapter.ts`
@@ -40,8 +40,8 @@ Universal Agent Client Protocol (ACP v1) driver implementing `IHarnessAdapter` o
 - **Transitions & Guards:**
   - `connect()` is idempotent when `this.transport?.isAlive()` is true, returning cached `capabilities`.
   - All session/turn methods call `requireTransport()` and throw if the process is not alive.
-  - Unexpected process exit (`handleProcessExit`) rejects all `pendingPermissions`, emits `turn.completed` (`status: 'error'`) for every entry in `activeTurns`, and clears both maps.
-  - `dispose()` rejects pending permission prompts, clears `sessions`/`activeTurns`/`pendingPermissions`, disposes `JsonRpcStdioTransport`, and disposes `eventEmitter`.
+  - Unexpected process exit (`handleProcessExit`, when `!this.disposed`) clears `transport`, rejects all `pendingPermissions`, emits `turn.completed` (`status: 'error'`) for every entry in `activeTurns`, clears both maps, and emits a fatal `harness.error` so `HarnessSessionManager` evicts the dead session.
+  - `dispose()` marks `disposed = true`, rejects pending permission prompts, clears `sessions`/`activeTurns`/`pendingPermissions`, disposes `JsonRpcStdioTransport`, and disposes `eventEmitter`.
 
 ## Public Contract & References
 ### Behaviour & Side Effects

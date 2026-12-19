@@ -21,7 +21,7 @@ depends_on:
 used_by:
   - src/harness/harnessRegistry.ts
   - src/harness/index.ts
-doc_hash: da507b8ec8c7
+doc_hash: 285bc059cbb2
 ---
 
 # `src/harness/adapters/claudeStreamJsonAdapter.ts`
@@ -43,7 +43,7 @@ Native Anthropic Claude Code bidirectional NDJSON `stream-json` + control-protoc
 
 ## Public Contract & References
 ### Behaviour & Side Effects
-- `ClaudeStreamJsonAdapter.probe()`: Checks `claude` CLI availability and version via `probeCommandVersion(config.command)`.
+- `ClaudeStreamJsonAdapter.probe()`: Checks `claude` CLI availability and version via `probeCommandVersion(config.command, ['--version'], 5000, { ...process.env, ...config.env })`.
 - `ClaudeStreamJsonAdapter.connect(options)`: Saves `cwd` and merged `env` and returns native Claude Code capabilities (including `canModifyToolInputOnApproval: true`, `costReportingUsd: true`, `sessionResume`, `sessionFork`, `dynamicSlashCommands`, `multiRootDirs`, `mcpServerInjection`).
 - `ClaudeStreamJsonAdapter.startSession(config)` / `resumeSession(sessionId, config)` / `forkSession(sessionId)`: Spawns `claude` with default stream-json flags (unless overridden by `config.args`), conditionally appending `--model`, `--permission-mode`, `--resume <id>`, `--fork-session`, and repeated `--add-dir <dir>` flags, then emits `session.ready` with a provisional session ID until `system/init` confirms the real `session_id`.
 - `ClaudeStreamJsonAdapter.setSessionOption(_sessionId, key, value)`: Sends a `control_request` frame over `stdin` with `subtype: 'set_model'` or `subtype: 'set_permission_mode'`, updates `sessionInfo`, and re-emits `session.ready`.
@@ -78,7 +78,7 @@ Native Anthropic Claude Code bidirectional NDJSON `stream-json` + control-protoc
 <!-- AUTO:DEPS:START -->
 - **Internal dependencies:**
   - `src/constants.ts` — `LOG_SCOPES`
-  - `src/harness/executableResolver.ts` — `buildSpawnSpec`, `probeCommandVersion`, `resolveExecutable`
+  - `src/harness/executableResolver.ts` — `buildSpawnEnv`, `buildSpawnSpec`, `probeCommandVersion`, `resolveExecutable`
   - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`, `redactPayload`
   - `src/harness/harnessTypes.ts` — `ApprovalResolution`, `createDefaultHarnessCapabilities`, `HarnessCapabilities`, `HarnessConnectOptions`, `HarnessId`, `HarnessOptionChoice`, `HarnessProbeResult`, `HarnessProtocol` *(+8 more)*
   - `src/harness/promptContextTranslator.ts` — `translateToXmlEnvelope`
@@ -98,7 +98,7 @@ Native Anthropic Claude Code bidirectional NDJSON `stream-json` + control-protoc
 - **Logging:** Forwards `stderr` chunks (`warn`), non-JSON `stdout` lines (`debug`), process errors (`error`), and exit status (`info`) to `HarnessDiagnosticsChannel`. Also passes lazy `() => ...` callbacks to `logger.debug` (`LOG_SCOPES.HARNESS`) with `redactPayload()` for outbound `Wire -> <type>` (in `writeJsonLine`) and inbound `Wire <- <type>` (in `handleStdoutLine`) NDJSON frames (evaluated only when structured logging is active).
 
 ## Security
-- **Process / I/O hardening:** Uses `resolveExecutable()` + `buildSpawnSpec()` with `shell: false` and `windowsHide: true`; all CLI arguments are passed as array elements (never shell-interpolated).
+- **Process / I/O hardening:** Uses `resolveExecutable(..., { ...process.env, ...this.env })` + `buildSpawnSpec()` + `buildSpawnEnv()` with `shell: false` and `windowsHide: true`; all CLI arguments are passed as array elements (never shell-interpolated).
 - **Untrusted input:** Non-JSON lines on `stdout` are caught and ignored; JSON frame properties are type-checked before emitting events.
 - **Tool approval control:** Supports `canModifyToolInputOnApproval: true`, allowing users to edit tool inputs before writing `updatedInput` back in `control_response`.
 

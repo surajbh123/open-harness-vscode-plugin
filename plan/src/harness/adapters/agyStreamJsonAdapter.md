@@ -21,7 +21,7 @@ depends_on:
 used_by:
   - src/harness/harnessRegistry.ts
   - src/harness/index.ts
-doc_hash: d2ce673058aa
+doc_hash: 95a8d615621e
 ---
 
 # `src/harness/adapters/agyStreamJsonAdapter.ts`
@@ -43,7 +43,7 @@ Native Antigravity headless / `--remote-agent` NDJSON stream adapter (`agy --inp
 
 ## Public Contract & References
 ### Behaviour & Side Effects
-- `AgyStreamJsonAdapter.probe()`: Checks `agy` binary availability and version via `probeCommandVersion(config.command)`.
+- `AgyStreamJsonAdapter.probe()`: Checks `agy` binary availability and version via `probeCommandVersion(config.command, ['--version'], 5000, { ...process.env, ...config.env })`.
 - `AgyStreamJsonAdapter.connect(options)`: Stores `cwd`/`env` and returns `{ streamingText, streamingThoughts, midTurnCancel, sessionResume, dynamicModes, dynamicEffortLevels, multiRootDirs, contextWindowUsage, remoteExecution }`.
 - `AgyStreamJsonAdapter.startSession(config)` / `resumeSession(sessionId, config)`: Spawns `agy` with default args `['--input-format', 'stream-json', '--output-format', 'stream-json']` (unless overridden by `config.args`), appending `--model`, `--mode`, `--effort`, `--conversation <id>`, and `--add-dir <dir>` flags when not already present, and emits `session.ready`.
 - `AgyStreamJsonAdapter.setSessionOption(_sessionId, key, value)`: Updates `currentModelId`, `currentModeId`, or `currentEffortId` in `sessionInfo` and re-emits `session.ready` (takes effect on the next spawned process).
@@ -76,7 +76,7 @@ Native Antigravity headless / `--remote-agent` NDJSON stream adapter (`agy --inp
 <!-- AUTO:DEPS:START -->
 - **Internal dependencies:**
   - `src/constants.ts` — `LOG_SCOPES`
-  - `src/harness/executableResolver.ts` — `buildSpawnSpec`, `probeCommandVersion`, `resolveExecutable`
+  - `src/harness/executableResolver.ts` — `buildSpawnEnv`, `buildSpawnSpec`, `probeCommandVersion`, `resolveExecutable`
   - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`, `redactPayload`
   - `src/harness/harnessTypes.ts` — `ApprovalResolution`, `createDefaultHarnessCapabilities`, `HarnessCapabilities`, `HarnessConnectOptions`, `HarnessId`, `HarnessOptionChoice`, `HarnessProbeResult`, `HarnessProtocol` *(+7 more)*
   - `src/harness/promptContextTranslator.ts` — `translateToXmlEnvelope`
@@ -96,7 +96,7 @@ Native Antigravity headless / `--remote-agent` NDJSON stream adapter (`agy --inp
 - **Logging:** Forwards `stderr` lines (`warn`) and process exit codes/signals (`info`) to `HarnessDiagnosticsChannel`. Also passes lazy `() => redactPayload(frame)` callbacks to `logger.debug` (`LOG_SCOPES.HARNESS`) for outbound `Wire -> user` and inbound `Wire <- <event>` NDJSON frames (evaluated only when structured logging is active).
 
 ## Security
-- **Process / I/O hardening:** Uses `resolveExecutable()` + `buildSpawnSpec()` with `shell: false` and `windowsHide: true`; all CLI flags and directories are passed as argv elements without shell interpolation.
+- **Process / I/O hardening:** Uses `resolveExecutable(..., { ...process.env, ...this.env })` + `buildSpawnSpec()` + `buildSpawnEnv()` with `shell: false` and `windowsHide: true`; all CLI flags and directories are passed as argv elements without shell interpolation.
 - **Untrusted input:** Parses stdout NDJSON inside `try/catch` and validates primitive types on every frame field before firing events.
 
 ## Performance & Async Behaviour

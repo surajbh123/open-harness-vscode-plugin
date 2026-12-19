@@ -20,6 +20,7 @@ exports:
   - CodexAppServerAdapter
   - CursorStreamJsonAdapter
   - VsCodeLmAdapter
+  - buildSpawnEnv
   - buildSpawnSpec
   - probeCommandVersion
   - resolveExecutable
@@ -99,7 +100,7 @@ used_by:
   - src/ui/sidePanel/harnessMessageHandler.ts
   - src/ui/sidePanel/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: acaafe3aef92
+doc_hash: ba2c386ca254
 ---
 
 # `src/harness/index.ts`
@@ -119,7 +120,7 @@ Provides the public barrel export for the Universal Agent Harness extension-host
 - From `src/harness/adapters/codexAppServerAdapter.ts`: `CodexAppServerAdapter`
 - From `src/harness/adapters/cursorStreamJsonAdapter.ts`: `CursorStreamJsonAdapter`
 - From `src/harness/adapters/vscodeLmAdapter.ts`: `VsCodeLmAdapter`
-- From `src/harness/executableResolver.ts`: `buildSpawnSpec`, `probeCommandVersion`, `resolveExecutable`
+- From `src/harness/executableResolver.ts`: `buildSpawnEnv`, `buildSpawnSpec`, `probeCommandVersion`, `resolveExecutable`
 - From `src/harness/executableResolver.ts`: `CommandVersionProbeResult`, `ExecutableLaunchKind`, `ResolvedExecutable`, `SpawnSpec`
 - From `src/harness/harnessDiagnosticsChannel.ts`: `HarnessDiagnosticsChannel`, `redactSecrets`
 - From `src/harness/harnessRegistry.ts`: `HarnessRegistry`
@@ -150,7 +151,7 @@ Provides the public barrel export for the Universal Agent Harness extension-host
   - `src/harness/adapters/vscodeLmAdapter.ts` — `VsCodeLmAdapter`
   - `src/harness/arenaRunner.ts` — `ArenaProgressEvent`, `ArenaRunner`, `ArenaRunOptions`, `ArenaRunResult`, `ArenaSide`, `ArenaSideResult`
   - `src/harness/crossHarnessHandoff.ts` — `buildCrossHarnessHandoffDigest`, `HandoffSynthesisInput`, `MAX_HANDOFF_DIGEST_BYTES`
-  - `src/harness/executableResolver.ts` — `buildSpawnSpec`, `CommandVersionProbeResult`, `ExecutableLaunchKind`, `probeCommandVersion`, `ResolvedExecutable`, `resolveExecutable`, `SpawnSpec`
+  - `src/harness/executableResolver.ts` — `buildSpawnEnv`, `buildSpawnSpec`, `CommandVersionProbeResult`, `ExecutableLaunchKind`, `probeCommandVersion`, `ResolvedExecutable`, `resolveExecutable`, `SpawnSpec`
   - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`, `redactSecrets`
   - `src/harness/harnessRegistry.ts` — `HarnessRegistry`
   - `src/harness/harnessSessionManager.ts` — `ActiveSessionSnapshot`, `HarnessSessionManager`

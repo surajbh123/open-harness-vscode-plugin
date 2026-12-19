@@ -625,6 +625,19 @@ export class HarnessSessionManager {
 			);
 		}
 
+		if (event.type === 'harness.error' && event.fatal) {
+			if (pooled.activeTurn?.messageStore && pooled.activeTurn.messageId) {
+				const finalized = pooled.activeTurn.messageStore.finalizeMessage(
+					pooled.activeTurn.messageId,
+					'error',
+					event.message
+				);
+				void this.conversationStore.upsertMessage(pooled.conversationId, finalized);
+			}
+			pooled.activeTurn = undefined;
+			void this.disposeConversationSession(pooled.conversationId);
+		}
+
 		this.eventEmitter.fire(event);
 	}
 

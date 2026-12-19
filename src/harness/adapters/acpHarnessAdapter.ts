@@ -278,6 +278,7 @@ export class AcpHarnessAdapter implements IHarnessAdapter {
 	private readonly diagnostics: HarnessDiagnosticsChannel;
 	private readonly eventEmitter = new vscode.EventEmitter<NormalizedHarnessEvent>();
 	private transport: JsonRpcStdioTransport | undefined;
+	private disposed = false;
 	private capabilities: HarnessCapabilities = createDefaultHarnessCapabilities();
 	private authMethods: HarnessAuthMethod[] = [];
 	private readonly sessions = new Map<string, HarnessSessionInfo>();
@@ -637,6 +638,7 @@ export class AcpHarnessAdapter implements IHarnessAdapter {
 
 	/** Disposes the ACP transport, cancels pending approvals, and releases event emitters. */
 	public async dispose(): Promise<void> {
+		this.disposed = true;
 		for (const [, pending] of this.pendingPermissions) {
 			pending.reject(new Error(`Harness "${this.id}" disposed.`));
 		}
@@ -1238,6 +1240,13 @@ export class AcpHarnessAdapter implements IHarnessAdapter {
 
 	/** Fails any active turns and pending approval prompts when the child process exits unexpectedly. */
 	private handleProcessExit(code: number | null, signal: NodeJS.Signals | null): void {
+		this.transport = undefined;
+		if (this.disposed) {
+			return;
+		}
+
+		const exitMessage = `Harness "${this.displayName}" exited unexpectedly (code=${code ?? 'null'}, signal=${signal ?? 'null'}).`;
+
 		for (const [, pending] of this.pendingPermissions) {
 			pending.reject(
 				new Error(`Harness "${this.displayName}" exited while waiting for approval.`)
@@ -1252,9 +1261,16 @@ export class AcpHarnessAdapter implements IHarnessAdapter {
 				sessionId,
 				turnId,
 				status: 'error',
-				error: `Harness process exited unexpectedly (code=${code ?? 'null'}, signal=${signal ?? 'null'}).`,
+				error: exitMessage,
 			});
 		}
 		this.activeTurns.clear();
+
+		this.eventEmitter.fire({
+			type: 'harness.error',
+			harnessId: this.id,
+			message: exitMessage,
+			fatal: true,
+		});
 	}
 }
