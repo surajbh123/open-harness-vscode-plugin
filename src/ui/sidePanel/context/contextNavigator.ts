@@ -45,13 +45,17 @@ export async function revealFolderInExplorer(folderPath: string): Promise<void> 
 	}
 }
 
-/** Opens the target file in VS Code without altering its selection range, falling back to `vscode.open` for binary/image files. */
+/** Opens the target file in VS Code and collapses any stale non-empty selection to a single caret, falling back to `vscode.open` for binary/image files. */
 export async function openFileInEditor(filePath: string): Promise<void> {
 	try {
 		const uri = await resolveLocalFileUri(filePath);
 		try {
 			const document = await vscode.workspace.openTextDocument(uri);
-			await vscode.window.showTextDocument(document, { preview: false });
+			const editor = await vscode.window.showTextDocument(document, { preview: false });
+			if (!editor.selection.isEmpty || editor.selections.length > 1) {
+				const cursor = editor.selection.start;
+				editor.selection = new vscode.Selection(cursor, cursor);
+			}
 		} catch {
 			await vscode.commands.executeCommand('vscode.open', uri, { preview: false });
 		}
