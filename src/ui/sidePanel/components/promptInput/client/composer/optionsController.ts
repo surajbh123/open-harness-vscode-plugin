@@ -138,13 +138,12 @@ export function createOptionsController(
 		return Boolean(state.harness.activeHarnessId) && state.harness.connectionState === 'ready';
 	}
 
-	/** Syncs body-level classes so sibling panes (e.g. Bookmarks) react to harness dropdown/readiness state. */
+	/** Syncs body-level classes so sibling panes (e.g. Bookmarks) react while the harness dropdown is open. */
 	function syncBodyHarnessClasses(): void {
 		document.body.classList.toggle(
 			'hk-harness-dropdown-open',
 			state.openOptionDropdownId === 'agent'
 		);
-		document.body.classList.toggle('hk-harness-not-ready', !isHarnessReady());
 	}
 
 	/** Populates the local option state map from enabled items with initial values. */
@@ -841,6 +840,7 @@ export function createOptionsController(
 			text: '/compact',
 			selectedOptions: { ...state.optionValues },
 		});
+		window.dispatchEvent(new CustomEvent('hk-prompt-message-sent'));
 	});
 	document.addEventListener('click', (event: MouseEvent) => {
 		if (!state.openOptionDropdownId) {

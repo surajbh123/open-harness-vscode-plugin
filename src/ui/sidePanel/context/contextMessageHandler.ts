@@ -6,7 +6,6 @@ import * as vscode from 'vscode';
 import { LOG_SCOPES } from '../../../constants';
 import { extractSelectedLineChunks } from '../../../chunkSelector/storeSelectedLines';
 import { logger } from '../../../utils/logger/logger';
-import type { BookmarkStore } from '../../../stateStore/bookmarkStore';
 import type {
 	ContextReference,
 	ContextStore,
@@ -25,7 +24,6 @@ import { WorkspaceIndex, toWorkspaceRelativePath } from './workspaceIndex';
 export interface ContextMessageHandlerDeps {
 	contextStore: ContextStore;
 	workspaceIndex: WorkspaceIndex;
-	bookmarkStore: BookmarkStore;
 	storageUri?: vscode.Uri;
 	syncAttachedContext: () => void;
 	postToWebview: (message: ExtensionToWebviewMessage) => void;
@@ -208,7 +206,6 @@ export function handleContextWebviewMessage(
 			void searchContext(message.trigger, message.query, {
 				workspaceIndex: deps.workspaceIndex,
 				contextStore: deps.contextStore,
-				bookmarkStore: deps.bookmarkStore,
 			})
 				.then((results) => {
 					deps.postToWebview({

@@ -20,7 +20,7 @@ depends_on:
   - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
 used_by:
   - src/ui/sidePanel/components/promptInput/client/composer/index.ts
-doc_hash: d6a92f5e1ab5
+doc_hash: c897f3b1ab01
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts`
@@ -41,7 +41,7 @@ Manages prompt textarea auto-resizing (up to 160 px), Send (`↑`) vs. Stop (`�
 - `createTextareaController(state, promptForm, promptInput, sendButton, vscode, mentionHooks, dropdownHooks?, slashHooks?)`: Registers `submit` on `promptForm`, and `input`, `paste`, and `keydown` listeners on `promptInput`, then initializes button state via `updateSendButtonState()`.
 - `autoResize()`: Resets `promptInput.style.height` to `'auto'` and sets it to `Math.min(promptInput.scrollHeight, 160) + 'px'`.
 - `updateSendButtonState()`: Switches `#send-button` between Send (`↑`) and Stop (`■`) icons, disabled state, `.is-stop` class, and accessible labels based on `state.harness.activeTurn` and trimmed input text.
-- `submitPrompt()`: When a turn is active and input is empty, calls `cancelActiveTurn()` (`cancelActiveTurn` IPC); when idle and non-empty, closes mention/slash/dropdown popups, filters `state.trackedMentions` into valid `inlineMentions`, posts `sendMessage`, clears input/mention tracking state, resizes, refreshes `#send-button`, and restores focus to `promptInput`.
+- `submitPrompt()`: When a turn is active and input is empty, calls `cancelActiveTurn()` (`cancelActiveTurn` IPC); when idle and non-empty, closes mention/slash/dropdown popups, filters `state.trackedMentions` into valid `inlineMentions`, posts `sendMessage`, dispatches `hk-prompt-message-sent` on `window` (so an open split-mode Bookmarks pane collapses to reveal the harness response), clears input/mention tracking state, resizes, refreshes `#send-button`, and restores focus to `promptInput`.
 - Clipboard `paste` handler: Inspects `event.clipboardData.items` for `kind === 'file'` matching `SUPPORTED_PASTE_IMAGE_MIMES` (`image/png`, `image/jpeg`, `image/webp`, `image/gif`), prevents default paste, reads each file via `FileReader.readAsDataURL`, and posts `attachImageData`.
 
 <!-- AUTO:REFS:START -->
@@ -69,6 +69,7 @@ Manages prompt textarea auto-resizing (up to 160 px), Send (`↑`) vs. Stop (`�
 | `webview -> host` | `sendMessage` | `{ text, inlineMentions?, selectedOptions }` | `submitPrompt()` |
 | `webview -> host` | `cancelActiveTurn` | `{ turnId }` | `cancelActiveTurn()` via Stop button submit or `Escape` |
 | `webview -> host` | `attachImageData` | `{ displayName, mimeType, base64Data }` | `paste` event handler for clipboard image files |
+| `webview <-> webview` | `hk-prompt-message-sent` (CustomEvent) | *(none)* | Dispatched on `window` by `submitPrompt()` after posting `sendMessage` |
 
 ## Invariants & Gotchas
 - **Runtime boundary:** Webview-only module; never import `vscode`.

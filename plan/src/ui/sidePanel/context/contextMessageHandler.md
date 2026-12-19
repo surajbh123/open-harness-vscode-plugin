@@ -15,7 +15,6 @@ exports:
 depends_on:
   - src/chunkSelector/storeSelectedLines.ts
   - src/constants.ts
-  - src/stateStore/bookmarkStore.ts
   - src/stateStore/context/index.ts
   - src/ui/sidePanel/components/promptInput/config.ts
   - src/ui/sidePanel/context/contextNavigator.ts
@@ -25,7 +24,7 @@ depends_on:
   - src/utils/logger/logger.ts
 used_by:
   - src/ui/sidePanel/context/index.ts
-doc_hash: 3220e2c367ef
+doc_hash: f8ced8ac213c
 ---
 
 # `src/ui/sidePanel/context/contextMessageHandler.ts`
@@ -56,7 +55,6 @@ Routes all context-related webview messages (`searchContext`, `attachContextItem
 - **Internal dependencies:**
   - `src/chunkSelector/storeSelectedLines.ts` — `extractSelectedLineChunks`
   - `src/constants.ts` — `LOG_SCOPES`
-  - `src/stateStore/bookmarkStore.ts` — `BookmarkStore`
   - `src/stateStore/context/index.ts` — `ContextReference`, `ContextStore`, `ImageContextMimeType`
   - `src/ui/sidePanel/components/promptInput/config.ts` — `ExtensionToWebviewMessage`, `WebviewToExtensionMessage`
   - `src/ui/sidePanel/context/contextNavigator.ts` — `openContextItem`, `openExternalUrl`
@@ -69,7 +67,7 @@ Routes all context-related webview messages (`searchContext`, `attachContextItem
 
 - **VS Code APIs & Contributions:** `vscode.window.showQuickPick`, `vscode.window.activeTextEditor`, `vscode.window.showInformationMessage`.
 - **Subprocesses & External I/O:** Creates directory and writes staged clipboard/dropped image files via `fs/promises` (`mkdir`, `writeFile`) into `<deps.storageUri.fsPath>/clipboard-images/` (or `<os.tmpdir()>/zolari-clipboard-images/` when `storageUri` is absent).
-- **State & Storage:** Mutates injected `ContextStore`; reads `WorkspaceIndex` and `BookmarkStore`.
+- **State & Storage:** Mutates injected `ContextStore`; reads `WorkspaceIndex`.
 
 ### Webview Messaging
 | Direction | Message Type | Payload | Handler / Emitter |

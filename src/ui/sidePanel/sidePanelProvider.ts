@@ -537,7 +537,6 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 					{
 						contextStore: this.contextStore,
 						workspaceIndex: this.workspaceIndex,
-						bookmarkStore: this.bookmarkStore,
 						storageUri: this.storageUri,
 						syncAttachedContext: () => {
 							this.postAttachedContextSync();

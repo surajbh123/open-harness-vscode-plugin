@@ -22,8 +22,6 @@ used_by:
   - src/extension.ts
   - src/harness/mcp/zolariIdeMcpServer.ts
   - src/ui/sidePanel/bookmarksMessageHandler.ts
-  - src/ui/sidePanel/context/contextMessageHandler.ts
-  - src/ui/sidePanel/context/contextSearchService.ts
   - src/ui/sidePanel/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
 doc_hash: 1b29f0cedcbe
@@ -59,7 +57,7 @@ Manages Zolari code bookmarks, custom categories, active destination routing (`N
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
-| `BookmarkStore` | class | `src/chunkSelector/index.ts` (`module`, `registerChunkSelector()`); `src/chunkSelector/storeSelectedLines.ts` (`appendChunksToStore()`, `createAddSelectionToBookmarksHandler()`, `module`); `src/extension.ts` (`activate()`, `module`); `src/harness/mcp/zolariIdeMcpServer.ts`; `src/ui/sidePanel/bookmarksMessageHandler.ts`; `src/ui/sidePanel/context/contextMessageHandler.ts`; *(+3 more files)* |
+| `BookmarkStore` | class | `src/chunkSelector/index.ts` (`module`, `registerChunkSelector()`); `src/chunkSelector/storeSelectedLines.ts` (`appendChunksToStore()`, `createAddSelectionToBookmarksHandler()`, `module`); `src/extension.ts` (`activate()`, `module`); `src/harness/mcp/zolariIdeMcpServer.ts`; `src/ui/sidePanel/bookmarksMessageHandler.ts`; `src/ui/sidePanel/index.ts` (`module`, `registerSidePanel()`); *(+1 more files)* |
 | `.initialize` | `() -> Promise<void>` | `src/extension.ts` (`activate()`) |
 | `.flush` | `() -> Promise<void>` | `src/extension.ts` (`deactivate()`) |
 | `.getCategories` | `() -> readonly BookmarkCategory[]` | _internal / unused_ |
@@ -78,7 +76,7 @@ Manages Zolari code bookmarks, custom categories, active destination routing (`N
 | `.moveBookmarkToCategory` | `(bookmarkId: string, categoryId: string) -> boolean` | `src/ui/sidePanel/bookmarksMessageHandler.ts` (`handleBookmarksWebviewMessage()`) |
 | `.getBookmark` | `(bookmarkId: string) -> BookmarkItem \| undefined` | `src/ui/sidePanel/bookmarksMessageHandler.ts` (`handleBookmarksWebviewMessage()`) |
 | `.getBookmarksByIds` | `(bookmarkIds: readonly string[]) -> BookmarkItem[]` | `src/ui/sidePanel/bookmarksMessageHandler.ts` (`handleBookmarksWebviewMessage()`) |
-| `.getBookmarks` | `() -> readonly BookmarkItem[]` | `src/ui/sidePanel/context/contextSearchService.ts` (`searchContext()`) |
+| `.getBookmarks` | `() -> readonly BookmarkItem[]` | _internal / unused_ |
 | `.getTrashedBookmarks` | `() -> readonly TrashedBookmarkItem[]` | _internal / unused_ |
 | `.getSnapshot` | `() -> BookmarkStoreSnapshot` | `src/harness/mcp/zolariIdeMcpServer.ts` (`ZolariIdeMcpServer.executeTool()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.postBookmarksSync()`) |
 <!-- AUTO:REFS:END -->

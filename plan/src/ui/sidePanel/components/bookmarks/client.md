@@ -18,7 +18,7 @@ depends_on:
   - src/ui/sidePanel/components/bookmarks/client/toolbarController.ts
   - src/ui/sidePanel/components/bookmarks/config.ts
 used_by: []
-doc_hash: 2df0a74105f1
+doc_hash: 8325aae2d3b4
 ---
 
 # `src/ui/sidePanel/components/bookmarks/client.ts`
@@ -43,12 +43,13 @@ Browser-bundled IIFE entry point (`dist/webview/bookmarks/client.js`) for the Bo
   - Clicking `#bookmarks-collapse-btn` while in `'full'` mode dispatches `hk-bookmarks-mode-request` (`{ mode: 'split' }`) before collapsing so Chat becomes visible below.
   - Clicking `#bookmarks-close-btn` resets `isCollapsed` to `false` and dispatches `hk-bookmarks-mode-request` (`{ mode: 'hidden' }`).
   - Double-clicking `.hk-bookmarks-header` (outside any `<button>`) toggles between `'full'` and `'split'` via `hk-bookmarks-mode-request`.
+  - Receiving `hk-prompt-message-sent` on `window` while in `'split'` mode and expanded (`!isCollapsed`) collapses the Bookmarks pane (`setCollapsed(true)`) so the harness response in Chat below is unobstructed.
 
 ## Public Contract & References
 ### Behaviour & Side Effects
 - Executes as a self-invoking function with no module exports; caches or acquires `window.__hkVsCodeApi` and reads `window.__hkBookmarksBootstrap?.config` (falling back to `DEFAULT_BOOKMARKS_CONFIG`).
 - Wires `onFilterByTag` on `listRenderer` to toggle the Live Search input via `toolbar.setSearchValue(state.searchQuery === tag ? '' : tag)` and trigger `renderAll()`.
-- Registers DOM listeners on `#bookmarks-collapse-btn`, `#bookmarks-close-btn`, `.hk-bookmarks-header`, and `window` (`hk-topbar-tab-change`, `message`).
+- Registers DOM listeners on `#bookmarks-collapse-btn`, `#bookmarks-close-btn`, `.hk-bookmarks-header`, and `window` (`hk-topbar-tab-change`, `hk-prompt-message-sent`, `message`).
 
 <!-- AUTO:REFS:START -->
 _No TypeScript exports._
@@ -76,6 +77,7 @@ _No TypeScript exports._
 | `webview -> host` | `BookmarksWebviewToExtensionMessage` | Delegated from toolbar, list, and preview controllers | `postMessage()` |
 | `webview <-> webview` | `hk-bookmarks-mode-request` (CustomEvent) | `{ mode: BookmarksViewMode }` | Dispatched by header collapse/close/dblclick |
 | `webview <-> webview` | `hk-topbar-tab-change` (CustomEvent) | `{ actionId?, bookmarksMode? }` | `window` listener calling `setViewMode()` |
+| `webview <-> webview` | `hk-prompt-message-sent` (CustomEvent) | *(none)* | `window` listener collapsing Bookmarks when `state.mode === 'split' && !isCollapsed` |
 
 ## Invariants & Gotchas
 - **Runtime boundary:** Runs strictly in the browser webview bundle; never import `vscode` or Node built-ins.
@@ -84,6 +86,6 @@ _No TypeScript exports._
 - **Button double-click guard:** `.hk-bookmarks-header` ignores `dblclick` events originating inside a `<button>` (`target.closest('button')`) so rapid clicks on header action buttons do not accidentally toggle Split/Full mode.
 
 ## Change Coupling
-- **Code siblings:** `hk-topbar-tab-change` and `hk-bookmarks-mode-request` CustomEvent names and detail shapes are coupled with `src/ui/sidePanel/components/topBar/client.ts`; message unions live in `src/ui/sidePanel/components/bookmarks/config.ts`.
+- **Code siblings:** `hk-topbar-tab-change` and `hk-bookmarks-mode-request` CustomEvent names and detail shapes are coupled with `src/ui/sidePanel/components/topBar/client.ts`; `hk-prompt-message-sent` is dispatched by `src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts` and `optionsController.ts`; message unions live in `src/ui/sidePanel/components/bookmarks/config.ts`.
 - **Companion assets:** Element IDs (`#bookmarks-view`, `#bookmarks-list`, `#bookmarks-empty-state`, `#bookmarks-collapse-btn`, `#bookmarks-close-btn`) and classes (`.hk-bookmarks-header`, `.is-hidden`, `.is-split`, `.is-collapsed`) must match `src/ui/sidePanel/components/bookmarks/markup.ts` and `src/ui/sidePanel/components/bookmarks/styles/layout.css`.
 - **Build bundle:** Bundled by `esbuild.js` to `dist/webview/bookmarks/client.js` and loaded by `src/ui/sidePanel/components/bookmarks/script.ts`.

@@ -33,7 +33,7 @@ depends_on:
   - src/utils/logger/logger.ts
 used_by:
   - src/ui/sidePanel/index.ts
-doc_hash: dc6f4e859336
+doc_hash: eb503cc2a269
 ---
 
 # `src/ui/sidePanel/sidePanelProvider.ts`

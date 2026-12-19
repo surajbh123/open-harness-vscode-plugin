@@ -113,6 +113,7 @@ export function createTextareaController(
 			...(inlineMentions.length > 0 ? { inlineMentions } : {}),
 			selectedOptions: { ...state.optionValues },
 		});
+		window.dispatchEvent(new CustomEvent('hk-prompt-message-sent'));
 
 		promptInput.value = '';
 		state.lastTextareaValue = '';

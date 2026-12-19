@@ -20,7 +20,7 @@ depends_on:
   - src/ui/sidePanel/components/promptInput/config.ts
 used_by:
   - src/ui/sidePanel/components/promptInput/client/composer/index.ts
-doc_hash: 589c279949dd
+doc_hash: 73ec0ccd4e7d
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts`
@@ -32,7 +32,7 @@ Manages declarative composer toolbar controls (`+ Add`, `Agent`, `Default`, `Mod
 ## State Machine & Lifecycle
 - **Dropdown states:** `closed` (`state.openOptionDropdownId === null`) <-> `open(optionId)` (`'agent' | 'default' | 'efficiency' | 'effort' | <custom>`).
 - **Harness readiness guard:** `isHarnessReady()` requires `Boolean(state.harness.activeHarnessId) && state.harness.connectionState === 'ready'`. While false, `efficiency` (Model) and `effort` (Effort) buttons render disabled with guidance tooltips, and any open `efficiency` or `effort` dropdown is automatically closed on `applyHarnessState()`.
-- **Sibling pane coordination:** Syncs `body.hk-harness-dropdown-open` while the `agent` dropdown is open (blurring the Bookmarks bar) and `body.hk-harness-not-ready` while no harness is ready (disabling Bookmarks interactions).
+- **Sibling pane coordination:** Syncs `body.hk-harness-dropdown-open` while the `agent` dropdown is open (blurring the Bookmarks bar), and dispatches `hk-prompt-message-sent` on `window` when `#compact-trigger-btn` submits `/compact` so an open split-mode Bookmarks pane collapses.
 - **In-place live refresh:** When `applyHarnessState()` arrives while a dropdown is open (and still permitted), `openDropdown()` re-renders the menu in place so scanning spinners, per-harness connection test badges, and newly fetched model/mode/effort lists update live.
 
 ## Public Contract & References
@@ -60,7 +60,7 @@ Manages declarative composer toolbar controls (`+ Add`, `Agent`, `Default`, `Mod
   - `src/ui/sidePanel/components/promptInput/config.ts` — `HarnessItemConnectionStatus`, `HarnessStateSnapshot`, `PromptInputConfig`, `PromptOptionItem`
 <!-- AUTO:DEPS:END -->
 
-- **DOM & Event Listeners:** Delegated `click` on `elements.promptForm`, `click` on `elements.compactTriggerBtn`, `click` on `document` (outside-click close), and mutations to `document.body.classList` (`hk-harness-dropdown-open`, `hk-harness-not-ready`).
+- **DOM & Event Listeners:** Delegated `click` on `elements.promptForm`, `click` on `elements.compactTriggerBtn`, `click` on `document` (outside-click close), `window` `hk-prompt-message-sent` CustomEvent dispatch on `/compact`, and mutations to `document.body.classList` (`hk-harness-dropdown-open`).
 
 ### Webview Messaging
 | Direction | Message Type | Payload | Handler / Emitter |
@@ -85,4 +85,4 @@ Manages declarative composer toolbar controls (`+ Add`, `Agent`, `Default`, `Mod
 
 ## Change Coupling
 - **Code siblings:** Option IDs, `HarnessStateSnapshot`, and outbound message shapes must match `src/ui/sidePanel/components/promptInput/config.ts`, `markup.ts`, `textareaController.ts` (delegates `keydown` to `handleKeyDown`), and extension-host harness handlers.
-- **Companion assets:** CSS classes and state modifiers (`.hk-option-dropdown*`, `.hk-context-meter*`, `.is-warning`, `.is-danger`, `.is-spinning`, `body.hk-harness-dropdown-open`, `body.hk-harness-not-ready`) are coupled with `src/ui/sidePanel/components/promptInput/styles/optionDropdown.css`, `styles/layout.css`, and sibling Bookmarks styles.
+- **Companion assets:** CSS classes and state modifiers (`.hk-option-dropdown*`, `.hk-context-meter*`, `.is-warning`, `.is-danger`, `.is-spinning`, `body.hk-harness-dropdown-open`) are coupled with `src/ui/sidePanel/components/promptInput/styles/optionDropdown.css`, `styles/layout.css`, and sibling Bookmarks styles.

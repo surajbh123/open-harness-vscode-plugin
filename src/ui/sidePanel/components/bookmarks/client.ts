@@ -164,6 +164,12 @@ declare global {
 		}
 	});
 
+	window.addEventListener('hk-prompt-message-sent', () => {
+		if (state.mode === 'split' && !isCollapsed) {
+			setCollapsed(true);
+		}
+	});
+
 	window.addEventListener('message', (event: MessageEvent<BookmarksExtensionToWebviewMessage>) => {
 		const data = event.data;
 		if (!data || typeof data.type !== 'string') {

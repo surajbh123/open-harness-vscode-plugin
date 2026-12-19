@@ -50,7 +50,7 @@ Maintains an in-memory cache of workspace files and unique ancestor folders (wit
 | `IndexedFileEntry` | interface | _local / re-exported_ |
 | `IndexedFolderEntry` | interface | _local / re-exported_ |
 | `WorkspaceIndexSnapshot` | interface | _local / re-exported_ |
-| `toWorkspaceRelativePath` | `(fsPath: string) -> string` | `src/ui/sidePanel/context/contextMessageHandler.ts` (`handleOpenAddContextPicker()`); `src/ui/sidePanel/context/contextSearchService.ts` (`searchContext()`); `src/ui/sidePanel/context/metadataResolver.ts` (`resolveContextAttachment()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.addLineChunksToContext()`, `ZolariSidePanelProvider.syncChatSelections()`) |
+| `toWorkspaceRelativePath` | `(fsPath: string) -> string` | `src/ui/sidePanel/context/contextMessageHandler.ts` (`handleOpenAddContextPicker()`); `src/ui/sidePanel/context/metadataResolver.ts` (`resolveContextAttachment()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.addLineChunksToContext()`, `ZolariSidePanelProvider.syncChatSelections()`) |
 | `WorkspaceIndex` | class | `src/ui/sidePanel/context/contextMessageHandler.ts`; `src/ui/sidePanel/context/contextSearchService.ts`; `src/ui/sidePanel/context/metadataResolver.ts` (`resolveContextAttachment()`, `resolveDroppedUri()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider`, `ZolariSidePanelProvider.constructor()`) |
 | `.invalidate` | `() -> void` | _internal / unused_ |
 | `.getSnapshot` | `() -> Promise<WorkspaceIndexSnapshot>` | `src/ui/sidePanel/context/contextMessageHandler.ts` (`handleOpenAddContextPicker()`); `src/ui/sidePanel/context/contextSearchService.ts` (`searchContext()`) |

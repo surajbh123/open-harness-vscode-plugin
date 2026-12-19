@@ -28,7 +28,6 @@ depends_on:
 used_by:
   - src/chunkSelector/index.ts
   - src/ui/sidePanel/context/contextMessageHandler.ts
-  - src/ui/sidePanel/context/contextSearchService.ts
 doc_hash: 1fa12987f480
 ---
 
@@ -53,7 +52,7 @@ Extracts non-empty selections from the active VS Code text editor as 1-based `Se
 | `ADD_SELECTION_TO_CHAT_COMMAND` | const | `src/chunkSelector/index.ts` |
 | `ADD_SELECTION_TO_BOOKMARKS_COMMAND` | const | `src/chunkSelector/index.ts` |
 | `OnChunksAddedCallback` | type | `src/chunkSelector/index.ts` |
-| `extractSelectedLineChunks` | `(editor: vscode.TextEditor) -> SelectedLineChunk[]` | `src/ui/sidePanel/context/contextMessageHandler.ts` (`handleOpenAddContextPicker()`); `src/ui/sidePanel/context/contextSearchService.ts` (`searchContext()`) |
+| `extractSelectedLineChunks` | `(editor: vscode.TextEditor) -> SelectedLineChunk[]` | `src/ui/sidePanel/context/contextMessageHandler.ts` (`handleOpenAddContextPicker()`) |
 | `SelectionStore` | type | _local / re-exported_ |
 | `createSelectionActionHandler` | `(target: SelectionTarget, store: SelectionStore, onChunksAdded?: OnChunksAddedCallback) -> () => Promise<void>` | _entry point / internal_ |
 | `createAddSelectionToChatHandler` | `(lineStore: LineStore, onChunksAdded?: OnChunksAddedCallback) -> () => Promise<void>` | `src/chunkSelector/index.ts` (`registerChunkSelector()`) |

@@ -1,17 +1,12 @@
-import * as vscode from 'vscode';
-import { extractSelectedLineChunks } from '../../../chunkSelector/storeSelectedLines';
-import type { BookmarkStore } from '../../../stateStore/bookmarkStore';
 import {
 	ContextReference,
 	ContextSearchCandidate,
 	ContextStore,
 	ContextTrigger,
-	extractSnippetPreview,
 	formatLineRange,
 	getContextDedupeKey,
-	getFileBaseName,
 } from '../../../stateStore/context';
-import { WorkspaceIndex, toWorkspaceRelativePath } from './workspaceIndex';
+import { WorkspaceIndex } from './workspaceIndex';
 
 const MAX_RESULTS_PER_SECTION = 12;
 
@@ -26,7 +21,6 @@ export interface ContextSearchResult {
 export interface ContextSearchDeps {
 	workspaceIndex: WorkspaceIndex;
 	contextStore: ContextStore;
-	bookmarkStore?: BookmarkStore;
 }
 
 /** Scores how closely a candidate's display name and relative path match a lowercase query. */
@@ -121,7 +115,7 @@ function referenceToCandidate(item: ContextReference): ContextSearchCandidate {
 }
 
 /**
- * Searches workspace files (`@`), workspace folders (`@F:`), or attached/session
+ * Searches workspace files (`@`), workspace folders (`@F:`), or attached
  * context (`@@`) and returns grouped, ranked candidates for the floating mention picker.
  */
 export async function searchContext(
@@ -194,11 +188,10 @@ export async function searchContext(
 		return { folders, files: [], lines: [] };
 	}
 
-	// `@@`: Attached Context first, followed by active editor selection & bookmarked snippets.
+	// `@@`: Attached context items only (from ContextStore).
 	const folders: ContextSearchCandidate[] = [];
 	const files: ContextSearchCandidate[] = [];
 	const lines: ContextSearchCandidate[] = [];
-	const seenKeys = new Set<string>();
 
 	const matchesQuery = (candidate: ContextSearchCandidate): boolean => {
 		if (!query) {
@@ -216,8 +209,6 @@ export async function searchContext(
 	};
 
 	for (const item of deps.contextStore.getItems()) {
-		const key = getContextDedupeKey(item);
-		seenKeys.add(key);
 		const candidate = referenceToCandidate(item);
 		if (!matchesQuery(candidate)) {
 			continue;
@@ -228,82 +219,6 @@ export async function searchContext(
 			files.push(candidate);
 		} else {
 			lines.push(candidate);
-		}
-	}
-
-	// Secondary suggestion: active editor non-empty selection (if not already attached).
-	const activeEditor = vscode.window.activeTextEditor;
-	if (activeEditor) {
-		for (const chunk of extractSelectedLineChunks(activeEditor)) {
-			const key = getContextDedupeKey({
-				kind: 'lines',
-				path: chunk.fileName,
-				startLine: chunk.startLine,
-				endLine: chunk.endLine,
-			});
-			if (seenKeys.has(key)) {
-				continue;
-			}
-			const displayName = getFileBaseName(chunk.fileName);
-			const relativePath = toWorkspaceRelativePath(chunk.fileName);
-			const snippetPreview = extractSnippetPreview(chunk.lines);
-			const candidate: ContextSearchCandidate = {
-				kind: 'lines',
-				path: chunk.fileName,
-				relativePath,
-				displayName: `${displayName} : ${formatLineRange(chunk.startLine, chunk.endLine)}`,
-				subtitle: snippetPreview ? `Active Selection • ${snippetPreview}` : 'Active Selection',
-				badge: `Lines ${chunk.startLine}-${chunk.endLine}`,
-				startLine: chunk.startLine,
-				endLine: chunk.endLine,
-				lineCount: Math.max(1, chunk.endLine - chunk.startLine + 1),
-				lines: [...chunk.lines],
-				snippetPreview,
-				languageId: chunk.languageId,
-				alreadyAttached: false,
-			};
-			if (matchesQuery(candidate)) {
-				seenKeys.add(key);
-				lines.push(candidate);
-			}
-		}
-	}
-
-	// Secondary suggestions: bookmarked snippets (if not already attached).
-	if (deps.bookmarkStore) {
-		for (const bookmark of deps.bookmarkStore.getBookmarks()) {
-			const key = getContextDedupeKey({
-				kind: 'lines',
-				path: bookmark.fileName,
-				startLine: bookmark.startLine,
-				endLine: bookmark.endLine,
-			});
-			if (seenKeys.has(key)) {
-				continue;
-			}
-			const displayName = getFileBaseName(bookmark.fileName);
-			const relativePath = toWorkspaceRelativePath(bookmark.fileName);
-			const snippetPreview = extractSnippetPreview(bookmark.lines, bookmark.note);
-			const candidate: ContextSearchCandidate = {
-				kind: 'lines',
-				path: bookmark.fileName,
-				relativePath,
-				displayName: `${displayName} : ${formatLineRange(bookmark.startLine, bookmark.endLine)}`,
-				subtitle: snippetPreview ? `Bookmark • ${snippetPreview}` : 'Bookmark',
-				badge: `Lines ${bookmark.startLine}-${bookmark.endLine}`,
-				startLine: bookmark.startLine,
-				endLine: bookmark.endLine,
-				lineCount: Math.max(1, bookmark.endLine - bookmark.startLine + 1),
-				lines: [...bookmark.lines],
-				snippetPreview,
-				languageId: bookmark.languageId,
-				note: bookmark.note || undefined,
-				alreadyAttached: false,
-			};
-			if (matchesQuery(candidate)) {
-				seenKeys.add(key);
-				lines.push(candidate);
-			}
 		}
 	}
 
