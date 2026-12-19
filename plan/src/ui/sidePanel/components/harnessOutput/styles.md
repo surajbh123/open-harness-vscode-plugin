@@ -7,21 +7,22 @@ companion_sources:
   - src/ui/sidePanel/components/harnessOutput/styles/fileLink.css
   - src/ui/sidePanel/components/harnessOutput/styles/reasoning.css
   - src/ui/sidePanel/components/harnessOutput/styles/responseFooter.css
+  - src/ui/sidePanel/components/harnessOutput/styles/readFilesGroup.css
 runtime: extension-host
 layer: style
 domain: side-panel
 tier: minimal
 status: active
 stability: public-api
-summary: Emits the webview stylesheet link tag for the bundled harnessOutput CSS entrypoint and its five Markdown/turn-output partials.
-keywords: [harness-output, styles, css, markdown, code-block, file-link, reasoning, webview-uri]
+summary: Emits the webview stylesheet link tag for the bundled harnessOutput CSS entrypoint and its six Markdown/turn-output partials.
+keywords: [harness-output, styles, css, markdown, code-block, file-link, reasoning, read-files, webview-uri]
 # --- Auto-managed by docs:sync (do not edit manually) ---
 exports:
   - getHarnessOutputStyles
 depends_on: []
 used_by:
   - src/ui/sidePanel/components/harnessOutput/index.ts
-doc_hash: f32b34c98b81
+doc_hash: 4c8448656d1b
 ---
 
 # `src/ui/sidePanel/components/harnessOutput/styles.ts`
@@ -30,12 +31,13 @@ doc_hash: f32b34c98b81
 Generates the `<link rel="stylesheet">` tag loading the `esbuild`-bundled `dist/webview/harnessOutput/styles.css` stylesheet via `webview.asWebviewUri`.
 
 ## Companion Stylesheets (`styles.css` -> `styles/*`)
-- `styles.css`: Entry stylesheet importing the five modular partials below for bundling by `esbuild.js`.
+- `styles.css`: Entry stylesheet importing the six modular partials below for bundling by `esbuild.js`.
 - `styles/markdown.css`: VS Code-themed Markdown typography (`.hk-md-root`, headings, paragraphs, inline code chips, nested lists, task checkboxes, horizontal rules, blockquotes, GitHub alert callouts, scrollable GFM tables, safe `<details>` accordions, and `.hk-md-fallback` blocks).
 - `styles/codeBlock.css`: Fenced code block cards (`.hk-md-codeblock`, language header, streaming state, Wrap/Copy buttons, CSP-safe syntax token colors, and diff `+`/`-`/`@@` line highlighting).
 - `styles/fileLink.css`: Inline clickable file link pills (`.hk-md-file-pill` with file icon and line-range badge) and external HTTP(S) link anchors (`.hk-md-link`).
 - `styles/reasoning.css`: Upgraded collapsible Reasoning/Thinking accordion (`.hk-reasoning`, rotating chevron, live thinking pulse, collapsed preview snippet, and Markdown body).
 - `styles/responseFooter.css`: Completed assistant turn footer bar (`.hk-response-footer`, Copy action, compact usage summary) and sticky floating Jump-to-Bottom button (`.hk-scroll-bottom-btn`).
+- `styles/readFilesGroup.css`: Grouped Read Files tool-call card (`.hk-read-group`, header badge, aggregate status pill, View/collapse controls, deduplicated `.hk-read-file-*` rows, inline output drawers, and common-directory footer).
 
 ## Public Contract & References
 <!-- AUTO:REFS:START -->

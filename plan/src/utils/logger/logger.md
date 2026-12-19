@@ -43,7 +43,7 @@ Provides structured development logging (`debug`, `info`, `warn`, `error`) to th
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `initLogger` | `(context: vscode.ExtensionContext) -> void` | `src/extension.ts` (`activate()`) |
-| `logger` | const | `src/chunkSelector/storeSelectedLines.ts`, `src/extension.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/harnessDiagnosticsChannel.ts`, `src/harness/harnessSessionManager.ts`, *(+13 more)* |
+| `logger` | const | `src/chunkSelector/storeSelectedLines.ts`, `src/extension.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/harnessDiagnosticsChannel.ts`, `src/harness/harnessSessionManager.ts`, *(+14 more)* |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries

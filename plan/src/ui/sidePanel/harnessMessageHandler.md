@@ -18,10 +18,11 @@ depends_on:
   - src/stateStore/conversationStore.ts
   - src/stateStore/messageStore.ts
   - src/ui/sidePanel/components/promptInput/config.ts
+  - src/ui/sidePanel/toolLocations/index.ts
   - src/utils/logger/logger.ts
 used_by:
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: 45945428808e
+doc_hash: 0b49f817e597
 ---
 
 # `src/ui/sidePanel/harnessMessageHandler.ts`
@@ -51,8 +52,8 @@ Bridges the Zolari side-panel webview with `HarnessSessionManager`, `HarnessRegi
 - `HarnessMessageHandler.syncToWebview()`: Called on webview `ready`; hydrates persisted messages, posts `syncMessages` (including any in-flight streaming assistant bubble), posts `syncHarnessState`, and replays all unresolved `pendingApprovals` (`toolApprovalRequested`) and `pendingQuestions` (`agentQuestionRequested`).
 - `HarnessMessageHandler.handleWebviewMessage(message)`: Dispatches 10 harness-specific message types (see Webview Messaging table), returning `true` when handled and `false` otherwise.
 - `HarnessMessageHandler.handlePromptSubmission(storedMessage)`: Persists the user message to `ConversationStore`, resolves target harness (explicit selection -> active session -> first available probe -> first enabled config), calls `harnessSessionManager.sendPrompt(...)`, tracks `turnToMessageId` and `activeTurn`, posts `turnStarted`, and on failure records an error assistant bubble in-thread while classifying auth errors via `isAuthErrorMessage()`.
-- **Tool call preview projection:** `tool.started`, `tool.updated`, and `tool.completed` forward bounded (`<= 4000` chars), ANSI-stripped `inputPreview` and `outputPreview` strings onto `ToolCallViewModel` (preserved across `diff.proposed` / `diff.applied` updates) for inline collapsible tool output drawers.
-- `HarnessMessageHandler.dispose()`: Disposes event subscription, virtual diff provider, and cached maps.
+- **Tool call preview & location verification:** `tool.started`, `tool.updated`, and `tool.completed` synchronously extract candidate file locations via `extractRawToolLocationsSync()` (so filenames render immediately with 0 ms latency), forward bounded (`<= 4000` chars), ANSI-stripped `inputPreview` and `outputPreview` strings onto `ToolCallViewModel` (preserved across `diff.proposed` / `diff.applied` updates), and fire-and-forget `verifyAndPatchToolLocations()` via `ToolLocationVerifier` to resolve canonical paths, workspace-relative `displayPath`, and disk `verified` status in the background and push a `toolCallUpdated` patch only when metadata changes.
+- `HarnessMessageHandler.dispose()`: Disposes event subscription, virtual diff provider, cached maps, and `locationVerifier.clear()`.
 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
@@ -74,6 +75,7 @@ Bridges the Zolari side-panel webview with `HarnessSessionManager`, `HarnessRegi
   - `src/stateStore/conversationStore.ts` — `ConversationStore`
   - `src/stateStore/messageStore.ts` — `ChatMessage`, `MessageStore`, `ToolCallDiff`
   - `src/ui/sidePanel/components/promptInput/config.ts` — `AgentQuestionViewModel`, `ExtensionToWebviewMessage`, `HarnessAuthMethodView`, `HarnessCapabilitiesView`, `HarnessConnectionState`, `HarnessItemConnectionStatus`, `HarnessStateSnapshot`, `HarnessSummaryView` *(+3 more)*
+  - `src/ui/sidePanel/toolLocations/index.ts` — `extractRawToolLocationsSync`, `ToolLocationVerifier`, `VerifiedToolLocation`
   - `src/utils/logger/logger.ts` — `logger`
 - **External packages:** `path`, `vscode`
 <!-- AUTO:DEPS:END -->

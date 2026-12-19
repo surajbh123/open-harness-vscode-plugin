@@ -23,6 +23,7 @@ depends_on:
 used_by:
   - src/ui/sidePanel/components/harnessOutput/client/index.ts
   - src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts
+  - src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts
 doc_hash: 30bb85b6e9af
 ---
 
@@ -44,7 +45,7 @@ Transforms verbose `file:///` URIs (such as `file:///s:/.../SuccessService.java#
 | --- | --- | --- |
 | `ParsedFileLinkTarget` | interface | _local / re-exported_ |
 | `isSafeExternalHref` | `(href: string) -> boolean` | `src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts` (`renderInlineNodes()`) |
-| `parseFileLinkTarget` | `(rawHref: string) -> ParsedFileLinkTarget \| null` | `src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts` (`renderInlineNodes()`) |
+| `parseFileLinkTarget` | `(rawHref: string) -> ParsedFileLinkTarget \| null` | `src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts` (`renderInlineNodes()`); `src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts` (`extractReadTarget()`) |
 | `parseInlineCodeFileRef` | `(codeText: string) -> ParsedFileLinkTarget \| null` | `src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts` (`renderInlineNodes()`) |
 | `renderFileLinkPill` | `(4 params) -> HTMLButtonElement` | `src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts` (`renderInlineNodes()`) |
 | `renderExternalLinkAnchor` | `(5 params) -> HTMLAnchorElement` | `src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts` (`renderInlineNodes()`) |

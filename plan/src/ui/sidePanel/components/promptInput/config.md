@@ -35,6 +35,7 @@ depends_on:
   - src/stateStore/lineStore.ts
   - src/stateStore/messageStore.ts
 used_by:
+  - src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts
   - src/ui/sidePanel/components/promptInput/client.ts
   - src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts
   - src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts
@@ -44,8 +45,7 @@ used_by:
   - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
   - src/ui/sidePanel/components/promptInput/index.ts
   - src/ui/sidePanel/components/promptInput/markup.ts
-  - src/ui/sidePanel/components/promptInput/script.ts
-doc_hash: 7413eff1dd00
+doc_hash: c05ed68d28b0
 ---
 
 # `src/ui/sidePanel/components/promptInput/config.ts`
@@ -57,7 +57,7 @@ Defines the shared TypeScript contract between the extension host and the `promp
 ## Public Contract & References
 ### Behaviour & Side Effects
 - `DEFAULT_PROMPT_INPUT_CONFIG`: Provides initial composer defaults with `contextDisplayMode: 'chips'`, `headerHint` (`showStatusDot: true`), `topOptions` (`add` dashed button, `agent` harness dropdown, `default` execution mode dropdown), `footerLeftOptions` (`efficiency` model dropdown, `effort` reasoning effort dropdown, `settings` icon button), and `footerRightActions` (`mic` voice input icon).
-- **View Models:** Defines `HarnessConnectionState`, `HarnessItemConnectionStatus`, `HarnessSummaryView`, `HarnessOptionChoiceView`, `HarnessAuthMethodView`, `HarnessCapabilitiesView`, `HarnessStateSnapshot`, `ToolCallViewModel` (including optional `inputPreview`/`outputPreview`), `ToolApprovalViewModel`, `AgentQuestionViewModel`, and `TurnUsageSnapshot`.
+- **View Models:** Defines `HarnessConnectionState`, `HarnessItemConnectionStatus`, `HarnessSummaryView`, `HarnessOptionChoiceView`, `HarnessAuthMethodView`, `HarnessCapabilitiesView`, `HarnessStateSnapshot`, `ToolCallViewModel` (including optional `locations` with `displayPath`/`verified` and `inputPreview`/`outputPreview`), `ToolApprovalViewModel`, `AgentQuestionViewModel`, and `TurnUsageSnapshot`.
 - **IPC Message Unions:** Defines `WebviewToExtensionMessage` (24 variants spanning ready/chat, options, selections/context search/attach/drop, external URL open, harness selection/test/refresh/login, turn cancel, tool approval/question resolution, diff preview, image paste, and arena compare) and `ExtensionToWebviewMessage` (17 variants spanning messages/config/context sync, harness state sync, streaming deltas, usage, plan/tool updates, and inline approval/question prompts).
 
 <!-- AUTO:REFS:START -->
@@ -71,7 +71,7 @@ Defines the shared TypeScript contract between the extension host and the `promp
 | `HarnessOptionChoiceView` | interface | _local / re-exported_ |
 | `HarnessAuthMethodView` | interface | `src/ui/sidePanel/harnessMessageHandler.ts` |
 | `HarnessCapabilitiesView` | interface | `src/ui/sidePanel/harnessMessageHandler.ts` |
-| `ToolCallViewModel` | interface | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`, `src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
+| `ToolCallViewModel` | interface | `src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts`, `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`, `src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
 | `ToolApprovalViewModel` | interface | `src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
 | `AgentQuestionViewModel` | interface | `src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
 | `TurnUsageSnapshot` | interface | _local / re-exported_ |

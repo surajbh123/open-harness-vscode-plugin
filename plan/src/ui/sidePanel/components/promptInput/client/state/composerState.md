@@ -25,13 +25,13 @@ used_by:
   - src/ui/sidePanel/components/harnessOutput/client/blockRegistry.ts
   - src/ui/sidePanel/components/harnessOutput/client/fileLinkComponent.ts
   - src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts
+  - src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts
   - src/ui/sidePanel/components/promptInput/client.ts
   - src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts
   - src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts
   - src/ui/sidePanel/components/promptInput/client/contextTray/compactChipsRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/contextTray/dropZoneHandler.ts
   - src/ui/sidePanel/components/promptInput/client/contextTray/index.ts
-  - src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionParser.ts
 doc_hash: 2b616079a640
 ---
 
@@ -49,12 +49,12 @@ Defines the shared mutable webview state container (`ComposerState`), typed VS C
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
-| `VsCodeWebviewApi` | interface | `src/ui/sidePanel/components/harnessOutput/client/blockRegistry.ts`, `src/ui/sidePanel/components/harnessOutput/client/fileLinkComponent.ts`, `src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts`, `src/ui/sidePanel/components/promptInput/client.ts`, `src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts`, `src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts`, `src/ui/sidePanel/components/promptInput/client/contextTray/compactChipsRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/contextTray/dropZoneHandler.ts`, *(+8 more)* |
+| `VsCodeWebviewApi` | interface | `src/ui/sidePanel/components/harnessOutput/client/blockRegistry.ts`, `src/ui/sidePanel/components/harnessOutput/client/fileLinkComponent.ts`, `src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts`, `src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts`, `src/ui/sidePanel/components/promptInput/client.ts`, `src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts`, `src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts`, `src/ui/sidePanel/components/promptInput/client/contextTray/compactChipsRenderer.ts`, *(+9 more)* |
 | `TrackedMention` | interface | `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionParser.ts` |
 | `MentionPickerState` | interface | _local / re-exported_ |
 | `HarnessClientState` | type | _local / re-exported_ |
 | `createInitialHarnessClientState` | `() -> HarnessClientState` | _entry point / internal_ |
-| `ComposerState` | interface | `src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts`, `src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts`, `src/ui/sidePanel/components/promptInput/client/contextTray/compactChipsRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/contextTray/index.ts`, `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerController.ts`, `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerView.ts`, `src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts`, *(+4 more)* |
+| `ComposerState` | interface | `src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts`, `src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts`, `src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts`, `src/ui/sidePanel/components/promptInput/client/contextTray/compactChipsRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/contextTray/index.ts`, `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerController.ts`, `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerView.ts`, `src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts`, *(+5 more)* |
 | `createComposerState` | `(config: PromptInputConfig, icons: Readonly<Record<string, string>>) -> ComposerState` | `src/ui/sidePanel/components/promptInput/client.ts` |
 <!-- AUTO:REFS:END -->
 

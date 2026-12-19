@@ -137,19 +137,33 @@ function mapAcpPermissionKind(kind: unknown): ApprovalDecision {
 	}
 }
 
-/** Extracts file locations from an ACP tool call payload when present. */
+/** Extracts file locations from heterogeneous ACP tool call payloads (`{ path }`, `{ uri }`, `{ filePath }`, or strings). */
 function extractToolLocations(rawLocations: unknown): ToolCallLocation[] | undefined {
 	if (!Array.isArray(rawLocations)) {
 		return undefined;
 	}
 	const locations: ToolCallLocation[] = [];
 	for (const entry of rawLocations) {
+		if (typeof entry === 'string' && entry.trim().length > 0) {
+			locations.push({ path: entry.trim() });
+			continue;
+		}
 		const rec = asRecord(entry);
-		const locPath = asString(rec?.path);
+		const locPath =
+			asString(rec?.path) ??
+			asString(rec?.uri) ??
+			asString(rec?.filePath) ??
+			asString(rec?.file_path);
 		if (locPath) {
+			const line =
+				typeof rec?.line === 'number'
+					? rec.line
+					: typeof rec?.startLine === 'number'
+						? rec.startLine
+						: undefined;
 			locations.push({
 				path: locPath,
-				...(typeof rec?.line === 'number' ? { line: rec.line } : {}),
+				...(line !== undefined ? { line } : {}),
 			});
 		}
 	}

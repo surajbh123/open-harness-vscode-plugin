@@ -22,7 +22,7 @@ depends_on:
 used_by:
   - src/ui/sidePanel/context/contextMessageHandler.ts
   - src/ui/sidePanel/context/index.ts
-doc_hash: 095251963bef
+doc_hash: f8348337250a
 ---
 
 # `src/ui/sidePanel/context/contextNavigator.ts`
@@ -34,7 +34,7 @@ Executes IDE navigation actions triggered when users click attached context chip
 ## Public Contract & References
 ### Behaviour & Side Effects
 - `revealFolderInExplorer(folderPath)`: Resolves absolute or workspace-relative paths via `resolveLocalFileUri`, verifies the path exists and has `vscode.FileType.Directory` via `vscode.workspace.fs.stat`, then executes the built-in `revealInExplorer` command.
-- `openFileInEditor(filePath)`: Resolves absolute or workspace-relative paths, then opens the target file via `vscode.workspace.openTextDocument` and `vscode.window.showTextDocument(document, { preview: false })` without modifying selection.
+- `openFileInEditor(filePath)`: Resolves absolute or workspace-relative paths, opens text files via `vscode.workspace.openTextDocument` and `vscode.window.showTextDocument(document, { preview: false })` without modifying selection, and falls back to `vscode.commands.executeCommand('vscode.open', uri, { preview: false })` when `openTextDocument` rejects (e.g., images and binary files).
 - `openSelectionInEditor(filePath, startLine, endLine)`: Resolves absolute or workspace-relative paths, opens the file with `{ preview: false }`, converts 1-based inclusive line bounds to 0-based indices clamped to `[0, document.lineCount - 1]`, selects through the end of `endIdx`, and reveals the range centered (`vscode.TextEditorRevealType.InCenter`).
 - `openContextItem(target)`: Dispatches `'folder'` to `revealFolderInExplorer`, `'lines'` (when `typeof target.startLine === 'number'`) to `openSelectionInEditor` (defaulting `endLine` to `startLine`), and all other targets (`'file'`, `'image'`, or `'lines'` without `startLine`) to `openFileInEditor`.
 - `openExternalUrl(rawUrl)`: Parses `rawUrl` with `new URL(...)`, rejects non-`http:`/`https:` protocols with a warning log, and delegates valid links to `vscode.env.openExternal`.

@@ -73,7 +73,12 @@ export interface ToolCallViewModel {
 	kind: 'read' | 'edit' | 'command' | 'search' | 'mcp' | 'subagent' | 'other';
 	title: string;
 	status: 'pending' | 'running' | 'completed' | 'failed';
-	locations?: Array<{ path: string; line?: number }>;
+	locations?: Array<{
+		path: string;
+		line?: number;
+		displayPath?: string;
+		verified?: boolean;
+	}>;
 	hasDiff?: boolean;
 	diffFilePath?: string;
 	inputPreview?: string;

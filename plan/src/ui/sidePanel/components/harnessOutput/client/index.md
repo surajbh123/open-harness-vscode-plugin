@@ -6,7 +6,7 @@ domain: side-panel
 tier: minimal
 status: active
 stability: internal
-summary: Browser barrel re-exporting harnessOutput Markdown parser, streaming renderer, code block, file link, reasoning, and response footer components.
+summary: Browser barrel re-exporting harnessOutput Markdown parser, streaming renderer, code block, file link, reasoning, grouped read-files, and response footer components.
 keywords: [harness-output, barrel, markdown, streaming, webview-ui]
 # --- Auto-managed by docs:sync (do not edit manually) ---
 exports:
@@ -43,6 +43,9 @@ exports:
   - StreamingOutputNormalizer
   - createReasoningBlock
   - ReasoningBlockController
+  - createReadFilesGroup
+  - isGroupableReadToolCall
+  - ReadFilesGroupController
   - renderResponseFooter
   - ResponseFooterOptions
 depends_on:
@@ -52,12 +55,13 @@ depends_on:
   - src/ui/sidePanel/components/harnessOutput/client/markdownParser.ts
   - src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts
   - src/ui/sidePanel/components/harnessOutput/client/outputNormalizer.ts
+  - src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts
   - src/ui/sidePanel/components/harnessOutput/client/reasoningComponent.ts
   - src/ui/sidePanel/components/harnessOutput/client/responseFooterComponent.ts
 used_by:
   - src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts
-doc_hash: df072d5dc43c
+doc_hash: 53580d723bae
 ---
 
 # `src/ui/sidePanel/components/harnessOutput/client/index.ts`
@@ -75,6 +79,7 @@ Central browser-bundle barrel exposing all `harnessOutput` webview UI components
 - From `src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts`: `createStreamingMarkdownController`, `renderInlineNodes`, `renderMarkdownBlock`, `MarkdownRenderContext`, `StreamingMarkdownController`
 - From `src/ui/sidePanel/components/harnessOutput/client/outputNormalizer.ts`: `createStreamingOutputNormalizer`, `normalizeRawJsonResponse`, `splitEmbeddedThoughts`, `stripAnsiCodes`, `NormalizedStreamChunk`, `SplitEmbeddedThoughtsResult`, `StreamingOutputNormalizer`
 - From `src/ui/sidePanel/components/harnessOutput/client/reasoningComponent.ts`: `createReasoningBlock`, `ReasoningBlockController`
+- From `src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts`: `createReadFilesGroup`, `isGroupableReadToolCall`, `ReadFilesGroupController`
 - From `src/ui/sidePanel/components/harnessOutput/client/responseFooterComponent.ts`: `renderResponseFooter`, `ResponseFooterOptions`
 <!-- AUTO:REFS:END -->
 
@@ -87,6 +92,7 @@ Central browser-bundle barrel exposing all `harnessOutput` webview UI components
   - `src/ui/sidePanel/components/harnessOutput/client/markdownParser.ts` — `MarkdownBlock`, `MarkdownCalloutKind`, `MarkdownInlineNode`, `MarkdownListItem`, `MarkdownTableAlignment`, `parseInlineMarkdown`, `parseMarkdownBlocks`
   - `src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts` — `createStreamingMarkdownController`, `MarkdownRenderContext`, `renderInlineNodes`, `renderMarkdownBlock`, `StreamingMarkdownController`
   - `src/ui/sidePanel/components/harnessOutput/client/outputNormalizer.ts` — `createStreamingOutputNormalizer`, `NormalizedStreamChunk`, `normalizeRawJsonResponse`, `splitEmbeddedThoughts`, `SplitEmbeddedThoughtsResult`, `StreamingOutputNormalizer`, `stripAnsiCodes`
+  - `src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts` — `createReadFilesGroup`, `isGroupableReadToolCall`, `ReadFilesGroupController`
   - `src/ui/sidePanel/components/harnessOutput/client/reasoningComponent.ts` — `createReasoningBlock`, `ReasoningBlockController`
   - `src/ui/sidePanel/components/harnessOutput/client/responseFooterComponent.ts` — `renderResponseFooter`, `ResponseFooterOptions`
 <!-- AUTO:DEPS:END -->

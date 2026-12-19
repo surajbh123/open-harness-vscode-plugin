@@ -1,7 +1,40 @@
 import { getFileBaseName } from '../../../../../../stateStore/context/contextTypes';
-import { copyTextToClipboard, stripAnsiCodes } from '../../../harnessOutput/client';
+import {
+	copyTextToClipboard,
+	createReadFilesGroup,
+	isGroupableReadToolCall,
+	stripAnsiCodes,
+	type ReadFilesGroupController,
+} from '../../../harnessOutput/client';
 import type { ToolCallViewModel } from '../../config';
 import type { ComposerState, VsCodeWebviewApi } from '../state/composerState';
+
+const readGroupControllers = new WeakMap<HTMLElement, ReadFilesGroupController>();
+
+/** Finds the Read Files group controller inside `.hk-tool-list` that owns a given `toolCallId`. */
+function findReadGroupForToolCall(
+	listEl: HTMLElement,
+	toolCallId: string
+): ReadFilesGroupController | undefined {
+	const groups = listEl.querySelectorAll<HTMLElement>('.hk-read-group');
+	for (const groupEl of groups) {
+		const controller = readGroupControllers.get(groupEl);
+		if (controller?.hasToolCall(toolCallId)) {
+			return controller;
+		}
+	}
+	return undefined;
+}
+
+/** Creates and registers a new Read Files group controller tracked via WeakMap. */
+function createTrackedReadGroup(
+	state: ComposerState,
+	vscode: VsCodeWebviewApi
+): ReadFilesGroupController {
+	const controller = createReadFilesGroup(state, vscode);
+	readGroupControllers.set(controller.element, controller);
+	return controller;
+}
 
 /** Formats a concise status label for a tool call badge. */
 function formatToolStatus(status: ToolCallViewModel['status']): string {
@@ -169,7 +202,11 @@ export function renderToolCallCard(
 	return card;
 }
 
-/** Upserts a tool call card inside an assistant turn's `.hk-tool-list` container, preserving drawer state. */
+/**
+ * Upserts a tool call inside an assistant turn's `.hk-tool-list` container, grouping
+ * consecutive file-read calls into a consolidated Read Files card while preserving
+ * drawer state on standalone tool cards.
+ */
 export function upsertToolCallCard(
 	bubbleEl: HTMLElement,
 	toolCall: ToolCallViewModel,
@@ -185,6 +222,58 @@ export function upsertToolCallCard(
 			bubbleEl.insertBefore(listEl, body);
 		} else {
 			bubbleEl.appendChild(listEl);
+		}
+	}
+
+	const existingGroup = findReadGroupForToolCall(listEl, toolCall.toolCallId);
+	if (isGroupableReadToolCall(toolCall)) {
+		if (existingGroup) {
+			existingGroup.upsertToolCall(toolCall);
+			return;
+		}
+
+		const existingCard = listEl.querySelector<HTMLElement>(
+			`[data-tool-call-id="${CSS.escape(toolCall.toolCallId)}"]`
+		);
+		if (existingCard) {
+			const prevGroup =
+				existingCard.previousElementSibling instanceof HTMLElement
+					? readGroupControllers.get(existingCard.previousElementSibling)
+					: undefined;
+			const nextGroup =
+				existingCard.nextElementSibling instanceof HTMLElement
+					? readGroupControllers.get(existingCard.nextElementSibling)
+					: undefined;
+			const adjacentGroup = prevGroup ?? nextGroup;
+			if (adjacentGroup) {
+				existingCard.remove();
+				adjacentGroup.upsertToolCall(toolCall);
+				return;
+			}
+			const replacementGroup = createTrackedReadGroup(state, vscode);
+			replacementGroup.upsertToolCall(toolCall);
+			existingCard.replaceWith(replacementGroup.element);
+			return;
+		}
+
+		const lastChild = listEl.lastElementChild;
+		const trailingGroup =
+			lastChild instanceof HTMLElement ? readGroupControllers.get(lastChild) : undefined;
+		if (trailingGroup) {
+			trailingGroup.upsertToolCall(toolCall);
+			return;
+		}
+
+		const group = createTrackedReadGroup(state, vscode);
+		group.upsertToolCall(toolCall);
+		listEl.appendChild(group.element);
+		return;
+	}
+
+	if (existingGroup) {
+		const isEmpty = existingGroup.removeToolCall(toolCall.toolCallId);
+		if (isEmpty) {
+			existingGroup.element.remove();
 		}
 	}
 

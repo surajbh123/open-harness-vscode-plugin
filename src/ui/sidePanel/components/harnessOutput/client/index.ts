@@ -46,6 +46,11 @@ export {
 	type ReasoningBlockController,
 } from './reasoningComponent';
 export {
+	createReadFilesGroup,
+	isGroupableReadToolCall,
+	type ReadFilesGroupController,
+} from './readFilesGroupComponent';
+export {
 	renderResponseFooter,
 	type ResponseFooterOptions,
 } from './responseFooterComponent';

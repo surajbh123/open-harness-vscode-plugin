@@ -45,12 +45,16 @@ export async function revealFolderInExplorer(folderPath: string): Promise<void> 
 	}
 }
 
-/** Opens the target file in VS Code without altering its selection range. */
+/** Opens the target file in VS Code without altering its selection range, falling back to `vscode.open` for binary/image files. */
 export async function openFileInEditor(filePath: string): Promise<void> {
 	try {
 		const uri = await resolveLocalFileUri(filePath);
-		const document = await vscode.workspace.openTextDocument(uri);
-		await vscode.window.showTextDocument(document, { preview: false });
+		try {
+			const document = await vscode.workspace.openTextDocument(uri);
+			await vscode.window.showTextDocument(document, { preview: false });
+		} catch {
+			await vscode.commands.executeCommand('vscode.open', uri, { preview: false });
+		}
 	} catch (error) {
 		logger.error(LOG_SCOPES.WORKSPACE_CONTEXT, 'Failed to open file in editor', {
 			filePath,

@@ -21,7 +21,7 @@ depends_on:
 used_by:
   - src/harness/harnessRegistry.ts
   - src/harness/index.ts
-doc_hash: 63466cf20296
+doc_hash: c51620bac80f
 ---
 
 # `src/harness/adapters/acpHarnessAdapter.ts`
@@ -52,7 +52,7 @@ Universal Agent Client Protocol (ACP v1) driver implementing `IHarnessAdapter` o
 - `AcpHarnessAdapter.sendTurn(sessionId, input)`: Generates a UUID `turnId`, translates input via `translateToAcpContentBlocks` when `capabilities.embeddedContextBlocks` is true (else wraps via `translateToXmlEnvelope`), emits `turn.started`, and dispatches `session/prompt` asynchronously with `timeoutMs: 0` so `sendTurn()` returns `{ turnId }` immediately while streaming notifications flow; emits `turn.completed` (`success` | `cancelled` | `error`) when the RPC settles.
 - `AcpHarnessAdapter.cancelTurn(sessionId)`: Sends cooperative `session/cancel` JSON-RPC notification if transport is alive.
 - `AcpHarnessAdapter.resolveInteraction(requestId, resolution)`: Resolves the pending `session/request_permission` Promise with `{ outcome: { outcome: 'selected', optionId } }` or `{ outcome: { outcome: 'cancelled' } }`; on `cancel_turn`, also triggers `cancelTurn(sessionId)`.
-- **Inbound `session/update` translation:** Handles `agent_message_chunk` -> `assistant.text.delta` (extracting `text`, `resource_link`, embedded `resource`, and `image` blocks via `extractAcpContentDelta`), `agent_thought_chunk` -> `assistant.thought.delta`, `plan` -> `plan.updated`, `tool_call` -> `tool.started` (+ `diff.proposed`), `tool_call_update` -> `tool.updated` (+ `diff.proposed`) or `tool.completed` (+ `diff.applied`), `available_commands_update` -> `session.ready` with `slashCommands`, `current_mode_update` -> `session.ready`, `config_option_update` -> `session.ready`, and `usage_update` -> `usage.updated` (`contextWindow` + `costUsd`). Unknown `sessionUpdate` types are logged at debug level and ignored.
+- **Inbound `session/update` translation:** Handles `agent_message_chunk` -> `assistant.text.delta` (extracting `text`, `resource_link`, embedded `resource`, and `image` blocks via `extractAcpContentDelta`), `agent_thought_chunk` -> `assistant.thought.delta`, `plan` -> `plan.updated`, `tool_call` -> `tool.started` (+ `diff.proposed`, extracting locations from `{ path }`, `{ uri }`, `{ filePath }`, `{ file_path }`, or string entries), `tool_call_update` -> `tool.updated` (+ `diff.proposed`) or `tool.completed` (+ `diff.applied`), `available_commands_update` -> `session.ready` with `slashCommands`, `current_mode_update` -> `session.ready`, `config_option_update` -> `session.ready`, and `usage_update` -> `usage.updated` (`contextWindow` + `costUsd`). Unknown `sessionUpdate` types are logged at debug level and ignored.
 - **Inbound server requests:** Handles `session/request_permission` (emits `interaction.approval_requested` with `canModifyInput: false`) and `fs/read_text_file` (serves unsaved VS Code editor buffers first, falling back to `fs.readFile` with 1-based `line` and `limit` slicing); throws JSON-RPC `-32601` for unsupported methods.
 
 <!-- AUTO:REFS:START -->

@@ -67,14 +67,14 @@ Provides a zero-dependency central registry of string constants, identifiers, la
 | `SelectionTarget` | type | `src/chunkSelector/storeSelectedLines.ts` |
 | `SELECTION_TARGET_LABELS` | const | `src/chunkSelector/storeSelectedLines.ts` |
 | `STATUS_BAR` | const | `src/ui/launcher/index.ts`, `src/ui/launcher/statusBar.ts` |
-| `SIDE_PANEL` | const | `src/ui/sidePanel/components/topBar/client.ts`, `src/ui/sidePanel/components/topBar/config.ts`, `src/ui/sidePanel/harnessMessageHandler.ts`, `src/ui/sidePanel/index.ts`, `src/ui/sidePanel/sidePanelProvider.ts` |
+| `SIDE_PANEL` | const | `src/ui/sidePanel/components/topBar/client.ts`, `src/ui/sidePanel/components/topBar/config.ts`, `src/ui/sidePanel/harnessMessageHandler.ts`, `src/ui/sidePanel/index.ts`, `src/ui/sidePanel/sidePanelProvider.ts`, `src/ui/sidePanel/toolLocations/toolLocationVerifier.ts` |
 | `TOP_BAR_ITEM_IDS` | const | `src/ui/sidePanel/components/bookmarks/client.ts`, `src/ui/sidePanel/components/promptInput/client.ts`, `src/ui/sidePanel/components/topBar/client.ts`, `src/ui/sidePanel/components/topBar/config.ts`, `src/ui/sidePanel/sidePanelProvider.ts` |
 | `TOP_BAR_LABELS` | const | `src/ui/sidePanel/components/topBar/config.ts` |
 | `DEFAULT_BOOKMARK_CATEGORY` | const | `src/stateStore/bookmarkStore.ts`, `src/ui/sidePanel/components/bookmarks/client/state.ts` |
 | `BOOKMARKS_FILTER_IDS` | const | `src/ui/sidePanel/components/bookmarks/client/listRenderer.ts`, `src/ui/sidePanel/components/bookmarks/client/state.ts`, `src/ui/sidePanel/components/bookmarks/client/toolbarController.ts`, `src/ui/sidePanel/components/bookmarks/markup.ts` |
 | `BOOKMARK_STORAGE` | const | `src/stateStore/bookmarkStore.ts` |
 | `UI_TEXT` | const | `src/extension.ts`, `src/ui/sidePanel/components/bookmarks/config.ts`, `src/ui/sidePanel/components/promptInput/client.ts`, `src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts`, `src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts`, `src/ui/sidePanel/components/promptInput/client/contextTray/compactChipsRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerView.ts`, `src/ui/sidePanel/components/promptInput/client/messages/referenceRowsRenderer.ts`, *(+2 more)* |
-| `LOG_SCOPES` | const | `src/chunkSelector/storeSelectedLines.ts`, `src/extension.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/harnessDiagnosticsChannel.ts`, `src/harness/harnessSessionManager.ts`, *(+14 more)* |
+| `LOG_SCOPES` | const | `src/chunkSelector/storeSelectedLines.ts`, `src/extension.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/harnessDiagnosticsChannel.ts`, `src/harness/harnessSessionManager.ts`, *(+15 more)* |
 | `HARNESS_CONFIG` | const | `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/harnessDiagnosticsChannel.ts`, `src/harness/harnessRegistry.ts`, `src/harness/harnessSessionManager.ts`, `src/stateStore/conversationStore.ts` |
 <!-- AUTO:REFS:END -->
 

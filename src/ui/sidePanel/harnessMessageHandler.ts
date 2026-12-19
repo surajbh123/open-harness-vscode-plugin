@@ -30,6 +30,11 @@ import type {
 	ToolCallViewModel,
 	WebviewToExtensionMessage,
 } from './components/promptInput/config';
+import {
+	extractRawToolLocationsSync,
+	ToolLocationVerifier,
+	type VerifiedToolLocation,
+} from './toolLocations';
 
 const ZOLARI_DIFF_SCHEME = 'zolari-diff';
 const MAX_TOOL_PREVIEW_CHARS = 4000;
@@ -105,6 +110,7 @@ export class HarnessMessageHandler implements vscode.Disposable {
 	private readonly diffVirtualContents = new Map<string, string>();
 	private readonly diffsByToolCallId = new Map<string, ToolCallDiff>();
 	private readonly toolCallsById = new Map<string, ToolCallViewModel>();
+	private readonly locationVerifier = new ToolLocationVerifier();
 	private readonly pendingApprovals = new Map<
 		string,
 		{ messageId: string; request: ToolApprovalViewModel }
@@ -151,6 +157,7 @@ export class HarnessMessageHandler implements vscode.Disposable {
 		this.diffVirtualContents.clear();
 		this.diffsByToolCallId.clear();
 		this.toolCallsById.clear();
+		this.locationVerifier.clear();
 		this.pendingApprovals.clear();
 		this.pendingQuestions.clear();
 	}
@@ -723,12 +730,18 @@ export class HarnessMessageHandler implements vscode.Disposable {
 			}
 			case 'tool.started': {
 				const messageId = this.resolveMessageIdForTurn(event.turnId);
+				const extractedLocations = extractRawToolLocationsSync({
+					kind: event.kind,
+					locations: event.locations,
+					input: event.input,
+					title: event.title,
+				});
 				const viewModel: ToolCallViewModel = {
 					toolCallId: event.toolCallId,
 					kind: event.kind,
 					title: event.title,
 					status: event.status,
-					locations: event.locations,
+					locations: extractedLocations.length > 0 ? extractedLocations : undefined,
 					inputPreview: formatToolPayloadPreview(event.input),
 				};
 				this.toolCallsById.set(event.toolCallId, viewModel);
@@ -738,18 +751,37 @@ export class HarnessMessageHandler implements vscode.Disposable {
 						messageId,
 						toolCall: viewModel,
 					});
+					if (extractedLocations.length > 0) {
+						void this.verifyAndPatchToolLocations(
+							messageId,
+							event.toolCallId,
+							extractedLocations
+						);
+					}
 				}
 				break;
 			}
 			case 'tool.updated': {
 				const messageId = this.resolveMessageIdForTurn(event.turnId);
 				const existing = this.toolCallsById.get(event.toolCallId);
+				const resolvedKind = event.kind ?? existing?.kind ?? 'other';
+				const freshLocations =
+					event.locations || event.input !== undefined
+						? extractRawToolLocationsSync({
+								kind: resolvedKind,
+								locations: event.locations,
+								input: event.input,
+								title: event.title ?? existing?.title,
+							})
+						: [];
+				const resolvedLocations =
+					freshLocations.length > 0 ? freshLocations : existing?.locations;
 				const updated: ToolCallViewModel = {
 					toolCallId: event.toolCallId,
 					kind: event.kind ?? existing?.kind ?? 'other',
 					title: event.title ?? existing?.title ?? 'Tool call',
 					status: event.status ?? existing?.status ?? 'running',
-					locations: event.locations ?? existing?.locations,
+					locations: resolvedLocations,
 					hasDiff: existing?.hasDiff,
 					diffFilePath: existing?.diffFilePath,
 					inputPreview: formatToolPayloadPreview(event.input) ?? existing?.inputPreview,
@@ -762,18 +794,34 @@ export class HarnessMessageHandler implements vscode.Disposable {
 						messageId,
 						toolCall: updated,
 					});
+					if (freshLocations.length > 0) {
+						void this.verifyAndPatchToolLocations(
+							messageId,
+							event.toolCallId,
+							freshLocations
+						);
+					}
 				}
 				break;
 			}
 			case 'tool.completed': {
 				const messageId = this.resolveMessageIdForTurn(event.turnId);
 				const existing = this.toolCallsById.get(event.toolCallId);
+				const freshLocations = event.locations
+					? extractRawToolLocationsSync({
+							kind: existing?.kind ?? 'other',
+							locations: event.locations,
+							title: existing?.title,
+						})
+					: [];
+				const resolvedLocations =
+					freshLocations.length > 0 ? freshLocations : existing?.locations;
 				const completed: ToolCallViewModel = {
 					toolCallId: event.toolCallId,
 					kind: existing?.kind ?? 'other',
 					title: existing?.title ?? 'Tool call',
 					status: event.status,
-					locations: event.locations ?? existing?.locations,
+					locations: resolvedLocations,
 					hasDiff: existing?.hasDiff,
 					diffFilePath: existing?.diffFilePath,
 					inputPreview: existing?.inputPreview,
@@ -786,6 +834,13 @@ export class HarnessMessageHandler implements vscode.Disposable {
 						messageId,
 						toolCall: completed,
 					});
+					if (freshLocations.length > 0) {
+						void this.verifyAndPatchToolLocations(
+							messageId,
+							event.toolCallId,
+							freshLocations
+						);
+					}
 				}
 				break;
 			}
@@ -1079,6 +1134,50 @@ export class HarnessMessageHandler implements vscode.Disposable {
 			type: 'syncHarnessState',
 			...snapshot,
 		});
+	}
+
+	/** Asynchronously verifies tool call file locations and posts a lightweight patch when resolved metadata changes. */
+	private async verifyAndPatchToolLocations(
+		messageId: string,
+		toolCallId: string,
+		rawLocations: readonly VerifiedToolLocation[]
+	): Promise<void> {
+		try {
+			const sessionCwd = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+			const verified = await this.locationVerifier.verifyLocations(rawLocations, sessionCwd);
+			const current = this.toolCallsById.get(toolCallId);
+			if (!current) {
+				return;
+			}
+			const existing = current.locations ?? [];
+			const changed =
+				existing.length !== verified.length ||
+				verified.some(
+					(loc, idx) =>
+						existing[idx]?.path !== loc.path ||
+						existing[idx]?.line !== loc.line ||
+						existing[idx]?.displayPath !== loc.displayPath ||
+						existing[idx]?.verified !== loc.verified
+				);
+			if (!changed) {
+				return;
+			}
+			const patched: ToolCallViewModel = {
+				...current,
+				locations: verified,
+			};
+			this.toolCallsById.set(toolCallId, patched);
+			this.deps.postToWebview({
+				type: 'toolCallUpdated',
+				messageId,
+				toolCall: patched,
+			});
+		} catch (error) {
+			logger.debug(LOG_SCOPES.SIDE_PANEL, 'Tool location verification failed', {
+				toolCallId,
+				error,
+			});
+		}
 	}
 
 	/** Combines configured harnesses with cached CLI probe statuses for the Agent dropdown. */
