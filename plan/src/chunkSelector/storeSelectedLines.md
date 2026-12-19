@@ -17,6 +17,7 @@ exports:
   - OnChunksAddedCallback
   - extractSelectedLineChunks
   - SelectionStore
+  - SelectionStoreProvider
   - createSelectionActionHandler
   - createAddSelectionToChatHandler
   - createAddSelectionToBookmarksHandler
@@ -30,7 +31,7 @@ used_by_count: 2
 used_by:
   - src/chunkSelector/index.ts
   - src/ui/sidePanel/context/contextMessageHandler.ts
-doc_hash: 1fa12987f480
+doc_hash: 774bd7689ca6
 ---
 
 # `src/chunkSelector/storeSelectedLines.ts`
@@ -56,8 +57,9 @@ Extracts non-empty selections from the active VS Code text editor as 1-based `Se
 | `OnChunksAddedCallback` | type | `src/chunkSelector/index.ts` |
 | `extractSelectedLineChunks` | `(editor: vscode.TextEditor) -> SelectedLineChunk[]` | `src/ui/sidePanel/context/contextMessageHandler.ts` (`handleOpenAddContextPicker()`) |
 | `SelectionStore` | type | _local / re-exported_ |
-| `createSelectionActionHandler` | `(target: SelectionTarget, store: SelectionStore, onChunksAdded?: OnChunksAddedCallback) -> () => Promise<void>` | _entry point / internal_ |
-| `createAddSelectionToChatHandler` | `(lineStore: LineStore, onChunksAdded?: OnChunksAddedCallback) -> () => Promise<void>` | `src/chunkSelector/index.ts` (`registerChunkSelector()`) |
+| `SelectionStoreProvider` | type | _local / re-exported_ |
+| `createSelectionActionHandler` | `(target: SelectionTarget, store: SelectionStoreProvider, onChunksAdded?: OnChunksAddedCallback) -> () => Promise<void>` | _entry point / internal_ |
+| `createAddSelectionToChatHandler` | `(lineStore: SelectionStoreProvider<LineStore>, onChunksAdded?: OnChunksAddedCallback) -> () => Promise<void>` | `src/chunkSelector/index.ts` (`registerChunkSelector()`) |
 | `createAddSelectionToBookmarksHandler` | `(bookmarkStore: BookmarkStore, onChunksAdded?: OnChunksAddedCallback) -> () => Promise<void>` | `src/chunkSelector/index.ts` (`registerChunkSelector()`) |
 
 **Re-exports:**

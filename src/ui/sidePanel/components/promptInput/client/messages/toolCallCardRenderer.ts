@@ -102,6 +102,7 @@ export function renderToolCallCard(
 		diffBtn.addEventListener('click', () => {
 			vscode.postMessage({
 				type: 'openDiffPreview',
+				conversationId: state.activeConversationId ?? undefined,
 				toolCallId: toolCall.toolCallId,
 			});
 		});

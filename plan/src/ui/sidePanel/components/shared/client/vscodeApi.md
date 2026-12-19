@@ -13,9 +13,10 @@ exports:
   - VsCodeWebviewApi
   - getVsCodeApi
 depends_on: []
-used_by_count: 19
+used_by_count: 20
 used_by:
   - src/ui/sidePanel/components/bookmarks/client.ts
+  - src/ui/sidePanel/components/conversationHistory/client.ts
   - src/ui/sidePanel/components/harnessOutput/client/fileLinkComponent.ts
   - src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts
   - src/ui/sidePanel/components/harnessOutput/client/responseExportComponent.ts
@@ -24,7 +25,6 @@ used_by:
   - src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts
   - src/ui/sidePanel/components/promptInput/client/contextTray/compactChipsRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/contextTray/dropZoneHandler.ts
-  - src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerController.ts
 doc_hash: 712628b42fe7
 ---
 
@@ -39,7 +39,7 @@ Exports a single canonical `VsCodeWebviewApi<TMessage, TState>` interface (inclu
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `VsCodeWebviewApi` | interface | `src/ui/sidePanel/components/promptInput/client/state/composerState.ts`, `src/ui/sidePanel/components/shared/client/webviewState.ts` |
-| `getVsCodeApi` | `() -> VsCodeWebviewApi< TMessage, TState >` | `src/ui/sidePanel/components/bookmarks/client.ts`; `src/ui/sidePanel/components/promptInput/client.ts`; `src/ui/sidePanel/components/topBar/client.ts` |
+| `getVsCodeApi` | `() -> VsCodeWebviewApi< TMessage, TState >` | `src/ui/sidePanel/components/bookmarks/client.ts`; `src/ui/sidePanel/components/conversationHistory/client.ts`; `src/ui/sidePanel/components/promptInput/client.ts`; `src/ui/sidePanel/components/topBar/client.ts` |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries

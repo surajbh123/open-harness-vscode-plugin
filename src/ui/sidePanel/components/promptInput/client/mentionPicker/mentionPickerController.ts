@@ -144,6 +144,7 @@ export function createMentionPickerController(
 
 		vscode.postMessage({
 			type: 'attachContextItem',
+			conversationId: state.activeConversationId ?? undefined,
 			item: {
 				contextId: candidate.contextId,
 				kind: candidate.kind,

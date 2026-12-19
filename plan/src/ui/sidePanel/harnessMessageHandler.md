@@ -15,6 +15,8 @@ exports:
 depends_on:
   - src/constants.ts
   - src/harness/index.ts
+  - src/stateStore/conversationRuntimeRegistry.ts
+  - src/stateStore/conversationSerializer.ts
   - src/stateStore/messageStore.ts
   - src/ui/sidePanel/toolLocations/index.ts
   - src/utils/logger/logger.ts
@@ -23,10 +25,11 @@ type_depends_on:
   - src/stateStore/conversationStore.ts
   - src/stateStore/storage/index.ts
   - src/ui/sidePanel/components/promptInput/config.ts
-used_by_count: 1
+used_by_count: 2
 used_by:
+  - src/ui/sidePanel/conversationMessageHandler.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: 6b5b67581246
+doc_hash: dbd1033bcfcc
 ---
 
 # `src/ui/sidePanel/harnessMessageHandler.ts`
@@ -51,10 +54,10 @@ Bridges the Zolari side-panel webview with `HarnessSessionManager`, `HarnessRegi
 
 ## Public Contract & References
 ### Behaviour & Side Effects
-- `HarnessMessageHandler.constructor(deps)`: Attaches unified `MessageStore` persistence hooks (`onMessageAdded`, `onDeltaDirty` 2 s `checkpointMessage`, `onMessageMutated` 500 ms checkpoint / 250 ms enrichment, `onMessageFinalized`), subscribes to `harnessSessionManager.onEvent()`, and registers the `zolari-diff` `TextDocumentContentProvider`.
-- `HarnessMessageHandler.flushPendingCheckpointsSync()`: Synchronously cancels pending checkpoint/enrichment timers and queues their latest snapshots into `ConversationStore` for clean shutdown flushing.
-- `HarnessMessageHandler.notifyDiscoveryReady()`: Single-flight hydrates persisted conversation state if needed and posts `syncHarnessState` once startup CLI discovery completes.
-- `HarnessMessageHandler.syncToWebview()`: Called on webview `ready`; awaits single-flight hydration, calls `harnessSessionManager.flushActiveDeltaBuffer()`, posts **`syncHarnessState` first** (so friendly harness names are known before rendering), prepares messages with least-privilege `webviewUri` image attachments via `workspaceStorageService.resolveAttachmentWebviewUri()`, posts `syncMessages`, and replays unresolved `pendingApprovals` and `pendingQuestions`.
+- `HarnessMessageHandler.constructor(deps)`: Accepts or creates a `ConversationRuntimeRegistry`, attaches per-conversation `MessageStore` persistence hooks (`onMessageAdded`, `onDeltaDirty` 2 s `checkpointMessage`, `onMessageMutated` 500 ms checkpoint / 250 ms enrichment, `onMessageFinalized`), wires `hasPendingInteraction` onto `HarnessSessionManager`, subscribes to `conversationId`-tagged `harnessSessionManager.onEvent()`, and registers the `zolari-diff` `TextDocumentContentProvider`.
+- `HarnessMessageHandler.activateConversation(conversationId, switchGeneration)`: Atomically switches and hydrates a conversation in canonical order: flushes active delta buffer synchronously, emits `activeConversationChanged`, emits **`syncHarnessState` first**, prepares attachment webview URIs and emits `syncMessages` (with `syncedDeltaSeqByMessageId`), invokes `onActiveConversationContextSync`, and replays only this thread's unresolved approvals and questions.
+- `HarnessMessageHandler.handleHarnessEvent({ conversationId, event })`: Updates the owning `ConversationRuntime` unconditionally, suppresses DOM-mutating streaming IPC when `conversationId !== activeConversationId` (stamping `conversationId`, `switchGeneration`, and monotonic `deltaSeq` when active), marks `unreadCompletion` on background `turn.completed`, and notifies `onConversationStatusChanged`.
+- `HarnessMessageHandler.cancelPersistenceTimers(conversationId)` / `flushPendingCheckpointsSync()`: Cancels per-conversation checkpoint/enrichment timers on thread deletion, or flushes all timers across runtimes on shutdown.
 - **Diff cache hydration & post-turn persistence:** `performHydration()` restores `lastContextWindow` and rehydrates `diffsByToolCallId` from persisted `toolCalls[]` (with `handleOpenDiffPreview()` also falling back to scanning `MessageStore`). Late `usage.updated` events resolve recent turns via a bounded 20-entry `turnToMessageId` map and persist via `messageStore.mergeMessageUsage()`; `verifyAndPatchToolLocations()` persists verified locations via `messageStore.patchToolCallLocations()`; `handleRunArenaCompare()` persists both the user prompt and `arenaMeta`-tagged side responses.
 - `HarnessMessageHandler.handleWebviewMessage(message)`: Dispatches 12 harness-specific message types (see Webview Messaging table, including `downloadHarnessResponse` and `openHarnessResponseInEditor`), returning `true` when handled and `false` otherwise.
 - `HarnessMessageHandler.handlePromptSubmission(storedMessage)`: Persists the user message to `ConversationStore`, resolves target harness (explicit selection -> active session -> first available probe -> first enabled config), calls `harnessSessionManager.sendPrompt(...)`, tracks `turnToMessageId` and `activeTurn`, posts `turnStarted`, and on failure records an error assistant bubble in-thread while classifying auth errors via `isAuthErrorMessage()`.
@@ -66,21 +69,31 @@ Bridges the Zolari side-panel webview with `HarnessSessionManager`, `HarnessRegi
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `HarnessMessageHandlerDeps` | interface | _local / re-exported_ |
-| `HarnessMessageHandler` | class (implements `vscode.Disposable`) | `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider`, `ZolariSidePanelProvider.constructor()`) |
+| `HarnessMessageHandler` | class (implements `vscode.Disposable`) | `src/ui/sidePanel/conversationMessageHandler.ts`; `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider`, `ZolariSidePanelProvider.constructor()`) |
 | `.constructor` | `(deps: HarnessMessageHandlerDeps)` | *constructed via `HarnessMessageHandler`* |
+| `.getActiveConversationId` | `() -> string \| undefined` | `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.handleCreateConversation()`, `ConversationMessageHandler.handleDeleteConversation()`, `ConversationMessageHandler.handleRenameConversation()`, `ConversationMessageHandler.handleRequestRenameConversation()`, `ConversationMessageHandler.notifyConversationStatusChanged()`, `ConversationMessageHandler.postTopBarMeta()`, +1); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.getChatSelectionStore()`, `ZolariSidePanelProvider.getContextStore()`, `ZolariSidePanelProvider.getMessageStore()`, `ZolariSidePanelProvider.handleSendMessage()`, `ZolariSidePanelProvider.handleWebviewMessage()`, `ZolariSidePanelProvider.postAttachedContextSync()`, +1) |
+| `.getSwitchGeneration` | `() -> number` | `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.nextSwitchGeneration()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.handleSendMessage()`) |
+| `.getLastSelectedHarnessId` | `() -> HarnessId \| undefined` | `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.activateFallbackConversation()`, `ConversationMessageHandler.handleCreateConversation()`) |
+| `.getRuntimeRegistry` | `() -> ConversationRuntimeRegistry` | _internal / unused_ |
+| `.cancelPersistenceTimers` | `(conversationId: string) -> void` | `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.commitPermanentDelete()`, `ConversationMessageHandler.handleDeleteConversation()`) |
 | `.flushPendingCheckpointsSync` | `() -> void` | `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.flushPersistenceSync()`) |
 | `.dispose` | `() -> void` | `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.dispose()`) |
 | `.notifyDiscoveryReady` | `() -> void` | `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.notifyHarnessDiscoveryReady()`) |
 | `.syncToWebview` | `() -> Promise<void>` | `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.handleWebviewMessage()`) |
+| `.activateConversation` | `(conversationId: string, switchGeneration: number) -> Promise<void>` | `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.activateFallbackConversation()`, `ConversationMessageHandler.handleCreateConversation()`, `ConversationMessageHandler.handleSwitchConversation()`) |
 | `.handleWebviewMessage` | `(message: WebviewToExtensionMessage) -> boolean` | `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.handleWebviewMessage()`) |
-| `.handlePromptSubmission` | `(storedMessage: ChatMessage) -> Promise<void>` | `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.handleWebviewMessage()`) |
+| `.ensureConversationHydrated` | `(requestedConversationId?: string) -> Promise<string>` | `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.handleSendMessage()`) |
+| `.handlePromptSubmission` | `(storedMessage: ChatMessage, requestedConversationId?: string) -> Promise<void>` | `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.handleSendMessage()`) |
+| `.ensureActiveConversationId` | `() -> Promise<string>` | _internal / unused_ |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
 - **Internal runtime dependencies:**
   - `src/constants.ts` — `LOG_SCOPES`, `WORKSPACE_STORAGE`
-  - `src/harness/index.ts` — `ActiveSessionSnapshot`, `ApprovalResolution`, `createDefaultHarnessCapabilities`, `HarnessAuthMethod`, `HarnessCapabilities`, `HarnessId`, `HarnessRegistry`, `HarnessSessionManager` *(+3 more)*
+  - `src/harness/index.ts` — `ActiveSessionSnapshot`, `ApprovalResolution`, `ConversationHarnessEvent`, `createDefaultHarnessCapabilities`, `HarnessCapabilities`, `HarnessId`, `HarnessRegistry`, `HarnessSessionManager` *(+2 more)*
+  - `src/stateStore/conversationRuntimeRegistry.ts` — `ConversationRuntime`, `ConversationRuntimeRegistry`
+  - `src/stateStore/conversationSerializer.ts` — `isSubstantiveMessage`
   - `src/stateStore/messageStore.ts` — `ChatMessage`, `cloneChatMessage`, `MessageStore`, `ToolCallDiff`
   - `src/ui/sidePanel/toolLocations/index.ts` — `extractRawToolLocationsSync`, `ToolLocationVerifier`, `VerifiedToolLocation`
   - `src/utils/logger/logger.ts` — `logger`
@@ -88,7 +101,7 @@ Bridges the Zolari side-panel webview with `HarnessSessionManager`, `HarnessRegi
   - `src/stateStore/context/index.ts` — `ContextReference`
   - `src/stateStore/conversationStore.ts` — `ConversationStore`
   - `src/stateStore/storage/index.ts` — `WorkspaceStorageService`
-  - `src/ui/sidePanel/components/promptInput/config.ts` — `AgentQuestionViewModel`, `ExtensionToWebviewMessage`, `HarnessAuthMethodView`, `HarnessCapabilitiesView`, `HarnessConnectionState`, `HarnessItemConnectionStatus`, `HarnessStateSnapshot`, `HarnessSummaryView` *(+3 more)*
+  - `src/ui/sidePanel/components/promptInput/config.ts` — `AgentQuestionViewModel`, `ExtensionToWebviewMessage`, `HarnessAuthMethodView`, `HarnessCapabilitiesView`, `HarnessItemConnectionStatus`, `HarnessStateSnapshot`, `HarnessSummaryView`, `ToolApprovalViewModel` *(+2 more)*
 - **External packages:** `fs/promises`, `path`, `vscode`
 <!-- AUTO:DEPS:END -->
 

@@ -25,14 +25,15 @@ type_depends_on:
   - src/harness/harnessTypes.ts
   - src/stateStore/conversationStore.ts
   - src/stateStore/messageStore.ts
-used_by_count: 5
+used_by_count: 6
 used_by:
   - src/extension.ts
   - src/harness/index.ts
+  - src/ui/sidePanel/conversationMessageHandler.ts
   - src/ui/sidePanel/harnessMessageHandler.ts
   - src/ui/sidePanel/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: 81815d4be9a7
+doc_hash: 3f672cc87b34
 ---
 
 # `src/harness/harnessSessionManager.ts`
@@ -51,7 +52,7 @@ SidePanel / HarnessController
     └── adapter.onEvent() --> bufferDelta (40 ms) / flushDeltaBuffer()
           ├── MessageStore (appendMessageDelta, updateMessageTurnState, finalizeMessage)
           ├── ConversationStore (updateThreadMetadata, upsertMessage on turn.completed)
-          └── eventEmitter.fire(NormalizedHarnessEvent) --> UI subscribers
+          └── eventEmitter.fire(ConversationHarnessEvent { conversationId, event }) --> UI subscribers
 ```
 
 ## State Machine & Lifecycle
@@ -68,14 +69,15 @@ SidePanel / HarnessController
 ## Public Contract & References
 ### Behaviour & Side Effects
 - `setMcpServerProvider(provider?)`: Registers a callback queried during `ensureSession` whenever `capabilities.mcpServerInjection === true` so Zolari's local HTTP MCP server is injected into `startSession` / `resumeSession`.
-- `ensureSession(conversationId, requestedHarnessId?)`: Resolves target harness (explicit arg -> persisted thread `harnessId` -> first `'available'` cached probe -> first enabled config), connects/resumes/starts session, persists `{ harnessId, externalSessionId }` to `ConversationStore`, and applies configured `defaults` (`model`, `mode`, `effort`) via `setSessionOption`. Disposes subscription and adapter if setup fails partway.
+- `setHasPendingInteractionPredicate(predicate?)`: Registers a predicate identifying conversations with pending approvals/questions so neither the 30-minute idle timer nor the LRU pool cap evicts blocked sessions.
+- `ensureSession(conversationId, requestedHarnessId?)`: Deduplicates concurrent connections per `conversationId` via `connectingPromises`, enforces the `HARNESS_CONFIG.MAX_POOLED_SESSIONS` (4) LRU idle eviction cap before spawning new processes, connects/resumes/starts the session, persists `{ harnessId, externalSessionId }` to `ConversationStore`, and applies configured `defaults` (`model`, `mode`, `effort`) via `setSessionOption`. Disposes subscription and adapter if setup fails partway.
 - `sendPrompt(conversationId, input, options?)`: Ensures a session, logs external attached folders via `extractAdditionalDirectories`, prepends and clears any pending cross-harness handoff digest on the wire turn (without altering UI message text), records `startedAt` and calls `adapter.sendTurn`, optionally creates a streaming assistant placeholder in `options.messageStore`, and tracks `activeTurn` (recording `firstTokenAt` on the first non-empty text or thought delta, merging `usage.updated` snapshots including `turnUsage`/`cumulativeUsage`/`costUsd`, backfilling `event.finalText` if streamed text was empty, and passing `{ completedAt, durationMs, firstTokenMs }` into `finalizeMessage` on `turn.completed`).
 - `respawnConversationSession(conversationId)`: Disposes the conversation's pooled process, calls `registry.reloadConfigs()`, and calls `ensureSession(conversationId, previousHarnessId)` so updated startup flags take effect and `resumeSession` reloads prior history when supported.
 - `restartAllSessions()`: Sequentially disposes every pooled session and re-runs `registry.discoverAll()`.
 - `runArenaCompare(options)` / `onArenaEvent(listener)`: Delegates parallel read-only 2-harness comparison runs and progress events to its owned `ArenaRunner`.
 - `flushActiveDeltaBuffer(conversationId)`: Synchronously flushes any coalesced text/thought deltas for a conversation to `MessageStore` before snapshotting for webview hydration.
 - `prepareShutdownSync()` / `awaitProcessExit(timeoutMs?)`: Strict 3-phase shutdown helpers — `prepareShutdownSync()` synchronously flushes active delta buffers, marks every in-flight streaming turn `'interrupted'` (`interruptedReason: 'extension_host_restarted'`) with pending/running tool calls marked `'failed'`, clears timers, and initiates non-blocking adapter disposal; `awaitProcessExit(500)` caps process-exit wait time.
-- `disposeConversationSession(conversationId, reason?)`: Flushes deltas, finalizes any active streaming turn as `'interrupted'`, clears timers, and disposes the pooled adapter.
+- `disposeConversationSession(conversationId, reason?, options?)`: Clears `pendingHandoffs`, best-effort cancels active turns (500 ms cap) on `'delete'`, optionally suppresses delta/interruption events (`suppressEvents: true`), clears timers, and disposes the pooled adapter.
 - `dispose()`: Single-flight disposal delegating to `prepareShutdownSync()` + `awaitProcessExit(500)` and disposing `eventEmitter`.
 - **Orphan diff synthesis & thinking duration:** `handleAdapterEvent()` populates bounded `inputPreview`/`outputPreview` on tool calls, synthesizes an `'edit'` `ToolCallRecord` when `diff.proposed`/`diff.applied` arrives without a prior `tool.started`, and tracks `thinkingStartedAt`/`thinkingDurationMs` for `"Thought for Ns"` hydration.
 
@@ -83,10 +85,11 @@ SidePanel / HarnessController
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `ActiveSessionSnapshot` | interface | `src/ui/sidePanel/harnessMessageHandler.ts` |
-| `HarnessSessionManager` | class | `src/extension.ts` (`activate()`, `module`); `src/ui/sidePanel/harnessMessageHandler.ts`; `src/ui/sidePanel/index.ts`; `src/ui/sidePanel/sidePanelProvider.ts` |
+| `HarnessSessionManager` | class | `src/extension.ts` (`activate()`, `module`); `src/ui/sidePanel/conversationMessageHandler.ts`; `src/ui/sidePanel/harnessMessageHandler.ts`; `src/ui/sidePanel/index.ts`; `src/ui/sidePanel/sidePanelProvider.ts` |
 | `.constructor` | `(registry, conversationStore, diagnostics)` | *constructed via `HarnessSessionManager`* |
 | `.setMcpServerProvider` | `(provider?: () => HarnessMcpServerConfig \| undefined) -> void` | `src/extension.ts` (`activate()`) |
-| `.onEvent` | `(listener: (event: NormalizedHarnessEvent) => void) -> vscode.Disposable` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.constructor()`) |
+| `.setHasPendingInteractionPredicate` | `(predicate?: (conversationId: string) => boolean) -> void` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.constructor()`, `HarnessMessageHandler.dispose()`) |
+| `.onEvent` | `(listener: (event: ConversationHarnessEvent) => void) -> vscode.Disposable` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.constructor()`) |
 | `.onArenaEvent` | `(listener: (event: ArenaProgressEvent) => void) -> vscode.Disposable` | _internal / unused_ |
 | `.runArenaCompare` | `(options: ArenaRunOptions) -> Promise<ArenaRunResult>` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleRunArenaCompare()`) |
 | `.getActiveSession` | `(conversationId: string) -> ActiveSessionSnapshot \| undefined` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.buildHarnessSummaryList()`, `HarnessMessageHandler.handlePromptSubmission()`, `HarnessMessageHandler.handleSetHarnessOption()`, `HarnessMessageHandler.postHarnessStateSync()`, `HarnessMessageHandler.resolveTargetHarnessId()`) |
@@ -97,10 +100,10 @@ SidePanel / HarnessController
 | `.setSessionOption` | `(conversationId: string, key: 'model' \| 'mode' \| 'effort' \| string, value: string \| boolean) -> Promise<void>` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleSetHarnessOption()`) |
 | `.respawnConversationSession` | `(conversationId: string) -> Promise<ActiveSessionSnapshot>` | _internal / unused_ |
 | `.restartAllSessions` | `() -> Promise<void>` | `src/extension.ts` (`activate()`) |
-| `.flushActiveDeltaBuffer` | `(conversationId: string) -> void` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.syncToWebview()`) |
+| `.flushActiveDeltaBuffer` | `(conversationId: string) -> void` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.activateConversation()`) |
 | `.prepareShutdownSync` | `() -> void` | `src/extension.ts` (`deactivate()`) |
 | `.awaitProcessExit` | `(timeoutMs?) -> Promise<void>` | `src/extension.ts` (`deactivate()`) |
-| `.disposeConversationSession` | `(conversationId: string, reason?: 'shutdown' \| 'idle' \| 'switch') -> Promise<void>` | _internal / unused_ |
+| `.disposeConversationSession` | `(conversationId, reason?, options?) -> Promise<void>` | `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.commitPermanentDelete()`) |
 | `.dispose` | `() -> Promise<void>` | _internal / unused_ |
 <!-- AUTO:REFS:END -->
 
@@ -116,7 +119,7 @@ SidePanel / HarnessController
   - `src/utils/logger/logger.ts` — `logger`
 - **Internal type-only dependencies:**
   - `src/harness/harnessRegistry.ts` — `HarnessRegistry`
-  - `src/harness/harnessTypes.ts` — `ApprovalResolution`, `HarnessCapabilities`, `HarnessId`, `HarnessMcpServerConfig`, `HarnessSessionInfo`, `IHarnessAdapter`, `NormalizedHarnessEvent`, `NormalizedTurnInput` *(+1 more)*
+  - `src/harness/harnessTypes.ts` — `ApprovalResolution`, `ConversationHarnessEvent`, `HarnessCapabilities`, `HarnessId`, `HarnessMcpServerConfig`, `HarnessSessionInfo`, `IHarnessAdapter`, `NormalizedHarnessEvent` *(+2 more)*
   - `src/stateStore/conversationStore.ts` — `ConversationStore`
   - `src/stateStore/messageStore.ts` — `MessageStore`, `ToolCallRecord`
 - **External packages:** `vscode`

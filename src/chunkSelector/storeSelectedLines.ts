@@ -59,6 +59,9 @@ export function extractSelectedLineChunks(editor: vscode.TextEditor): SelectedLi
 }
 
 export type SelectionStore = LineStore | BookmarkStore;
+export type SelectionStoreProvider<TStore extends SelectionStore = SelectionStore> =
+	| TStore
+	| (() => TStore);
 
 /** Appends extracted chunks into either a {@link LineStore} or {@link BookmarkStore} and returns the updated item count. */
 function appendChunksToStore(store: SelectionStore, chunks: SelectedLineChunk[]): number {
@@ -82,7 +85,7 @@ function appendChunksToStore(store: SelectionStore, chunks: SelectedLineChunk[])
  */
 export function createSelectionActionHandler(
 	target: SelectionTarget,
-	store: SelectionStore,
+	store: SelectionStoreProvider,
 	onChunksAdded?: OnChunksAddedCallback
 ): () => Promise<void> {
 	const targetLabel = SELECTION_TARGET_LABELS[target];
@@ -104,7 +107,8 @@ export function createSelectionActionHandler(
 				return;
 			}
 
-			const totalChunks = appendChunksToStore(store, newChunks);
+			const resolvedStore = typeof store === 'function' ? store() : store;
+			const totalChunks = appendChunksToStore(resolvedStore, newChunks);
 			const addedLineCount = newChunks.reduce((sum, chunk) => sum + chunk.lines.length, 0);
 
 			if (onChunksAdded) {
@@ -130,7 +134,7 @@ export function createSelectionActionHandler(
 
 /** Builds the command handler for adding selected editor lines to Zolari Chat. */
 export function createAddSelectionToChatHandler(
-	lineStore: LineStore,
+	lineStore: SelectionStoreProvider<LineStore>,
 	onChunksAdded?: OnChunksAddedCallback
 ): () => Promise<void> {
 	return createSelectionActionHandler(SELECTION_TARGETS.CHAT, lineStore, onChunksAdded);

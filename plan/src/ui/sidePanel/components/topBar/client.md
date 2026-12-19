@@ -18,7 +18,7 @@ type_depends_on:
   - src/ui/sidePanel/components/topBar/config.ts
 used_by_count: 0
 used_by: []
-doc_hash: f4f8ab03f23c
+doc_hash: b3eba6940c22
 ---
 
 # `src/ui/sidePanel/components/topBar/client.ts`
@@ -57,7 +57,7 @@ _No TypeScript exports._
   - `src/ui/sidePanel/components/shared/client/vscodeApi.ts` — `getVsCodeApi`
 - **Internal type-only dependencies:**
   - `src/ui/sidePanel/components/bookmarks/config.ts` — `BookmarksViewMode`
-  - `src/ui/sidePanel/components/topBar/config.ts` — `TopBarConfig`, `TopBarExtensionToWebviewMessage`, `TopBarItem`, `TopBarWebviewToExtensionMessage`
+  - `src/ui/sidePanel/components/topBar/config.ts` — `TopBarConfig`, `TopBarConversationMeta`, `TopBarExtensionToWebviewMessage`, `TopBarItem`, `TopBarWebviewToExtensionMessage`
 <!-- AUTO:DEPS:END -->
 
 - **State & Storage:** In-memory webview state only (`currentTopBarConfig`, `topBarIcons`, `bookmarksViewMode`, `bookmarksClickTimer`).

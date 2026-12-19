@@ -20,7 +20,7 @@ used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/promptInput/client/messages/index.ts
   - src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts
-doc_hash: dee20d87eb18
+doc_hash: 4a58cbf143fc
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts`
@@ -42,8 +42,8 @@ Renders inline cooperative tool-approval cards (`Allow Once`, `Allow for Session
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
-| `renderToolApprovalCard` | `(request: ToolApprovalViewModel, state: ComposerState, vscode: VsCodeWebviewApi) -> HTMLDivElement` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`showToolApproval()`) |
-| `renderAgentQuestionCard` | `(request: AgentQuestionViewModel, state: ComposerState, vscode: VsCodeWebviewApi) -> HTMLDivElement` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`showAgentQuestion()`) |
+| `renderToolApprovalCard` | `(request, state, vscode, conversationId?) -> HTMLDivElement` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`showToolApproval()`) |
+| `renderAgentQuestionCard` | `(request, state, vscode, conversationId?) -> HTMLDivElement` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`showAgentQuestion()`) |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries

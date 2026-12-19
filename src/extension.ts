@@ -181,15 +181,24 @@ export function activate(context: vscode.ExtensionContext) {
 		}
 	);
 
+	const newConversationDisposable = vscode.commands.registerCommand(
+		COMMANDS.NEW_CONVERSATION,
+		async () => {
+			await openSidePanel();
+			await sidePanelProvider.createNewConversation();
+		}
+	);
+
 	context.subscriptions.push(
 		helloWorldDisposable,
 		harnessLoginDisposable,
 		harnessRestartDisposable,
-		openLogsFolderDisposable
+		openLogsFolderDisposable,
+		newConversationDisposable
 	);
 
 	registerChunkSelector(context, {
-		chatSelectionStore: sidePanelProvider.getChatSelectionStore(),
+		getChatSelectionStore: () => sidePanelProvider.getChatSelectionStore(),
 		bookmarkStore: sidePanelProvider.getBookmarkStore(),
 		onAddToChat: async (chunks) => {
 			await openSidePanel();

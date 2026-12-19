@@ -35,6 +35,7 @@ export type {
 	ApprovalDecision,
 	ApprovalPromptOption,
 	ApprovalResolution,
+	ConversationHarnessEvent,
 	HarnessAuthMethod,
 	HarnessCapabilities,
 	HarnessConfigEntry,

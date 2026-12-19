@@ -73,6 +73,7 @@ export function createTextareaController(
 		}
 		vscode.postMessage({
 			type: 'cancelActiveTurn',
+			conversationId: state.activeConversationId ?? undefined,
 			turnId: activeTurn.turnId,
 		});
 	}
@@ -109,6 +110,7 @@ export function createTextareaController(
 
 		vscode.postMessage({
 			type: 'sendMessage',
+			conversationId: state.activeConversationId ?? undefined,
 			text: rawText,
 			...(inlineMentions.length > 0 ? { inlineMentions } : {}),
 			selectedOptions: { ...state.optionValues },
@@ -155,6 +157,7 @@ export function createTextareaController(
 					}
 					vscode.postMessage({
 						type: 'attachImageData',
+						conversationId: state.activeConversationId ?? undefined,
 						displayName: file.name || `screenshot-${Date.now()}.png`,
 						mimeType: item.type as
 							| 'image/png'

@@ -127,6 +127,7 @@ export function renderCompactContextChips(
 		removeBtn.addEventListener('click', () => {
 			vscode.postMessage({
 				type: 'removeContextItem',
+				conversationId: state.activeConversationId ?? undefined,
 				itemId: item.id,
 			});
 		});
@@ -143,7 +144,10 @@ export function renderCompactContextChips(
 		clearBtn.title = UI_TEXT.CONTEXT_CLEAR_ALL_TOOLTIP;
 		clearBtn.textContent = UI_TEXT.CONTEXT_CLEAR_ALL;
 		clearBtn.addEventListener('click', () => {
-			vscode.postMessage({ type: 'clearContextItems' });
+			vscode.postMessage({
+				type: 'clearContextItems',
+				conversationId: state.activeConversationId ?? undefined,
+			});
 		});
 		chipsEl.appendChild(clearBtn);
 	}

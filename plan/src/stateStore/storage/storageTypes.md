@@ -28,7 +28,7 @@ depends_on: []
 type_depends_on:
   - src/stateStore/context/contextTypes.ts
   - src/stateStore/messageTypes.ts
-used_by_count: 6
+used_by_count: 8
 used_by:
   - src/stateStore/conversationSerializer.ts
   - src/stateStore/conversationStore.ts
@@ -36,6 +36,8 @@ used_by:
   - src/stateStore/storage/index.ts
   - src/stateStore/storage/workspaceStorageService.ts
   - src/ui/sidePanel/context/contextMessageHandler.ts
+  - src/ui/sidePanel/conversationMessageHandler.ts
+  - src/ui/sidePanel/harnessMessageHandler.ts
 doc_hash: 6365d64b53ac
 ---
 
@@ -51,7 +53,7 @@ Defines the canonical host-side storage interfaces for `WorkspaceStorageService`
 | `StorageMode` | type | `src/stateStore/storage/workspaceStorageService.ts` |
 | `ConversationTitleSource` | type | `src/stateStore/conversationSerializer.ts`, `src/stateStore/conversationStore.ts` |
 | `PersistedHarnessSession` | interface | `src/stateStore/conversationSerializer.ts`, `src/stateStore/conversationStore.ts` |
-| `ConversationThreadMetadataV2` | interface | `src/stateStore/conversationSerializer.ts`, `src/stateStore/conversationStore.ts` |
+| `ConversationThreadMetadataV2` | interface | `src/stateStore/conversationSerializer.ts`, `src/stateStore/conversationStore.ts`, `src/ui/sidePanel/conversationMessageHandler.ts` |
 | `PersistedConversationIndexV2` | interface | `src/stateStore/conversationSerializer.ts`, `src/stateStore/conversationStore.ts` |
 | `PersistedConversationTranscriptV2` | interface | `src/stateStore/conversationSerializer.ts`, `src/stateStore/conversationStore.ts` |
 | `ConversationChangeKind` | type | _local / re-exported_ |

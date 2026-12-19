@@ -32,6 +32,7 @@ export const COMMANDS = {
 	ADD_SELECTION_TO_CHAT: 'Zolari.addSelectionToChat',
 	ADD_SELECTION_TO_BOOKMARKS: 'Zolari.addSelectionToBookmarks',
 	OPEN_WINDOW: 'Zolari.openWindow',
+	NEW_CONVERSATION: 'Zolari.newConversation',
 	CLOSE_AUXILIARY_BAR: 'workbench.action.closeAuxiliaryBar',
 	HARNESS_LOGIN: 'zolari.harness.login',
 	HARNESS_RESTART: 'zolari.harness.restart',
@@ -217,6 +218,16 @@ export const UI_TEXT = {
 	ACTION_OPEN: 'Open',
 	ACTION_PREVIEW_LINES: 'Preview lines',
 	ACTION_PREVIEW_SHORT: 'Preview',
+	HISTORY_TITLE: 'Conversations',
+	HISTORY_NEW_CHAT: 'New',
+	HISTORY_EMPTY: 'No conversations yet. Start a new chat to begin.',
+	HISTORY_EMPTY_PINNED: 'No pinned conversations yet.',
+	HISTORY_PIN_TOOLTIP: 'Pin conversation',
+	HISTORY_UNPIN_TOOLTIP: 'Unpin conversation',
+	HISTORY_RENAME_TOOLTIP: 'Rename conversation',
+	HISTORY_DELETE_TOOLTIP: 'Delete conversation',
+	HISTORY_CONFIRM_STOP_DELETE: 'Stop & Delete?',
+	HISTORY_UNDO: 'Undo',
 } as const;
 
 /** Structured logger scope identifiers used across extension modules. */
@@ -227,6 +238,7 @@ export const LOG_SCOPES = {
 	BOOKMARK_STORE: 'stateStore:bookmarkStore',
 	CONTEXT_STORE: 'stateStore:contextStore',
 	CONVERSATION_STORE: 'stateStore:conversationStore',
+	CONVERSATION_RUNTIME: 'stateStore:conversationRuntime',
 	MESSAGE_STORE: 'stateStore:messageStore',
 	WORKSPACE_STORAGE: 'stateStore:workspaceStorage',
 	LAUNCHER: 'ui:launcher',
@@ -246,4 +258,6 @@ export const HARNESS_CONFIG = {
 	DEFAULT_CONNECT_TIMEOUT_MS: 15_000,
 	DEFAULT_IDLE_TIMEOUT_MS: 30 * 60 * 1000,
 	DELTA_FLUSH_INTERVAL_MS: 40,
+	MAX_POOLED_SESSIONS: 4,
+	MAX_CACHED_RUNTIMES: 20,
 } as const;

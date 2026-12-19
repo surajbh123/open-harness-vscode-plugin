@@ -20,6 +20,7 @@ import { WorkspaceIndex, toWorkspaceRelativePath } from './workspaceIndex';
 
 /** Dependencies required to process context-related webview messages on the extension host. */
 export interface ContextMessageHandlerDeps {
+	conversationId?: string;
 	contextStore: ContextStore;
 	workspaceIndex: WorkspaceIndex;
 	workspaceStorageService?: WorkspaceStorageService;
@@ -150,6 +151,7 @@ async function handleAttachImageData(
 	deps.syncAttachedContext();
 	deps.postToWebview({
 		type: 'contextItemAttached',
+		conversationId: deps.conversationId,
 		item: attached,
 		insertInline: false,
 	});
@@ -196,7 +198,12 @@ async function handleOpenAddContextPicker(deps: ContextMessageHandlerDeps): Prom
 		const added = deps.contextStore.addLineChunks(chunks, toWorkspaceRelativePath);
 		deps.syncAttachedContext();
 		if (added[0]) {
-			deps.postToWebview({ type: 'contextItemAttached', item: added[0], insertInline: false });
+			deps.postToWebview({
+				type: 'contextItemAttached',
+				conversationId: deps.conversationId,
+				item: added[0],
+				insertInline: false,
+			});
 		}
 		return;
 	}
@@ -225,7 +232,12 @@ async function handleOpenAddContextPicker(deps: ContextMessageHandlerDeps): Prom
 		);
 		const item = deps.contextStore.addItem(resolved);
 		deps.syncAttachedContext();
-		deps.postToWebview({ type: 'contextItemAttached', item, insertInline: false });
+		deps.postToWebview({
+			type: 'contextItemAttached',
+			conversationId: deps.conversationId,
+			item,
+			insertInline: false,
+		});
 		return;
 	}
 
@@ -248,7 +260,12 @@ async function handleOpenAddContextPicker(deps: ContextMessageHandlerDeps): Prom
 		fileCount: picked.folder.fileCount,
 	});
 	deps.syncAttachedContext();
-	deps.postToWebview({ type: 'contextItemAttached', item, insertInline: false });
+	deps.postToWebview({
+		type: 'contextItemAttached',
+		conversationId: deps.conversationId,
+		item,
+		insertInline: false,
+	});
 }
 
 /**
@@ -296,6 +313,7 @@ export function handleContextWebviewMessage(
 					deps.syncAttachedContext();
 					deps.postToWebview({
 						type: 'contextItemAttached',
+						conversationId: deps.conversationId,
 						item: attached,
 						insertInline: message.insertInline ?? false,
 						pendingMentionId: message.pendingMentionId,

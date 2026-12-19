@@ -411,6 +411,12 @@ export type NormalizedHarnessEvent =
 			fatal?: boolean;
 	  };
 
+/** Normalized harness event tagged with its owning Zolari conversation thread ID. */
+export interface ConversationHarnessEvent {
+	conversationId: string;
+	event: NormalizedHarnessEvent;
+}
+
 /**
  * Unified adapter contract implemented by every Zolari wire-protocol driver
  * (ACP, Codex app-server, Claude stream-json, Antigravity stream-json, VS Code LM).

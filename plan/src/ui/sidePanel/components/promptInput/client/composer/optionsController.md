@@ -23,7 +23,7 @@ used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/promptInput/client.ts
   - src/ui/sidePanel/components/promptInput/client/composer/index.ts
-doc_hash: 67d8e0af4aa2
+doc_hash: 85bd1ffbc6eb
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts`

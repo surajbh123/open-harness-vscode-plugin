@@ -13,7 +13,7 @@ exports: []
 depends_on: []
 used_by_count: 0
 used_by: []
-doc_hash: 4f20d5f1cdbe
+doc_hash: 2b1179bcd653
 ---
 
 # `esbuild.js`
@@ -31,7 +31,7 @@ Configures and runs dual `esbuild` build contexts: `extensionCtx` (Node CJS bund
 - **CLI Flags:** `--production` (enables minification, disables sourcemaps, sets `__DEV__ = false`, drops `console`), `--watch` (runs both contexts in parallel watch mode).
 - **Outputs:**
   - `src/extension.ts` -> `dist/extension.js` (`platform: 'node'`, `format: 'cjs'`, `external: ['vscode']`)
-  - `src/ui/sidePanel/components/{bookmarks,promptInput,topBar}/{client.ts,styles.css}` and `src/ui/sidePanel/components/{harnessOutput,mermaid}/styles.css` -> `dist/webview/**` (`platform: 'browser'`, `format: 'iife'`, `outbase: 'src/ui/sidePanel/components'`).
+  - `src/ui/sidePanel/components/{bookmarks,conversationHistory,promptInput,topBar}/{client.ts,styles.css}` and `src/ui/sidePanel/components/{harnessOutput,mermaid}/styles.css` -> `dist/webview/**` (`platform: 'browser'`, `format: 'iife'`, `outbase: 'src/ui/sidePanel/components'`).
   - `node_modules/mermaid/dist/mermaid.min.js` -> copied via `copyMermaidRuntimeAsset()` to `dist/webview/mermaid/mermaid.min.js` for on-demand webview loading.
 
 ## Design Decisions (Why)

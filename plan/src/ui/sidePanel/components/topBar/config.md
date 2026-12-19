@@ -14,20 +14,23 @@ exports:
   - TopBarItem
   - TopBarConfig
   - TopBarWebviewToExtensionMessage
+  - TopBarConversationMeta
   - TopBarExtensionToWebviewMessage
   - DEFAULT_TOP_BAR_CONFIG
 depends_on:
   - src/constants.ts
 type_depends_on:
   - src/ui/sidePanel/components/bookmarks/config.ts
-used_by_count: 5
+used_by_count: 7
 used_by:
+  - src/ui/sidePanel/components/promptInput/client.ts
   - src/ui/sidePanel/components/topBar/client.ts
   - src/ui/sidePanel/components/topBar/index.ts
   - src/ui/sidePanel/components/topBar/markup.ts
   - src/ui/sidePanel/components/topBar/script.ts
+  - src/ui/sidePanel/conversationMessageHandler.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: 5774f8a46280
+doc_hash: bf4a616dc975
 ---
 
 # `src/ui/sidePanel/components/topBar/config.ts`
@@ -44,7 +47,8 @@ Defines the declarative configuration types (`TopBarItemVariant`, `TopBarItem`, 
 | `TopBarItem` | interface | `src/ui/sidePanel/components/topBar/client.ts`, `src/ui/sidePanel/components/topBar/markup.ts` |
 | `TopBarConfig` | interface | `src/ui/sidePanel/components/topBar/client.ts`, `src/ui/sidePanel/components/topBar/markup.ts`, `src/ui/sidePanel/components/topBar/script.ts`, `src/ui/sidePanel/sidePanelProvider.ts` |
 | `TopBarWebviewToExtensionMessage` | type | `src/ui/sidePanel/components/topBar/client.ts`, `src/ui/sidePanel/sidePanelProvider.ts` |
-| `TopBarExtensionToWebviewMessage` | type | `src/ui/sidePanel/components/topBar/client.ts`, `src/ui/sidePanel/sidePanelProvider.ts` |
+| `TopBarConversationMeta` | interface | `src/ui/sidePanel/components/promptInput/client.ts`, `src/ui/sidePanel/components/topBar/client.ts`, `src/ui/sidePanel/conversationMessageHandler.ts` |
+| `TopBarExtensionToWebviewMessage` | type | `src/ui/sidePanel/components/topBar/client.ts`, `src/ui/sidePanel/conversationMessageHandler.ts`, `src/ui/sidePanel/sidePanelProvider.ts` |
 | `DEFAULT_TOP_BAR_CONFIG` | const | `src/ui/sidePanel/components/topBar/markup.ts`, `src/ui/sidePanel/components/topBar/script.ts`, `src/ui/sidePanel/sidePanelProvider.ts` |
 <!-- AUTO:REFS:END -->
 

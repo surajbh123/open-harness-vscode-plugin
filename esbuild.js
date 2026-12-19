@@ -72,6 +72,8 @@ async function main() {
 		entryPoints: [
 			'src/ui/sidePanel/components/bookmarks/client.ts',
 			'src/ui/sidePanel/components/bookmarks/styles.css',
+			'src/ui/sidePanel/components/conversationHistory/client.ts',
+			'src/ui/sidePanel/components/conversationHistory/styles.css',
 			'src/ui/sidePanel/components/harnessOutput/styles.css',
 			'src/ui/sidePanel/components/mermaid/styles.css',
 			'src/ui/sidePanel/components/promptInput/client.ts',

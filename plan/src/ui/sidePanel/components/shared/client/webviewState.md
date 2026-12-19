@@ -22,8 +22,10 @@ exports:
 depends_on: []
 type_depends_on:
   - src/ui/sidePanel/components/shared/client/vscodeApi.ts
-used_by_count: 0
-used_by: []
+used_by_count: 2
+used_by:
+  - src/ui/sidePanel/components/conversationHistory/client.ts
+  - src/ui/sidePanel/components/promptInput/client.ts
 doc_hash: 02260ee9e534
 ---
 
@@ -42,9 +44,9 @@ Manages VS Code's single per-webview `vscode.getState()` / `vscode.setState()` s
 | `ConversationHistoryWebviewStateSlice` | interface | _local / re-exported_ |
 | `ZolariWebviewStateV1` | interface | _local / re-exported_ |
 | `WebviewStateSliceKey` | type | _local / re-exported_ |
-| `readWebviewState` | `(vscode: VsCodeWebviewApi<unknown, unknown>) -> ZolariWebviewStateV1` | _entry point / internal_ |
-| `patchWebviewStateSlice` | `(vscode: VsCodeWebviewApi<unknown, unknown>, sliceKey: K, updater: ...) -> ZolariWebviewStateV1` | _entry point / internal_ |
-| `saveConversationDraft` | `(vscode: VsCodeWebviewApi<unknown, unknown>, conversationId: string, text: string) -> void` | _entry point / internal_ |
+| `readWebviewState` | `(vscode: VsCodeWebviewApi<unknown, unknown>) -> ZolariWebviewStateV1` | `src/ui/sidePanel/components/conversationHistory/client.ts`; `src/ui/sidePanel/components/promptInput/client.ts` |
+| `patchWebviewStateSlice` | `(vscode: VsCodeWebviewApi<unknown, unknown>, sliceKey: K, updater: ...) -> ZolariWebviewStateV1` | `src/ui/sidePanel/components/conversationHistory/client.ts` |
+| `saveConversationDraft` | `(vscode: VsCodeWebviewApi<unknown, unknown>, conversationId: string, text: string) -> void` | `src/ui/sidePanel/components/promptInput/client.ts` |
 | `readConversationDraft` | `(vscode: VsCodeWebviewApi<unknown, unknown>, conversationId: string) -> string` | _entry point / internal_ |
 <!-- AUTO:REFS:END -->
 

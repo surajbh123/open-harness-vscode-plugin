@@ -18,15 +18,18 @@ depends_on:
   - src/constants.ts
   - src/stateStore/bookmarkStore.ts
   - src/stateStore/context/index.ts
+  - src/stateStore/conversationRuntimeRegistry.ts
   - src/stateStore/lineStore.ts
   - src/stateStore/messageStore.ts
   - src/ui/sidePanel/bookmarksMessageHandler.ts
   - src/ui/sidePanel/components/bookmarks/index.ts
+  - src/ui/sidePanel/components/conversationHistory/index.ts
   - src/ui/sidePanel/components/harnessOutput/index.ts
   - src/ui/sidePanel/components/mermaid/index.ts
   - src/ui/sidePanel/components/promptInput/index.ts
   - src/ui/sidePanel/components/topBar/index.ts
   - src/ui/sidePanel/context/index.ts
+  - src/ui/sidePanel/conversationMessageHandler.ts
   - src/ui/sidePanel/harnessMessageHandler.ts
   - src/utils/logger/logger.ts
   - src/utils/security/secretRedactor.ts
@@ -38,13 +41,13 @@ used_by_count: 2
 used_by:
   - src/extension.ts
   - src/ui/sidePanel/index.ts
-doc_hash: 7e24166889e7
+doc_hash: 562de458b5b0
 ---
 
 # `src/ui/sidePanel/sidePanelProvider.ts`
 
 ## Purpose
-Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI inside VS Code's Secondary Side Bar webview. Composes the `topBar`, `bookmarks`, `harnessOutput`, `mermaid`, and `promptInput` components under a strict nonce-based Content Security Policy, coordinates `MessageStore`, `ContextStore`, `WorkspaceIndex`, `LineStore`, and `BookmarkStore`, and routes inbound webview messages to core handlers, `HarnessMessageHandler`, `handleContextWebviewMessage`, and `handleBookmarksWebviewMessage`.
+Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI inside VS Code's Secondary Side Bar webview. Composes the `topBar`, `bookmarks`, `conversationHistory`, `harnessOutput`, `mermaid`, and `promptInput` components under a strict nonce-based Content Security Policy, coordinates `ConversationRuntimeRegistry` (per-thread `MessageStore`, `ContextStore`, `LineStore`), `WorkspaceIndex`, and `BookmarkStore`, and routes inbound webview messages to core handlers, `ConversationMessageHandler`, `HarnessMessageHandler`, `handleContextWebviewMessage`, and `handleBookmarksWebviewMessage`.
 - **Out of scope:** Provider registration and open/close commands (`src/ui/sidePanel/index.ts`), agent harness session/streaming translation (`src/ui/sidePanel/harnessMessageHandler.ts`), context search/navigation (`src/ui/sidePanel/context/*`), bookmark mutations (`src/ui/sidePanel/bookmarksMessageHandler.ts`), and webview DOM rendering (`src/ui/sidePanel/components/*`).
 
 ## Data Flow
@@ -59,9 +62,11 @@ Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI insid
 
 ## Public Contract & References
 ### Behaviour & Side Effects
-- `ZolariSidePanelProvider.constructor(...)`: Initializes all session stores (with sensible default instances), creates `WorkspaceIndex`, and conditionally constructs `HarnessMessageHandler` when `harnessServices` is supplied (passing `workspaceStorageService`, `getWebview`, and optional `registerDiffProvider`).
-- `ZolariSidePanelProvider.flushPersistenceSync()`: Synchronously cancels pending checkpoint/enrichment timers in `HarnessMessageHandler` and queues their latest snapshots for shutdown flush.
-- `ZolariSidePanelProvider.resolveWebviewView(webviewView)`: Sets `enableScripts: true` and least-privilege `localResourceRoots: [this.extensionUri, ...(attachmentsRoot ? [attachmentsRoot] : [])]` (never `storageUri`), assigns the nonce-CSP HTML shell embedding `topBar`, `bookmarks`, `harnessOutput` styles, `mermaid` styles/bootstrap script, and `promptInput` styles/markup/scripts, subscribes `onDidReceiveMessage`, and registers `onDidDispose` cleanup. On webview `ready`, chains `postAttachedContextSync()` and `postChatSelectionsSync()` after `harnessMessageHandler.syncToWebview()` resolves.
+- `ZolariSidePanelProvider.constructor(...)`: Initializes fallback session stores and `WorkspaceIndex`, and when `harnessServices` is supplied constructs `ConversationRuntimeRegistry`, `HarnessMessageHandler`, and `ConversationMessageHandler` wired together for multi-thread isolation.
+- `ZolariSidePanelProvider.createNewConversation()` / `ensureChatVisible(preserveBookmarksSplit?)`: Creates a new conversation (or reuses an empty draft) and ensures the Chat pane is visible while optionally preserving Bookmarks Split Mode.
+- `ZolariSidePanelProvider.getMessageStore()` / `getContextStore()` / `getChatSelectionStore()`: Dynamically resolve the active conversation's isolated stores from `ConversationRuntimeRegistry` (falling back to session defaults when harness services are omitted).
+- `ZolariSidePanelProvider.flushPersistenceSync()`: Synchronously commits pending soft-delete timers in `ConversationMessageHandler` and cancels/flushes checkpoint timers in `HarnessMessageHandler`.
+- `ZolariSidePanelProvider.resolveWebviewView(webviewView)`: Sets `enableScripts: true` and least-privilege `localResourceRoots: [this.extensionUri, ...(attachmentsRoot ? [attachmentsRoot] : [])]` (never `storageUri`), assigns the nonce-CSP HTML shell embedding `topBar`, `bookmarks`, `conversationHistory`, `harnessOutput`, `mermaid`, and `promptInput` (with scripts strictly ordered `topBar` -> `bookmarks` -> `mermaid` -> `conversationHistory` -> `promptInput`), subscribes `onDidReceiveMessage`, and registers `onDidDispose` cleanup. On `ready`, triggers `harnessMessageHandler.syncToWebview()` followed by `conversationMessageHandler.syncConversationList()`. On `sendMessage`, awaits `ensureConversationHydrated(conversationId)` before mutating `MessageStore`.
 - `ZolariSidePanelProvider.addLineChunksToContext(chunks, focusChatTab = true)` / `syncChatSelections(focusChatTab = true)`: Bridges editor or bookmark `SelectedLineChunk` items into `ContextStore` (converting paths via `toWorkspaceRelativePath`), optionally switches top bar to Chat (`bookmarksMode: 'hidden'`), and posts both `syncAttachedContext` and `syncChatSelections`.
 - `ZolariSidePanelProvider.syncBookmarks(focusBookmarksTab = true)`: Opens Bookmarks (`'split'` unless already `'full'`) and posts `syncBookmarks` with active bookmarks, trash, categories, and `activeCategoryId`.
 - `ZolariSidePanelProvider.updatePromptInputConfig` / `updateTopBarConfig` / `updateBookmarksConfig` / `setTopBarActiveItem`: Mutate host declarative config state and immediately sync the change to the active webview.
@@ -77,6 +82,8 @@ Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI insid
 | `.flushPersistenceSync` | `() -> void` | `src/extension.ts` (`deactivate()`) |
 | `.dispose` | `() -> void` | _internal / unused_ |
 | `.notifyHarnessDiscoveryReady` | `() -> void` | `src/extension.ts` (`activate()`) |
+| `.createNewConversation` | `() -> Promise<void>` | `src/extension.ts` (`activate()`) |
+| `.ensureChatVisible` | `(preserveBookmarksSplit?) -> void` | _internal / unused_ |
 | `.getMessageStore` | `() -> MessageStore` | _internal / unused_ |
 | `.getChatSelectionStore` | `() -> LineStore` | `src/extension.ts` (`activate()`) |
 | `.getContextStore` | `() -> ContextStore` | _internal / unused_ |
@@ -99,15 +106,18 @@ Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI insid
   - `src/constants.ts` — `LOG_SCOPES`, `SIDE_PANEL`, `TOP_BAR_ITEM_IDS`
   - `src/stateStore/bookmarkStore.ts` — `BookmarkStore`
   - `src/stateStore/context/index.ts` — `ContextReference`, `ContextStore`
+  - `src/stateStore/conversationRuntimeRegistry.ts` — `ConversationRuntimeRegistry`
   - `src/stateStore/lineStore.ts` — `LineStore`, `SelectedLineChunk`
   - `src/stateStore/messageStore.ts` — `MessageStore`
   - `src/ui/sidePanel/bookmarksMessageHandler.ts` — `handleBookmarksWebviewMessage`
   - `src/ui/sidePanel/components/bookmarks/index.ts` — `BookmarksConfig`, `BookmarksExtensionToWebviewMessage`, `BookmarksViewMode`, `BookmarksWebviewToExtensionMessage`, `DEFAULT_BOOKMARKS_CONFIG`, `getBookmarksMarkup`, `getBookmarksScript`, `getBookmarksStyles`
+  - `src/ui/sidePanel/components/conversationHistory/index.ts` — `ConversationHistoryConfig`, `ConversationHistoryExtensionToWebviewMessage`, `ConversationHistoryWebviewToExtensionMessage`, `DEFAULT_CONVERSATION_HISTORY_CONFIG`, `getConversationHistoryMarkup`, `getConversationHistoryScript`, `getConversationHistoryStyles`
   - `src/ui/sidePanel/components/harnessOutput/index.ts` — `getHarnessOutputStyles`
   - `src/ui/sidePanel/components/mermaid/index.ts` — `getMermaidScript`, `getMermaidStyles`
   - `src/ui/sidePanel/components/promptInput/index.ts` — `DEFAULT_PROMPT_INPUT_CONFIG`, `ExtensionToWebviewMessage`, `getPromptInputMarkup`, `getPromptInputScript`, `getPromptInputStyles`, `PromptInputConfig`, `WebviewToExtensionMessage`
   - `src/ui/sidePanel/components/topBar/index.ts` — `DEFAULT_TOP_BAR_CONFIG`, `getTopBarMarkup`, `getTopBarScript`, `getTopBarStyles`, `TopBarConfig`, `TopBarExtensionToWebviewMessage`, `TopBarWebviewToExtensionMessage`
   - `src/ui/sidePanel/context/index.ts` — `handleContextWebviewMessage`, `openFileInEditor`, `openSelectionInEditor`, `toWorkspaceRelativePath`, `WorkspaceIndex`
+  - `src/ui/sidePanel/conversationMessageHandler.ts` — `ConversationMessageHandler`
   - `src/ui/sidePanel/harnessMessageHandler.ts` — `HarnessMessageHandler`
   - `src/utils/logger/logger.ts` — `logger`
   - `src/utils/security/secretRedactor.ts` — `redactPayload`

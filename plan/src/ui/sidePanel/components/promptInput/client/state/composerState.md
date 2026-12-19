@@ -15,6 +15,7 @@ exports:
   - MentionPickerState
   - HarnessClientState
   - createInitialHarnessClientState
+  - ActiveThreadDraft
   - ComposerState
   - createComposerState
 depends_on: []
@@ -35,7 +36,7 @@ used_by:
   - src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts
   - src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts
   - src/ui/sidePanel/components/promptInput/client/contextTray/compactChipsRenderer.ts
-doc_hash: 93c5a64afe5a
+doc_hash: c7cd5ece1d28
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/state/composerState.ts`
@@ -57,6 +58,7 @@ Defines the shared mutable webview state container (`ComposerState`), typed VS C
 | `MentionPickerState` | interface | _local / re-exported_ |
 | `HarnessClientState` | type | _local / re-exported_ |
 | `createInitialHarnessClientState` | `() -> HarnessClientState` | _entry point / internal_ |
+| `ActiveThreadDraft` | interface | _local / re-exported_ |
 | `ComposerState` | interface | `src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts`, `src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts`, `src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts`, `src/ui/sidePanel/components/promptInput/client/contextTray/compactChipsRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/contextTray/index.ts`, `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerController.ts`, `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerView.ts`, `src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts`, *(+5 more)* |
 | `createComposerState` | `(config: PromptInputConfig, icons: Readonly<Record<string, string>>) -> ComposerState` | `src/ui/sidePanel/components/promptInput/client.ts` |
 <!-- AUTO:REFS:END -->

@@ -18,6 +18,7 @@ import { redactPayload, type HarnessDiagnosticsChannel } from './harnessDiagnost
 import type { HarnessRegistry } from './harnessRegistry';
 import type {
 	ApprovalResolution,
+	ConversationHarnessEvent,
 	HarnessCapabilities,
 	HarnessId,
 	HarnessMcpServerConfig,
@@ -71,6 +72,7 @@ interface PooledConversationSession {
 	activeTurn?: ActiveTurnContext;
 	deltaBuffer?: PendingDeltaBuffer;
 	idleTimer?: NodeJS.Timeout;
+	lastActivityAt: number;
 }
 
 /**
@@ -84,10 +86,15 @@ export class HarnessSessionManager {
 	private readonly conversationStore: ConversationStore;
 	private readonly diagnostics: HarnessDiagnosticsChannel;
 	private readonly pool = new Map<string, PooledConversationSession>();
+	private readonly connectingPromises = new Map<
+		string,
+		{ targetHarnessId: HarnessId; promise: Promise<ActiveSessionSnapshot> }
+	>();
 	private readonly pendingHandoffs = new Map<string, string>();
-	private readonly eventEmitter = new vscode.EventEmitter<NormalizedHarnessEvent>();
+	private readonly eventEmitter = new vscode.EventEmitter<ConversationHarnessEvent>();
 	private readonly arenaRunner: ArenaRunner;
 	private mcpServerProvider?: () => HarnessMcpServerConfig | undefined;
+	private hasPendingInteractionPredicate?: (conversationId: string) => boolean;
 	private shutdownDisposePromises: Promise<unknown>[] = [];
 	private disposePromise?: Promise<void>;
 
@@ -110,8 +117,15 @@ export class HarnessSessionManager {
 		this.mcpServerProvider = provider;
 	}
 
-	/** Subscribes to coalesced, normalized harness events across all active sessions. */
-	public onEvent(listener: (event: NormalizedHarnessEvent) => void): vscode.Disposable {
+	/** Registers an optional predicate identifying threads with pending approvals/questions that must not be LRU-evicted. */
+	public setHasPendingInteractionPredicate(
+		predicate?: (conversationId: string) => boolean
+	): void {
+		this.hasPendingInteractionPredicate = predicate;
+	}
+
+	/** Subscribes to coalesced, normalized harness events tagged with their owning `conversationId`. */
+	public onEvent(listener: (event: ConversationHarnessEvent) => void): vscode.Disposable {
 		return this.eventEmitter.event(listener);
 	}
 
@@ -161,6 +175,41 @@ export class HarnessSessionManager {
 			);
 		}
 
+		const inFlight = this.connectingPromises.get(conversationId);
+		if (inFlight) {
+			if (inFlight.targetHarnessId === targetHarnessId) {
+				return inFlight.promise;
+			}
+			await inFlight.promise.catch(() => undefined);
+		}
+
+		const existing = this.pool.get(conversationId);
+		if (existing && existing.harnessId === targetHarnessId) {
+			this.touchIdleTimer(existing);
+			return this.toSnapshot(existing);
+		}
+
+		const connectPromise = this.performEnsureSession(conversationId, targetHarnessId);
+		this.connectingPromises.set(conversationId, {
+			targetHarnessId,
+			promise: connectPromise,
+		});
+		try {
+			return await connectPromise;
+		} finally {
+			const current = this.connectingPromises.get(conversationId);
+			if (current?.promise === connectPromise) {
+				this.connectingPromises.delete(conversationId);
+			}
+		}
+	}
+
+	/** Internal single-flight session creation/resume body for {@link ensureSession}. */
+	private async performEnsureSession(
+		conversationId: string,
+		targetHarnessId: HarnessId
+	): Promise<ActiveSessionSnapshot> {
+		const thread = this.conversationStore.getThread(conversationId);
 		const existing = this.pool.get(conversationId);
 		if (existing && existing.harnessId === targetHarnessId) {
 			this.touchIdleTimer(existing);
@@ -174,8 +223,10 @@ export class HarnessSessionManager {
 					'Cannot switch agent harness while a turn is in progress. Cancel the active turn first.'
 				);
 			}
-			await this.disposeConversationSession(conversationId);
+			await this.disposeConversationSession(conversationId, 'switch');
 		}
+
+		await this.evictLruIdleSessionsIfNeeded(conversationId);
 
 		// Synthesize a bounded (~16 KB) cross-harness handoff digest when switching mid-thread.
 		if (
@@ -253,6 +304,7 @@ export class HarnessSessionManager {
 				subscription: new vscode.Disposable(() => {}),
 				capabilities,
 				sessionInfo,
+				lastActivityAt: Date.now(),
 			};
 
 			subscription = adapter.onEvent((event) => {
@@ -516,15 +568,45 @@ export class HarnessSessionManager {
 	/** Disposes a single pooled conversation session and clears its timers and delta buffers. */
 	public async disposeConversationSession(
 		conversationId: string,
-		reason: 'shutdown' | 'idle' | 'switch' = 'switch'
+		reason: 'shutdown' | 'idle' | 'switch' | 'delete' = 'switch',
+		options?: { suppressEvents?: boolean }
 	): Promise<void> {
+		this.pendingHandoffs.delete(conversationId);
 		const pooled = this.pool.get(conversationId);
 		if (!pooled) {
 			return;
 		}
 		this.pool.delete(conversationId);
-		this.flushDeltaBuffer(pooled);
-		this.finalizeInterruptedTurnSync(pooled, reason);
+		if (options?.suppressEvents) {
+			if (pooled.deltaBuffer?.timer) {
+				clearTimeout(pooled.deltaBuffer.timer);
+			}
+			pooled.deltaBuffer = undefined;
+		} else {
+			this.flushDeltaBuffer(pooled);
+		}
+		if (reason === 'delete' && pooled.activeTurn) {
+			let cancelTimer: NodeJS.Timeout | undefined;
+			try {
+				await Promise.race([
+					pooled.adapter
+						.cancelTurn(pooled.sessionInfo.sessionId, pooled.activeTurn.turnId)
+						.catch(() => undefined),
+					new Promise<void>((resolve) => {
+						cancelTimer = setTimeout(resolve, 500);
+					}),
+				]);
+			} finally {
+				if (cancelTimer) {
+					clearTimeout(cancelTimer);
+				}
+			}
+		}
+		if (!options?.suppressEvents) {
+			this.finalizeInterruptedTurnSync(pooled, reason);
+		} else {
+			pooled.activeTurn = undefined;
+		}
 		if (pooled.idleTimer) {
 			clearTimeout(pooled.idleTimer);
 			pooled.idleTimer = undefined;
@@ -548,7 +630,7 @@ export class HarnessSessionManager {
 	/** Synchronously marks an active streaming turn as `'interrupted'` before tearing down its adapter. */
 	private finalizeInterruptedTurnSync(
 		pooled: PooledConversationSession,
-		reason: 'shutdown' | 'idle' | 'switch'
+		reason: 'shutdown' | 'idle' | 'switch' | 'delete'
 	): void {
 		const activeTurn = pooled.activeTurn;
 		pooled.activeTurn = undefined;
@@ -608,8 +690,38 @@ export class HarnessSessionManager {
 		return this.registry.getConfigs().find((cfg) => cfg.enabled)?.id;
 	}
 
+	/** Evicts least-recently-used idle sessions when the live process pool reaches {@link HARNESS_CONFIG.MAX_POOLED_SESSIONS}. */
+	private async evictLruIdleSessionsIfNeeded(excludeConversationId: string): Promise<void> {
+		while (this.pool.size >= HARNESS_CONFIG.MAX_POOLED_SESSIONS) {
+			let oldest: PooledConversationSession | undefined;
+			for (const entry of this.pool.values()) {
+				if (entry.conversationId === excludeConversationId) {
+					continue;
+				}
+				if (entry.activeTurn) {
+					continue;
+				}
+				if (this.hasPendingInteractionPredicate?.(entry.conversationId)) {
+					continue;
+				}
+				if (!oldest || entry.lastActivityAt < oldest.lastActivityAt) {
+					oldest = entry;
+				}
+			}
+			if (!oldest) {
+				break;
+			}
+			this.diagnostics.info(oldest.harnessId, 'Evicting LRU idle harness session', {
+				conversationId: oldest.conversationId,
+				poolSize: this.pool.size,
+			});
+			await this.disposeConversationSession(oldest.conversationId, 'idle');
+		}
+	}
+
 	/** Resets the idle eviction timer for a pooled conversation session. */
 	private touchIdleTimer(pooled: PooledConversationSession): void {
+		pooled.lastActivityAt = Date.now();
 		if (pooled.idleTimer) {
 			clearTimeout(pooled.idleTimer);
 		}
@@ -617,7 +729,7 @@ export class HarnessSessionManager {
 			this.registry.getConfig(pooled.harnessId)?.idleTimeoutMs ??
 			HARNESS_CONFIG.DEFAULT_IDLE_TIMEOUT_MS;
 		pooled.idleTimer = setTimeout(() => {
-			if (pooled.activeTurn) {
+			if (pooled.activeTurn || this.hasPendingInteractionPredicate?.(pooled.conversationId)) {
 				this.touchIdleTimer(pooled);
 				return;
 			}
@@ -643,7 +755,10 @@ export class HarnessSessionManager {
 			logger.debug(LOG_SCOPES.HARNESS, `[${pooled.harnessId}] Harness -> session.ready`, () =>
 				redactPayload(event.session)
 			);
-			this.eventEmitter.fire(event);
+			this.eventEmitter.fire({
+				conversationId: pooled.conversationId,
+				event,
+			});
 			return;
 		}
 
@@ -834,7 +949,10 @@ export class HarnessSessionManager {
 			void this.disposeConversationSession(pooled.conversationId);
 		}
 
-		this.eventEmitter.fire(event);
+		this.eventEmitter.fire({
+			conversationId: pooled.conversationId,
+			event,
+		});
 	}
 
 	/** Accumulates text/thought deltas and schedules a ~40 ms coalesced flush. */
@@ -918,11 +1036,14 @@ export class HarnessSessionManager {
 				);
 			}
 			this.eventEmitter.fire({
-				type: 'assistant.thought.delta',
-				harnessId: buffer.harnessId,
-				sessionId: buffer.sessionId,
-				turnId: buffer.turnId,
-				delta: buffer.thoughtDelta,
+				conversationId: pooled.conversationId,
+				event: {
+					type: 'assistant.thought.delta',
+					harnessId: buffer.harnessId,
+					sessionId: buffer.sessionId,
+					turnId: buffer.turnId,
+					delta: buffer.thoughtDelta,
+				},
 			});
 		}
 
@@ -944,11 +1065,14 @@ export class HarnessSessionManager {
 				);
 			}
 			this.eventEmitter.fire({
-				type: 'assistant.text.delta',
-				harnessId: buffer.harnessId,
-				sessionId: buffer.sessionId,
-				turnId: buffer.turnId,
-				delta: buffer.textDelta,
+				conversationId: pooled.conversationId,
+				event: {
+					type: 'assistant.text.delta',
+					harnessId: buffer.harnessId,
+					sessionId: buffer.sessionId,
+					turnId: buffer.turnId,
+					delta: buffer.textDelta,
+				},
 			});
 		}
 	}

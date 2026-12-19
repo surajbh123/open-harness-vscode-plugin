@@ -11,16 +11,17 @@ High-level system architecture and navigation guide for humans and AI agents.
 flowchart TB
     subgraph Host["Extension Host (Node CJS · dist/extension.js)"]
         EXT["extension.ts\nActivation & Wiring"]
-        STORES["Stores\nLine / Context / Bookmark / Message / Conversation"]
+        STORES["Stores\nLine / Context / Bookmark / Message / Conversation / RuntimeRegistry"]
         PROV["SidePanelProvider\nWebview Host & CSP Nonce"]
-        HANDLERS["Message Handlers\nHarness / Context / Bookmarks"]
+        HANDLERS["Message Handlers\nConversation / Harness / Context / Bookmarks"]
         HARNESS["HarnessSessionManager + Registry\nProcess Pool · 40ms Coalescing · Arena · Handoff"]
         MCP["ZolariIdeMcpServer\nLoopback HTTP JSON-RPC + Bearer"]
     end
 
     subgraph Webview["Secondary Side Bar Webview (Browser IIFE · dist/webview/**)"]
-        TOP["topBar/client.ts"]
-        CHAT["promptInput/client.ts\nComposer · Pickers · Message List · harnessOutput · mermaid"]
+        TOP["topBar/client.ts\n(+ New Chat · History Badges · Bookmarks)"]
+        HIST["conversationHistory/client.ts\n(Grouped Thread List · Pin · Undo Delete)"]
+        CHAT["promptInput/client.ts\nThread Header · Composer · Pickers · Message List · harnessOutput · mermaid"]
         BM["bookmarks/client.ts\nSplit & Full Modes · Preview Pane"]
     end
 
@@ -47,9 +48,9 @@ flowchart TB
 |---|---|---|---|
 | **Core & Logging** | Active | [extension.md](./src/extension.md), [constants.md](./src/constants.md), [logger.md](./src/utils/logger/logger.md), [package.md](./package.md), [esbuild.md](./esbuild.md) | [`core`](./INDEX.md#core) |
 | **Chunk Selector & Launcher** | Active | [chunkSelector/index.md](./src/chunkSelector/index.md), [launcher/index.md](./src/ui/launcher/index.md) | [`chunk-selector`](./INDEX.md#chunk-selector), [`launcher`](./INDEX.md#launcher) |
-| **State Stores & Shared Types** | Active | [conversationStore.md](./src/stateStore/conversationStore.md), [messageStore.md](./src/stateStore/messageStore.md), [messageTypes.md](./src/stateStore/messageTypes.md), [lineStore.md](./src/stateStore/lineStore.md), [contextStore.md](./src/stateStore/context/contextStore.md), [bookmarkStore.md](./src/stateStore/bookmarkStore.md) | [`state`](./INDEX.md#state), [`context`](./INDEX.md#context), [`bookmarks`](./INDEX.md#bookmarks) |
+| **State Stores & Shared Types** | Active | [conversationStore.md](./src/stateStore/conversationStore.md), [conversationRuntimeRegistry.md](./src/stateStore/conversationRuntimeRegistry.md), [messageStore.md](./src/stateStore/messageStore.md), [messageTypes.md](./src/stateStore/messageTypes.md), [lineStore.md](./src/stateStore/lineStore.md), [contextStore.md](./src/stateStore/context/contextStore.md), [bookmarkStore.md](./src/stateStore/bookmarkStore.md) | [`state`](./INDEX.md#state), [`context`](./INDEX.md#context), [`bookmarks`](./INDEX.md#bookmarks) |
 | **Unified Context Engine** | Active | [contextMessageHandler.md](./src/ui/sidePanel/context/contextMessageHandler.md), [contextSearchService.md](./src/ui/sidePanel/context/contextSearchService.md), [workspaceIndex.md](./src/ui/sidePanel/context/workspaceIndex.md), [metadataResolver.md](./src/ui/sidePanel/context/metadataResolver.md) | [`context`](./INDEX.md#context) |
-| **Side Panel Host & Top Bar** | Active | [sidePanelProvider.md](./src/ui/sidePanel/sidePanelProvider.md), [harnessMessageHandler.md](./src/ui/sidePanel/harnessMessageHandler.md), [toolLocationVerifier.md](./src/ui/sidePanel/toolLocations/toolLocationVerifier.md), [topBar/index.md](./src/ui/sidePanel/components/topBar/index.md) | [`side-panel-host`](./INDEX.md#side-panel-host), [`side-panel-top-bar`](./INDEX.md#side-panel-top-bar) |
+| **Side Panel Host, History & Top Bar** | Active | [sidePanelProvider.md](./src/ui/sidePanel/sidePanelProvider.md), [conversationMessageHandler.md](./src/ui/sidePanel/conversationMessageHandler.md), [harnessMessageHandler.md](./src/ui/sidePanel/harnessMessageHandler.md), [conversationHistory/index.md](./src/ui/sidePanel/components/conversationHistory/index.md), [topBar/index.md](./src/ui/sidePanel/components/topBar/index.md) | [`side-panel-host`](./INDEX.md#side-panel-host), [`side-panel-top-bar`](./INDEX.md#side-panel-top-bar) |
 | **Chat Composer & Turn UI** | Active | [promptInput/client.md](./src/ui/sidePanel/components/promptInput/client.md), [promptInput/config.md](./src/ui/sidePanel/components/promptInput/config.md), [optionsController.md](./src/ui/sidePanel/components/promptInput/client/composer/optionsController.md), [messageListController.md](./src/ui/sidePanel/components/promptInput/client/messages/messageListController.md) | [`side-panel-chat-composer`](./INDEX.md#side-panel-chat-composer) |
 | **Streaming Markdown & Mermaid** | Active | [markdownRenderer.md](./src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.md), [reasoningComponent.md](./src/ui/sidePanel/components/harnessOutput/client/reasoningComponent.md), [readFilesGroupComponent.md](./src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.md), [mermaidRenderer.md](./src/ui/sidePanel/components/mermaid/client/mermaidRenderer.md) | [`side-panel-harness-output`](./INDEX.md#side-panel-harness-output), [`side-panel-mermaid`](./INDEX.md#side-panel-mermaid) |
 | **Bookmarks Workspace** | Active | [bookmarksMessageHandler.md](./src/ui/sidePanel/bookmarksMessageHandler.md), [bookmarks/client.md](./src/ui/sidePanel/components/bookmarks/client.md), [previewPane.md](./src/ui/sidePanel/components/bookmarks/client/previewPane.md) | [`bookmarks`](./INDEX.md#bookmarks) |

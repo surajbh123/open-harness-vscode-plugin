@@ -38,17 +38,18 @@ type_depends_on:
   - src/stateStore/context/index.ts
   - src/stateStore/lineStore.ts
   - src/stateStore/messageTypes.ts
-used_by_count: 9
+used_by_count: 11
 used_by:
   - src/harness/adapters/acpHarnessAdapter.ts
   - src/harness/arenaRunner.ts
   - src/harness/crossHarnessHandoff.ts
   - src/harness/harnessSessionManager.ts
   - src/harness/harnessTypes.ts
+  - src/stateStore/conversationRuntimeRegistry.ts
   - src/stateStore/conversationStore.ts
+  - src/ui/sidePanel/conversationMessageHandler.ts
   - src/ui/sidePanel/harnessMessageHandler.ts
   - src/ui/sidePanel/index.ts
-  - src/ui/sidePanel/sidePanelProvider.ts
 doc_hash: e59b40c4959b
 ---
 
@@ -81,12 +82,12 @@ Maintains the active conversation thread's in-memory `ChatMessage[]` list (both 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
-| `MessageStoreMutationHooks` | interface | _local / re-exported_ |
+| `MessageStoreMutationHooks` | interface | `src/stateStore/conversationRuntimeRegistry.ts` |
 | `cloneChatMessage` | `(message: ChatMessage) -> ChatMessage` | `src/stateStore/conversationStore.ts` (`ConversationStore.buildThreadSnapshot()`, `ConversationStore.checkpointMessage()`, `ConversationStore.saveMessages()`, `ConversationStore.upsertMessage()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.flushPendingCheckpointsSync()`, `HarnessMessageHandler.prepareMessagesForWebview()`, `HarnessMessageHandler.scheduleCheckpointTimer()`) |
-| `MessageStore` | class | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.handleAdapterEvent()`, `HarnessSessionManager.sendPrompt()`, `module`); `src/ui/sidePanel/harnessMessageHandler.ts`; `src/ui/sidePanel/index.ts` (`registerSidePanel()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider`, `ZolariSidePanelProvider.constructor()`, `ZolariSidePanelProvider.getMessageStore()`) |
-| `.setMutationHooks` | `(hooks?: MessageStoreMutationHooks) -> void` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.attachPersistenceHooks()`, `HarnessMessageHandler.dispose()`) |
+| `MessageStore` | class | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.handleAdapterEvent()`, `HarnessSessionManager.sendPrompt()`, `module`); `src/stateStore/conversationRuntimeRegistry.ts` (`ConversationRuntimeRegistry.getOrCreate()`, `module`); `src/ui/sidePanel/harnessMessageHandler.ts`; `src/ui/sidePanel/index.ts` (`registerSidePanel()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider`, `ZolariSidePanelProvider.constructor()`, `ZolariSidePanelProvider.getMessageStore()`) |
+| `.setMutationHooks` | `(hooks?: MessageStoreMutationHooks) -> void` | `src/stateStore/conversationRuntimeRegistry.ts` (`ConversationRuntimeRegistry.disposeRuntime()`, `ConversationRuntimeRegistry.getOrCreate()`, `ConversationRuntimeRegistry.setMessageHooksFactory()`) |
 | `.setOnMessageFinalized` | `(listener?: (message: ChatMessage) => void) -> void` | _internal / unused_ |
-| `.addMessage` | `(text, selectedOptions?, attachedSelections?, contextOptions?) -> ChatMessage` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleRunArenaCompare()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.handleWebviewMessage()`) |
+| `.addMessage` | `(text, selectedOptions?, attachedSelections?, contextOptions?) -> ChatMessage` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleRunArenaCompare()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.handleSendMessage()`) |
 | `.addSystemMessage` | `(text: string, systemEvent: ChatSystemEvent) -> ChatMessage` | _internal / unused_ |
 | `.replaceTrailingSystemEvent` | `(text: string, systemEvent: ChatSystemEvent) -> ChatMessage` | _internal / unused_ |
 | `.createAssistantPlaceholder` | `(meta: AssistantPlaceholderMeta) -> ChatMessage` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.sendPrompt()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleRunArenaCompare()`, `HarnessMessageHandler.recordErrorAssistantMessage()`) |
@@ -96,9 +97,9 @@ Maintains the active conversation thread's in-memory `ChatMessage[]` list (both 
 | `.mergeMessageUsage` | `(messageId: string, usage: Partial<MessageUsageRecord>) -> boolean` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleHarnessEvent()`) |
 | `.finalizeMessage` | `(messageId, status, errorMessage?, timing?) -> ChatMessage` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.finalizeInterruptedTurnSync()`, `HarnessSessionManager.handleAdapterEvent()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleRunArenaCompare()`, `HarnessMessageHandler.recordErrorAssistantMessage()`) |
 | `.getMessageById` | `(messageId: string) -> ChatMessage \| undefined` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.finalizeInterruptedTurnSync()`, `HarnessSessionManager.handleAdapterEvent()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.flushPendingCheckpointsSync()`, `HarnessMessageHandler.handleDownloadHarnessResponse()`, `HarnessMessageHandler.handleHarnessEvent()`, `HarnessMessageHandler.handleOpenHarnessResponseInEditor()`, `HarnessMessageHandler.handlePromptSubmission()`, `HarnessMessageHandler.scheduleCheckpointTimer()`) |
-| `.replaceMessages` | `(messages: readonly ChatMessage[]) -> void` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.performHydration()`) |
-| `.getMessages` | `() -> readonly ChatMessage[]` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleOpenDiffPreview()`, `HarnessMessageHandler.performHydration()`, `HarnessMessageHandler.syncToWebview()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.handleWebviewMessage()`, `ZolariSidePanelProvider.postMessagesSync()`) |
-| `.clearMessages` | `() -> void` | _internal / unused_ |
+| `.replaceMessages` | `(messages: readonly ChatMessage[]) -> void` | `src/stateStore/conversationRuntimeRegistry.ts` (`ConversationRuntimeRegistry.hydrateMessagesIfNeeded()`) |
+| `.getMessages` | `() -> readonly ChatMessage[]` | `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.handleCreateConversation()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.activateConversation()`, `HarnessMessageHandler.ensureConversationHydrated()`, `HarnessMessageHandler.handleOpenDiffPreview()`, `HarnessMessageHandler.performHydration()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.handleSendMessage()`, `ZolariSidePanelProvider.postMessagesSync()`) |
+| `.clearMessages` | `() -> void` | `src/stateStore/conversationRuntimeRegistry.ts` (`ConversationRuntimeRegistry.disposeRuntime()`) |
 
 **Re-exports:**
 - From `src/stateStore/messageTypes.ts` *(type-only)*: `AddMessageContextOptions`, `ArenaMessageMeta`, `AssistantPlaceholderMeta`, `ChatMessage`, `ChatMessageInterruptedReason`, `ChatMessageStatus`, `ChatSystemEvent`, `FinalizeMessageTiming`, `MessageTurnStatePatch`, `MessageUsageRecord`, `PlanStepRecord`, `PromptOptionValue`, `ToolCallDiff`, `ToolCallKind`, `ToolCallLocation`, `ToolCallRecord`, `ToolCallStatus`, `UserMessage`

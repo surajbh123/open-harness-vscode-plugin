@@ -22,7 +22,7 @@ used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/promptInput/client.ts
   - src/ui/sidePanel/components/promptInput/client/mentionPicker/index.ts
-doc_hash: 4354476fd03f
+doc_hash: 6ca14ffa37a2
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerController.ts`

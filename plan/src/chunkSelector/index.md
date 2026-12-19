@@ -24,6 +24,7 @@ exports:
   - ADD_SELECTION_TO_CHAT_COMMAND
   - OnChunksAddedCallback
   - SelectionStore
+  - SelectionStoreProvider
   - SelectionTarget
   - extractSelectedLineChunks
 depends_on:
@@ -33,7 +34,7 @@ depends_on:
 used_by_count: 1
 used_by:
   - src/extension.ts
-doc_hash: c3af7321e750
+doc_hash: 1bace5ba81dc
 ---
 
 # `src/chunkSelector/index.ts`
@@ -56,13 +57,13 @@ Wires the `chunkSelector` feature into VS Code by registering `Zolari.addSelecti
 **Re-exports:**
 - From `src/stateStore/bookmarkStore.ts`: `BookmarkItem`, `BookmarkStore`
 - From `src/stateStore/lineStore.ts`: `LineStore`, `SelectedLineChunk`
-- From `src/chunkSelector/storeSelectedLines.ts`: `ADD_SELECTION_TO_BOOKMARKS_COMMAND`, `ADD_SELECTION_TO_CHAT_COMMAND`, `OnChunksAddedCallback`, `SelectionStore`, `SelectionTarget`, `extractSelectedLineChunks`
+- From `src/chunkSelector/storeSelectedLines.ts`: `ADD_SELECTION_TO_BOOKMARKS_COMMAND`, `ADD_SELECTION_TO_CHAT_COMMAND`, `OnChunksAddedCallback`, `SelectionStore`, `SelectionStoreProvider`, `SelectionTarget`, `extractSelectedLineChunks`
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
 - **Internal runtime dependencies:**
-  - `src/chunkSelector/storeSelectedLines.ts` — `ADD_SELECTION_TO_BOOKMARKS_COMMAND`, `ADD_SELECTION_TO_CHAT_COMMAND`, `createAddSelectionToBookmarksHandler`, `createAddSelectionToChatHandler`, `extractSelectedLineChunks`, `OnChunksAddedCallback`, `SelectionStore`, `SelectionTarget`
+  - `src/chunkSelector/storeSelectedLines.ts` — `ADD_SELECTION_TO_BOOKMARKS_COMMAND`, `ADD_SELECTION_TO_CHAT_COMMAND`, `createAddSelectionToBookmarksHandler`, `createAddSelectionToChatHandler`, `extractSelectedLineChunks`, `OnChunksAddedCallback`, `SelectionStore`, `SelectionStoreProvider` *(+1 more)*
   - `src/stateStore/bookmarkStore.ts` — `BookmarkItem`, `BookmarkStore`
   - `src/stateStore/lineStore.ts` — `LineStore`, `SelectedLineChunk`
 - **External packages:** `vscode`

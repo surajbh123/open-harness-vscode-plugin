@@ -18,7 +18,7 @@ used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/promptInput/client.ts
   - src/ui/sidePanel/components/promptInput/client/contextTray/index.ts
-doc_hash: 9e8f5faa18ee
+doc_hash: 65fc45e9b6a3
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/contextTray/dropZoneHandler.ts`
@@ -37,7 +37,7 @@ Attaches drag-and-drop listeners to `#composer-drop-zone` so users can drag work
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
-| `attachContextDropZone` | `(dropZoneEl: HTMLElement \| null, vscode: VsCodeWebviewApi) -> void` | `src/ui/sidePanel/components/promptInput/client.ts` |
+| `attachContextDropZone` | `(dropZoneEl, vscode, getConversationId?) -> void` | `src/ui/sidePanel/components/promptInput/client.ts` |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries

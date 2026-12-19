@@ -38,6 +38,7 @@ exports:
   - ApprovalDecision
   - ApprovalPromptOption
   - ApprovalResolution
+  - ConversationHarnessEvent
   - HarnessAuthMethod
   - HarnessCapabilities
   - HarnessConfigEntry
@@ -95,13 +96,14 @@ depends_on:
   - src/harness/jsonRpcStdioTransport.ts
   - src/harness/mcp/zolariIdeMcpServer.ts
   - src/harness/promptContextTranslator.ts
-used_by_count: 4
+used_by_count: 5
 used_by:
   - src/extension.ts
+  - src/ui/sidePanel/conversationMessageHandler.ts
   - src/ui/sidePanel/harnessMessageHandler.ts
   - src/ui/sidePanel/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: ba2c386ca254
+doc_hash: f7a5a9f47011
 ---
 
 # `src/harness/index.ts`
@@ -128,7 +130,7 @@ Provides the public barrel export for the Universal Agent Harness extension-host
 - From `src/harness/harnessSessionManager.ts`: `HarnessSessionManager`
 - From `src/harness/harnessSessionManager.ts` *(type-only)*: `ActiveSessionSnapshot`
 - From `src/harness/harnessTypes.ts`: `createDefaultHarnessCapabilities`
-- From `src/harness/harnessTypes.ts` *(type-only)*: `AgentQuestionItem`, `ApprovalDecision`, `ApprovalPromptOption`, `ApprovalResolution`, `HarnessAuthMethod`, `HarnessCapabilities`, `HarnessConfigEntry`, `HarnessConnectOptions`, `HarnessId`, `HarnessMcpServerConfig`, `HarnessOptionChoice`, `HarnessProbeResult`, `HarnessProbeStatus`, `HarnessProtocol`, `HarnessSessionConfig`, `HarnessSessionInfo`, `HarnessSlashCommand`, `IHarnessAdapter`, `NormalizedHarnessEvent`, `NormalizedTurnInput`, `NormalizedUsageSnapshot`, `ResolvedHarnessConfig`, `UserQuestionResolution`
+- From `src/harness/harnessTypes.ts` *(type-only)*: `AgentQuestionItem`, `ApprovalDecision`, `ApprovalPromptOption`, `ApprovalResolution`, `ConversationHarnessEvent`, `HarnessAuthMethod`, `HarnessCapabilities`, `HarnessConfigEntry`, `HarnessConnectOptions`, `HarnessId`, `HarnessMcpServerConfig`, `HarnessOptionChoice`, `HarnessProbeResult`, `HarnessProbeStatus`, `HarnessProtocol`, `HarnessSessionConfig`, `HarnessSessionInfo`, `HarnessSlashCommand`, `IHarnessAdapter`, `NormalizedHarnessEvent`, `NormalizedTurnInput`, `NormalizedUsageSnapshot`, `ResolvedHarnessConfig`, `UserQuestionResolution`
 - From `src/harness/jsonRpcStdioTransport.ts`: `JsonRpcRemoteError`, `JsonRpcStdioTransport`
 - From `src/harness/jsonRpcStdioTransport.ts` *(type-only)*: `JsonRpcErrorObject`, `JsonRpcIncomingRequest`, `JsonRpcNotification`, `JsonRpcStdioTransportOptions`
 - From `src/harness/arenaRunner.ts`: `ArenaRunner`
@@ -156,7 +158,7 @@ Provides the public barrel export for the Universal Agent Harness extension-host
   - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`, `redactSecrets`
   - `src/harness/harnessRegistry.ts` — `HarnessRegistry`
   - `src/harness/harnessSessionManager.ts` — `ActiveSessionSnapshot`, `HarnessSessionManager`
-  - `src/harness/harnessTypes.ts` — `AgentQuestionItem`, `ApprovalDecision`, `ApprovalPromptOption`, `ApprovalResolution`, `createDefaultHarnessCapabilities`, `HarnessAuthMethod`, `HarnessCapabilities`, `HarnessConfigEntry` *(+16 more)*
+  - `src/harness/harnessTypes.ts` — `AgentQuestionItem`, `ApprovalDecision`, `ApprovalPromptOption`, `ApprovalResolution`, `ConversationHarnessEvent`, `createDefaultHarnessCapabilities`, `HarnessAuthMethod`, `HarnessCapabilities` *(+17 more)*
   - `src/harness/jsonRpcStdioTransport.ts` — `JsonRpcErrorObject`, `JsonRpcIncomingRequest`, `JsonRpcNotification`, `JsonRpcRemoteError`, `JsonRpcStdioTransport`, `JsonRpcStdioTransportOptions`
   - `src/harness/mcp/zolariIdeMcpServer.ts` — `ZolariIdeMcpServer`, `ZolariIdeMcpServerDeps`
   - `src/harness/promptContextTranslator.ts` — `extractAdditionalDirectories`, `translateToAcpContentBlocks`, `translateToXmlEnvelope`

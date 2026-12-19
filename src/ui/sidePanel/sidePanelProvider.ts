@@ -4,6 +4,7 @@ import { LOG_SCOPES, SIDE_PANEL, TOP_BAR_ITEM_IDS } from '../../constants';
 import type { HarnessRegistry, HarnessSessionManager } from '../../harness';
 import { BookmarkStore } from '../../stateStore/bookmarkStore';
 import { ContextStore, type ContextReference } from '../../stateStore/context';
+import { ConversationRuntimeRegistry } from '../../stateStore/conversationRuntimeRegistry';
 import type { ConversationStore } from '../../stateStore/conversationStore';
 import { LineStore, SelectedLineChunk } from '../../stateStore/lineStore';
 import { MessageStore } from '../../stateStore/messageStore';
@@ -11,6 +12,7 @@ import type { WorkspaceStorageService } from '../../stateStore/storage';
 import { logger } from '../../utils/logger/logger';
 import { redactPayload } from '../../utils/security/secretRedactor';
 import { handleBookmarksWebviewMessage } from './bookmarksMessageHandler';
+import { ConversationMessageHandler } from './conversationMessageHandler';
 import { HarnessMessageHandler } from './harnessMessageHandler';
 import {
 	WorkspaceIndex,
@@ -29,6 +31,15 @@ import {
 	getBookmarksScript,
 	getBookmarksStyles,
 } from './components/bookmarks';
+import {
+	ConversationHistoryConfig,
+	ConversationHistoryExtensionToWebviewMessage,
+	ConversationHistoryWebviewToExtensionMessage,
+	DEFAULT_CONVERSATION_HISTORY_CONFIG,
+	getConversationHistoryMarkup,
+	getConversationHistoryScript,
+	getConversationHistoryStyles,
+} from './components/conversationHistory';
 import { getHarnessOutputStyles } from './components/harnessOutput';
 import { getMermaidScript, getMermaidStyles } from './components/mermaid';
 import {
@@ -53,12 +64,14 @@ import {
 type SidePanelWebviewToExtensionMessage =
 	| WebviewToExtensionMessage
 	| TopBarWebviewToExtensionMessage
-	| BookmarksWebviewToExtensionMessage;
+	| BookmarksWebviewToExtensionMessage
+	| ConversationHistoryWebviewToExtensionMessage;
 
 type SidePanelExtensionToWebviewMessage =
 	| ExtensionToWebviewMessage
 	| TopBarExtensionToWebviewMessage
-	| BookmarksExtensionToWebviewMessage;
+	| BookmarksExtensionToWebviewMessage
+	| ConversationHistoryExtensionToWebviewMessage;
 
 /** Builds a compact, base64-free summary of an attached context reference for dev logs. */
 function summarizeContextRefForDevLog(item: ContextReference): Record<string, unknown> {
@@ -118,7 +131,26 @@ function summarizeWebviewMessageForDevLog(message: SidePanelWebviewToExtensionMe
 function summarizeHostMessageForDevLog(message: SidePanelExtensionToWebviewMessage): unknown {
 	switch (message.type) {
 		case 'syncMessages':
-			return { type: message.type, messageCount: message.messages.length };
+			return {
+				type: message.type,
+				conversationId: message.conversationId,
+				switchGeneration: message.switchGeneration,
+				messageCount: message.messages.length,
+			};
+		case 'conversationListSync':
+			return {
+				type: message.type,
+				conversationCount: message.conversations.length,
+				activeConversationId: message.activeConversationId,
+				background: message.background,
+			};
+		case 'conversationStatusUpdate':
+			return {
+				type: message.type,
+				conversationId: message.conversation.id,
+				activityStatus: message.conversation.activityStatus,
+				background: message.background,
+			};
 		case 'syncBookmarks':
 			return {
 				type: message.type,
@@ -225,14 +257,24 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 	/** Active declarative configuration for the bookmarks view copy and tooltips. */
 	private bookmarksConfig: BookmarksConfig;
 
+	/** Active declarative configuration for the conversation history view copy. */
+	private conversationHistoryConfig: ConversationHistoryConfig =
+		DEFAULT_CONVERSATION_HISTORY_CONFIG;
+
 	/** Active display mode of the bookmarks pane (`hidden`, half-height `split`, or `full`). */
 	private bookmarksViewMode: BookmarksViewMode = 'hidden';
 
 	/** Active webview view instance while the side panel is alive. */
 	private webviewView?: vscode.WebviewView;
 
+	/** Per-conversation runtime isolation registry when harness services are enabled. */
+	private readonly runtimeRegistry?: ConversationRuntimeRegistry;
+
 	/** Optional bridge connecting side-panel prompt submissions and options to agent harnesses. */
 	private readonly harnessMessageHandler?: HarnessMessageHandler;
+
+	/** Optional multi-conversation CRUD, switching, and History sync handler. */
+	private readonly conversationMessageHandler?: ConversationMessageHandler;
 
 	/** Optional workspace storage service for attachment staging and least-privilege webview roots. */
 	private readonly workspaceStorageService?: WorkspaceStorageService;
@@ -264,27 +306,49 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 		if (harnessServices) {
 			this.workspaceStorageService = harnessServices.workspaceStorageService;
 			this.storageUri = harnessServices.storageUri;
+			this.runtimeRegistry = new ConversationRuntimeRegistry();
 			this.harnessMessageHandler = new HarnessMessageHandler({
 				conversationStore: harnessServices.conversationStore,
 				messageStore: this.messageStore,
+				runtimeRegistry: this.runtimeRegistry,
 				harnessRegistry: harnessServices.harnessRegistry,
 				harnessSessionManager: harnessServices.harnessSessionManager,
 				workspaceStorageService: harnessServices.workspaceStorageService,
 				getWebview: () => this.webviewView?.webview,
 				postToWebview: (payload) => this.postToWebview(payload),
+				onConversationStatusChanged: (conversationId) => {
+					this.conversationMessageHandler?.notifyConversationStatusChanged(conversationId);
+				},
+				onActiveConversationContextSync: (conversationId) => {
+					this.postAttachedContextSync(conversationId);
+					this.postChatSelectionsSync(conversationId);
+				},
 				registerDiffProvider: harnessServices.registerDiffProvider,
+			});
+			this.conversationMessageHandler = new ConversationMessageHandler({
+				conversationStore: harnessServices.conversationStore,
+				runtimeRegistry: this.runtimeRegistry,
+				harnessRegistry: harnessServices.harnessRegistry,
+				harnessSessionManager: harnessServices.harnessSessionManager,
+				harnessMessageHandler: this.harnessMessageHandler,
+				postToWebview: (payload) => this.postToWebview(payload),
+				ensureChatVisible: (preserveBookmarksSplit = true) =>
+					this.ensureChatVisible(preserveBookmarksSplit),
 			});
 		}
 	}
 
-	/** Synchronously cancels pending checkpoint timers and queues their snapshots for shutdown flush. */
+	/** Synchronously commits pending soft-deletes and cancels checkpoint timers for shutdown flush. */
 	public flushPersistenceSync(): void {
+		this.conversationMessageHandler?.commitPendingDeletesSync();
 		this.harnessMessageHandler?.flushPendingCheckpointsSync();
 	}
 
-	/** Disposes internal workspace index watchers and harness subscriptions held by this provider. */
+	/** Disposes internal workspace index watchers, runtimes, and harness subscriptions held by this provider. */
 	public dispose(): void {
+		this.conversationMessageHandler?.dispose();
 		this.harnessMessageHandler?.dispose();
+		this.runtimeRegistry?.disposeAll();
 		this.workspaceIndex.dispose();
 	}
 
@@ -293,18 +357,52 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 		this.harnessMessageHandler?.notifyDiscoveryReady();
 	}
 
-	/** Returns the session-scoped message store backing this side panel. */
+	/** Creates a new conversation (or reuses an empty draft) from extension commands or UI actions. */
+	public async createNewConversation(): Promise<void> {
+		if (this.conversationMessageHandler) {
+			await this.conversationMessageHandler.handleCreateConversation();
+			return;
+		}
+		this.ensureChatVisible(true);
+		this.postToWebview({ type: 'focusPromptInput', pulse: false });
+	}
+
+	/** Ensures the Chat view is visible, optionally preserving Bookmarks Split Mode. */
+	public ensureChatVisible(preserveBookmarksSplit = true): void {
+		if (
+			preserveBookmarksSplit &&
+			this.bookmarksViewMode === 'split' &&
+			this.isTabActive(TOP_BAR_ITEM_IDS.BOOKMARKS)
+		) {
+			return;
+		}
+		this.setTopBarActiveItem(TOP_BAR_ITEM_IDS.CHAT, 'hidden');
+	}
+
+	/** Returns the active conversation's message store (or fallback session store when harness is disabled). */
 	public getMessageStore(): MessageStore {
+		const activeId = this.harnessMessageHandler?.getActiveConversationId();
+		if (this.runtimeRegistry && activeId) {
+			return this.runtimeRegistry.getOrCreate(activeId).messageStore;
+		}
 		return this.messageStore;
 	}
 
-	/** Returns the session-scoped store holding pending chat selection chips. */
+	/** Returns the active conversation's chat selection store (or fallback session store). */
 	public getChatSelectionStore(): LineStore {
+		const activeId = this.harnessMessageHandler?.getActiveConversationId();
+		if (this.runtimeRegistry && activeId) {
+			return this.runtimeRegistry.getOrCreate(activeId).lineStore;
+		}
 		return this.chatSelectionStore;
 	}
 
-	/** Returns the session-scoped unified context store holding pending folders, files, and lines. */
+	/** Returns the active conversation's unified context store (or fallback session store). */
 	public getContextStore(): ContextStore {
+		const activeId = this.harnessMessageHandler?.getActiveConversationId();
+		if (this.runtimeRegistry && activeId) {
+			return this.runtimeRegistry.getOrCreate(activeId).contextStore;
+		}
 		return this.contextStore;
 	}
 
@@ -313,16 +411,17 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 		return this.bookmarkStore;
 	}
 
-	/** Adds editor or bookmark line chunks into the unified context store and syncs the webview. */
+	/** Adds editor or bookmark line chunks into the active conversation's context store and syncs the webview. */
 	public addLineChunksToContext(
 		chunks: readonly SelectedLineChunk[],
 		focusChatTab = true
 	): void {
+		const targetContextStore = this.getContextStore();
 		if (chunks.length > 0) {
-			this.contextStore.addLineChunks(chunks, toWorkspaceRelativePath);
+			targetContextStore.addLineChunks(chunks, toWorkspaceRelativePath);
 		}
 		if (focusChatTab) {
-			this.setTopBarActiveItem(TOP_BAR_ITEM_IDS.CHAT, 'hidden');
+			this.ensureChatVisible(true);
 		}
 		this.postAttachedContextSync();
 		this.postChatSelectionsSync();
@@ -330,12 +429,12 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 
 	/** Switches to the Chat tab and syncs attached selection chips and unified context to the webview. */
 	public syncChatSelections(focusChatTab = true): void {
-		const existingChunks = this.chatSelectionStore.getChunks();
+		const existingChunks = this.getChatSelectionStore().getChunks();
 		if (existingChunks.length > 0) {
-			this.contextStore.addLineChunks(existingChunks, toWorkspaceRelativePath);
+			this.getContextStore().addLineChunks(existingChunks, toWorkspaceRelativePath);
 		}
 		if (focusChatTab) {
-			this.setTopBarActiveItem(TOP_BAR_ITEM_IDS.CHAT, 'hidden');
+			this.ensureChatVisible(true);
 		}
 		this.postAttachedContextSync();
 		this.postChatSelectionsSync();
@@ -388,11 +487,23 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 				item.variant === 'tab' ? { ...item, active: item.id === actionId } : item
 			),
 		};
+		void vscode.commands.executeCommand(
+			'setContext',
+			'zolari.historyViewVisible',
+			actionId === TOP_BAR_ITEM_IDS.HISTORY
+		);
 		this.postToWebview({
 			type: 'setTopBarActiveItem',
 			actionId,
 			bookmarksMode: this.bookmarksViewMode,
 		});
+	}
+
+	/** Returns `true` when the given top bar tab ID is currently marked active. */
+	private isTabActive(actionId: string): boolean {
+		return this.topBarConfig.items.some(
+			(item) => item.variant === 'tab' && item.id === actionId && item.active === true
+		);
 	}
 
 	/**
@@ -460,8 +571,7 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 			case 'ready': {
 				if (this.harnessMessageHandler) {
 					void this.harnessMessageHandler.syncToWebview().then(() => {
-						this.postAttachedContextSync();
-						this.postChatSelectionsSync();
+						void this.conversationMessageHandler?.syncConversationList();
 					});
 				} else {
 					this.postMessagesSync();
@@ -486,47 +596,28 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 				if (!trimmedText) {
 					return;
 				}
-				const attachedContext = this.contextStore.getItems();
-				const attachedSelections =
-					attachedContext.length > 0
-						? this.contextStore.toLineChunks()
-						: this.chatSelectionStore.getChunks();
-				const storedMessage = this.messageStore.addMessage(
-					message.text,
-					message.selectedOptions,
-					attachedSelections,
-					{
-						attachedContext,
-						inlineMentions: message.inlineMentions,
-					}
-				);
-				if (attachedContext.length > 0 || this.chatSelectionStore.getChunks().length > 0) {
-					this.contextStore.clearItems();
-					this.chatSelectionStore.clearChunks();
-					this.postAttachedContextSync();
-					this.postChatSelectionsSync();
-				}
-				logger.info(LOG_SCOPES.SIDE_PANEL, 'Stored side panel message', () => ({
-					id: storedMessage.id,
-					text: storedMessage.text,
-					totalMessages: this.messageStore.getMessages().length,
-					selectedOptions: storedMessage.selectedOptions,
-					attachedContextCount: attachedContext.length,
-					attachedContext: attachedContext.map(summarizeContextRefForDevLog),
-					inlineMentionsCount: storedMessage.inlineMentions?.length ?? 0,
-				}));
-				this.postToWebview({ type: 'messageAdded', message: storedMessage });
-				if (this.harnessMessageHandler) {
-					void this.harnessMessageHandler.handlePromptSubmission(storedMessage);
-				}
+				void this.handleSendMessage(message);
 				break;
 			}
 			case 'removeChatSelection': {
-				const removedLegacy = this.chatSelectionStore.removeChunk(message.chunkId);
-				const removedContext = this.contextStore.removeItem(message.chunkId);
+				const targetConversationId =
+					message.conversationId ?? this.harnessMessageHandler?.getActiveConversationId();
+				const targetRuntime =
+					this.runtimeRegistry && targetConversationId
+						? this.runtimeRegistry.getOrCreate(targetConversationId)
+						: undefined;
+				const lineStore = targetRuntime?.lineStore ?? this.getChatSelectionStore();
+				const ctxStore = targetRuntime?.contextStore ?? this.getContextStore();
+				const removedLegacy = lineStore.removeChunk(message.chunkId);
+				const removedContext = ctxStore.removeItem(message.chunkId);
 				if (removedLegacy || removedContext) {
-					this.postAttachedContextSync();
-					this.postChatSelectionsSync();
+					if (
+						!targetConversationId ||
+						targetConversationId === this.harnessMessageHandler?.getActiveConversationId()
+					) {
+						this.postAttachedContextSync(targetConversationId);
+						this.postChatSelectionsSync(targetConversationId);
+					}
 				}
 				break;
 			}
@@ -542,7 +633,14 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 				break;
 			}
 			case 'topBarAction': {
+				if (message.actionId === TOP_BAR_ITEM_IDS.NEW_CHAT) {
+					void this.createNewConversation();
+					break;
+				}
 				this.syncTopBarItemState(message.actionId, message.active, message.bookmarksMode);
+				if (message.actionId === TOP_BAR_ITEM_IDS.HISTORY) {
+					void this.conversationMessageHandler?.syncConversationList();
+				}
 				logger.debug(LOG_SCOPES.SIDE_PANEL, 'Side panel top bar action', () => ({
 					actionId: message.actionId,
 					active: message.active,
@@ -551,22 +649,42 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 				break;
 			}
 			default: {
+				const handledConversation = this.conversationMessageHandler?.handleWebviewMessage(
+					message as ConversationHistoryWebviewToExtensionMessage
+				);
+				if (handledConversation) {
+					break;
+				}
 				const handledHarness = this.harnessMessageHandler?.handleWebviewMessage(
 					message as WebviewToExtensionMessage
 				);
 				if (handledHarness) {
 					break;
 				}
+				const msgConversationId =
+					'conversationId' in message && typeof message.conversationId === 'string'
+						? message.conversationId
+						: this.harnessMessageHandler?.getActiveConversationId();
+				const targetContextStore =
+					this.runtimeRegistry && msgConversationId
+						? this.runtimeRegistry.getOrCreate(msgConversationId).contextStore
+						: this.getContextStore();
 				const handledContext = handleContextWebviewMessage(
 					message as WebviewToExtensionMessage,
 					{
-						contextStore: this.contextStore,
+						conversationId: msgConversationId,
+						contextStore: targetContextStore,
 						workspaceIndex: this.workspaceIndex,
 						workspaceStorageService: this.workspaceStorageService,
 						storageUri: this.storageUri,
 						syncAttachedContext: () => {
-							this.postAttachedContextSync();
-							this.postChatSelectionsSync();
+							if (
+								!msgConversationId ||
+								msgConversationId === this.harnessMessageHandler?.getActiveConversationId()
+							) {
+								this.postAttachedContextSync(msgConversationId);
+								this.postChatSelectionsSync(msgConversationId);
+							}
 						},
 						postToWebview: (payload) => this.postToWebview(payload),
 					}
@@ -576,16 +694,95 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 				}
 				handleBookmarksWebviewMessage(message as BookmarksWebviewToExtensionMessage, {
 					bookmarkStore: this.bookmarkStore,
-					chatSelectionStore: this.chatSelectionStore,
+					chatSelectionStore: this.getChatSelectionStore(),
 					addLineChunksToContext: (chunks, focusChatTab) =>
 						this.addLineChunksToContext(chunks, focusChatTab),
 					syncBookmarks: () => this.postBookmarksSync(),
 					syncChatSelections: (focusChatTab) => this.syncChatSelections(focusChatTab),
-					shouldFocusChatOnAdd: () => this.bookmarksViewMode === 'full',
+					shouldFocusChatOnAdd: () =>
+						this.bookmarksViewMode === 'full' ||
+						this.isTabActive(TOP_BAR_ITEM_IDS.HISTORY),
 					openFileInEditor: (fileName) => openFileInEditor(fileName),
 				});
 				break;
 			}
+		}
+	}
+
+	/**
+	 * Awaits conversation hydration before mutating `MessageStore` (preventing pre-hydration
+	 * disk overwrites), clears attached context for the target thread, posts `messageAdded`
+	 * when still active, and dispatches the turn to {@link HarnessMessageHandler}.
+	 */
+	private async handleSendMessage(
+		message: Extract<WebviewToExtensionMessage, { type: 'sendMessage' }>
+	): Promise<void> {
+		let targetConversationId: string | undefined;
+		let targetMessageStore = this.messageStore;
+		let targetContextStore = this.contextStore;
+		let targetLineStore = this.chatSelectionStore;
+
+		if (this.harnessMessageHandler && this.runtimeRegistry) {
+			targetConversationId = await this.harnessMessageHandler.ensureConversationHydrated(
+				message.conversationId
+			);
+			const runtime = this.runtimeRegistry.getOrCreate(targetConversationId);
+			targetMessageStore = runtime.messageStore;
+			targetContextStore = runtime.contextStore;
+			targetLineStore = runtime.lineStore;
+		}
+
+		const attachedContext = targetContextStore.getItems();
+		const attachedSelections =
+			attachedContext.length > 0
+				? targetContextStore.toLineChunks()
+				: targetLineStore.getChunks();
+		const storedMessage = targetMessageStore.addMessage(
+			message.text,
+			message.selectedOptions,
+			attachedSelections,
+			{
+				attachedContext,
+				inlineMentions: message.inlineMentions,
+			}
+		);
+		if (attachedContext.length > 0 || targetLineStore.getChunks().length > 0) {
+			targetContextStore.clearItems();
+			targetLineStore.clearChunks();
+			if (
+				!targetConversationId ||
+				targetConversationId === this.harnessMessageHandler?.getActiveConversationId()
+			) {
+				this.postAttachedContextSync(targetConversationId);
+				this.postChatSelectionsSync(targetConversationId);
+			}
+		}
+		logger.info(LOG_SCOPES.SIDE_PANEL, 'Stored side panel message', () => ({
+			conversationId: targetConversationId,
+			id: storedMessage.id,
+			text: storedMessage.text,
+			totalMessages: targetMessageStore.getMessages().length,
+			selectedOptions: storedMessage.selectedOptions,
+			attachedContextCount: attachedContext.length,
+			attachedContext: attachedContext.map(summarizeContextRefForDevLog),
+			inlineMentionsCount: storedMessage.inlineMentions?.length ?? 0,
+		}));
+		if (
+			!targetConversationId ||
+			targetConversationId === this.harnessMessageHandler?.getActiveConversationId()
+		) {
+			this.postToWebview({
+				type: 'messageAdded',
+				conversationId: targetConversationId,
+				switchGeneration: this.harnessMessageHandler?.getSwitchGeneration(),
+				message: storedMessage,
+			});
+		}
+		if (this.harnessMessageHandler) {
+			void this.harnessMessageHandler.handlePromptSubmission(
+				storedMessage,
+				targetConversationId
+			);
 		}
 	}
 
@@ -609,6 +806,11 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 					item.variant === 'tab' ? { ...item, active: item.id === actionId } : item
 				),
 			};
+			void vscode.commands.executeCommand(
+				'setContext',
+				'zolari.historyViewVisible',
+				actionId === TOP_BAR_ITEM_IDS.HISTORY
+			);
 		} else if (clickedItem.variant === 'toggle' && typeof active === 'boolean') {
 			this.topBarConfig = {
 				...this.topBarConfig,
@@ -623,23 +825,35 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 	private postMessagesSync(): void {
 		this.postToWebview({
 			type: 'syncMessages',
-			messages: this.messageStore.getMessages(),
+			messages: this.getMessageStore().getMessages(),
 		});
 	}
 
 	/** Sends all pending unified context references (folders, files, lines) to the active webview. */
-	private postAttachedContextSync(): void {
+	private postAttachedContextSync(conversationId?: string): void {
+		const targetId = conversationId ?? this.harnessMessageHandler?.getActiveConversationId();
+		const store =
+			this.runtimeRegistry && targetId
+				? this.runtimeRegistry.getOrCreate(targetId).contextStore
+				: this.getContextStore();
 		this.postToWebview({
 			type: 'syncAttachedContext',
-			items: this.contextStore.getItems(),
+			conversationId: targetId,
+			items: store.getItems(),
 		});
 	}
 
 	/** Sends all pending chat selection chunks to the active webview. */
-	private postChatSelectionsSync(): void {
+	private postChatSelectionsSync(conversationId?: string): void {
+		const targetId = conversationId ?? this.harnessMessageHandler?.getActiveConversationId();
+		const store =
+			this.runtimeRegistry && targetId
+				? this.runtimeRegistry.getOrCreate(targetId).lineStore
+				: this.getChatSelectionStore();
 		this.postToWebview({
 			type: 'syncChatSelections',
-			selections: this.chatSelectionStore.getChunks(),
+			conversationId: targetId,
+			selections: store.getChunks(),
 		});
 	}
 
@@ -701,14 +915,17 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 	${getHarnessOutputStyles(webview, this.extensionUri)}
 	${getMermaidStyles(webview, this.extensionUri)}
 	${getBookmarksStyles(webview, this.extensionUri)}
+	${getConversationHistoryStyles(webview, this.extensionUri)}
 </head>
 <body>
 	${getTopBarMarkup(this.topBarConfig)}
 	${getBookmarksMarkup(this.bookmarksConfig)}
+	${getConversationHistoryMarkup(this.conversationHistoryConfig)}
 	${getPromptInputMarkup(this.promptInputConfig)}
 	${getTopBarScript(webview, this.extensionUri, nonce, this.topBarConfig)}
 	${getBookmarksScript(webview, this.extensionUri, nonce, this.bookmarksConfig)}
 	${getMermaidScript(webview, this.extensionUri, nonce)}
+	${getConversationHistoryScript(webview, this.extensionUri, nonce, this.conversationHistoryConfig)}
 	${getPromptInputScript(webview, this.extensionUri, nonce, this.promptInputConfig)}
 </body>
 </html>`;

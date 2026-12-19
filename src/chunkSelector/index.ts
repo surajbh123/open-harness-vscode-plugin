@@ -16,12 +16,15 @@ export {
 	ADD_SELECTION_TO_CHAT_COMMAND,
 	OnChunksAddedCallback,
 	SelectionStore,
+	SelectionStoreProvider,
 	SelectionTarget,
 	extractSelectedLineChunks,
 } from './storeSelectedLines';
 
 export interface ChunkSelectorOptions {
 	chatSelectionStore?: LineStore;
+	/** Optional dynamic getter resolving the currently active conversation's {@link LineStore}. */
+	getChatSelectionStore?: () => LineStore;
 	bookmarkStore?: BookmarkStore;
 	onAddToChat?: OnChunksAddedCallback;
 	onAddToBookmarks?: OnChunksAddedCallback;
@@ -52,11 +55,12 @@ export function registerChunkSelector(
 	options: ChunkSelectorOptions = {}
 ): ChunkSelectorStores {
 	const chatSelectionStore = options.chatSelectionStore ?? new LineStore();
+	const chatSelectionProvider = options.getChatSelectionStore ?? chatSelectionStore;
 	const bookmarkStore = options.bookmarkStore ?? new BookmarkStore();
 
 	const addToChatDisposable = vscode.commands.registerCommand(
 		ADD_SELECTION_TO_CHAT_COMMAND,
-		createAddSelectionToChatHandler(chatSelectionStore, options.onAddToChat)
+		createAddSelectionToChatHandler(chatSelectionProvider, options.onAddToChat)
 	);
 
 	const addToBookmarksDisposable = vscode.commands.registerCommand(

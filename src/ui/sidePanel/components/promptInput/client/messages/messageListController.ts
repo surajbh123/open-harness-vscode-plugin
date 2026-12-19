@@ -35,6 +35,9 @@ import { upsertToolCallCard } from './toolCallCardRenderer';
 export interface MessageListController {
 	appendMessage(message: UserMessage): void;
 	syncMessages(messages: readonly UserMessage[] | undefined): void;
+	clearForConversationSwitch(): void;
+	isPinnedToBottom(): boolean;
+	restoreScrollPosition(scrollTop: number, pinned: boolean): void;
 	handleTurnStarted(
 		messageId: string,
 		turnId: string,
@@ -46,8 +49,16 @@ export interface MessageListController {
 	updateTurnPlan(messageId: string, steps: ReadonlyArray<{ title: string; status: string }>): void;
 	updateToolCall(messageId: string, toolCall: ToolCallViewModel): void;
 	updateTurnUsage(messageId: string, usage: TurnUsageSnapshot): void;
-	showToolApproval(messageId: string, request: ToolApprovalViewModel): void;
-	showAgentQuestion(messageId: string, request: AgentQuestionViewModel): void;
+	showToolApproval(
+		messageId: string,
+		request: ToolApprovalViewModel,
+		conversationId?: string
+	): void;
+	showAgentQuestion(
+		messageId: string,
+		request: AgentQuestionViewModel,
+		conversationId?: string
+	): void;
 	completeAssistantTurn(
 		messageId: string,
 		status: ChatMessageStatus,
@@ -332,8 +343,40 @@ export function createMessageListController(
 		updateAssistantTurnUsage(bubble, usage, state, vscode);
 	}
 
+	/** Removes all message bubbles and orphaned interactive/auth cards before hydrating another conversation. */
+	function clearForConversationSwitch(): void {
+		messageListEl
+			.querySelectorAll('.hk-message-item, .hk-approval-card, .hk-question-card, .hk-auth-banner')
+			.forEach((node) => node.remove());
+		isPinnedToBottom = true;
+		jumpBottomBtn.classList.add('is-hidden');
+		if (emptyState) {
+			emptyState.style.display = '';
+		}
+	}
+
+	/** Returns whether `#message-list` is currently anchored to the bottom. */
+	function getIsPinnedToBottom(): boolean {
+		return isPinnedToBottom;
+	}
+
+	/** Restores a previously saved scroll offset or pins to the bottom after thread switch hydration. */
+	function restoreScrollPosition(scrollTop: number, pinned: boolean): void {
+		isPinnedToBottom = pinned;
+		if (pinned) {
+			scrollToBottom(true);
+		} else {
+			messageListEl.scrollTop = Math.max(0, scrollTop);
+			updateScrollPinState();
+		}
+	}
+
 	/** Appends an inline cooperative tool-approval card inside the matching assistant bubble. */
-	function showToolApproval(messageId: string, request: ToolApprovalViewModel): void {
+	function showToolApproval(
+		messageId: string,
+		request: ToolApprovalViewModel,
+		conversationId?: string
+	): void {
 		const target = findMessageElement(messageId) ?? messageListEl;
 		const existing = target.querySelector(
 			`[data-approval-request-id="${CSS.escape(request.requestId)}"]`
@@ -341,12 +384,16 @@ export function createMessageListController(
 		if (existing) {
 			return;
 		}
-		target.appendChild(renderToolApprovalCard(request, state, vscode));
+		target.appendChild(renderToolApprovalCard(request, state, vscode, conversationId));
 		scrollToBottom();
 	}
 
 	/** Appends an inline structured multi-choice question card inside the matching assistant bubble. */
-	function showAgentQuestion(messageId: string, request: AgentQuestionViewModel): void {
+	function showAgentQuestion(
+		messageId: string,
+		request: AgentQuestionViewModel,
+		conversationId?: string
+	): void {
 		const target = findMessageElement(messageId) ?? messageListEl;
 		const existing = target.querySelector(
 			`[data-question-request-id="${CSS.escape(request.requestId)}"]`
@@ -354,7 +401,7 @@ export function createMessageListController(
 		if (existing) {
 			return;
 		}
-		target.appendChild(renderAgentQuestionCard(request, state, vscode));
+		target.appendChild(renderAgentQuestionCard(request, state, vscode, conversationId));
 		scrollToBottom();
 	}
 
@@ -395,6 +442,9 @@ export function createMessageListController(
 	return {
 		appendMessage,
 		syncMessages,
+		clearForConversationSwitch,
+		isPinnedToBottom: getIsPinnedToBottom,
+		restoreScrollPosition,
 		handleTurnStarted,
 		appendAssistantTextDelta,
 		appendAssistantThoughtDelta,

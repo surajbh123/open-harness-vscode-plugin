@@ -702,7 +702,9 @@ suite('PromptInput Harness Integration', function () {
 				`Expected non-empty model response for 'Hi' on '${harnessId}'.`
 			);
 
-			const storedAssistant = messageStore.getMessageById(turnStartOrError.messageId);
+			const storedAssistant = sidePanelProvider
+				.getMessageStore()
+				.getMessageById(turnStartOrError.messageId);
 			assert.ok(
 				storedAssistant,
 				`Expected stored assistant message '${turnStartOrError.messageId}' in MessageStore.`

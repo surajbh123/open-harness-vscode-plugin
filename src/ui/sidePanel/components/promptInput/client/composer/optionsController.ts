@@ -367,7 +367,11 @@ export function createOptionsController(
 					onSelect: () => {
 						state.optionValues.agent = harness.id;
 						closeDropdown();
-						vscode.postMessage({ type: 'selectHarness', harnessId: harness.id });
+						vscode.postMessage({
+							type: 'selectHarness',
+							conversationId: state.activeConversationId ?? undefined,
+							harnessId: harness.id,
+						});
 					},
 				};
 			});
@@ -385,6 +389,7 @@ export function createOptionsController(
 					closeDropdown();
 					vscode.postMessage({
 						type: 'setHarnessOption',
+						conversationId: state.activeConversationId ?? undefined,
 						key: 'mode',
 						value: mode.id,
 					});
@@ -405,6 +410,7 @@ export function createOptionsController(
 						closeDropdown();
 						vscode.postMessage({
 							type: 'setHarnessOption',
+							conversationId: state.activeConversationId ?? undefined,
 							key: 'model',
 							value: model.id,
 						});
@@ -425,6 +431,7 @@ export function createOptionsController(
 					closeDropdown();
 					vscode.postMessage({
 						type: 'setHarnessOption',
+						conversationId: state.activeConversationId ?? undefined,
 						key: 'effort',
 						value: effort.id,
 					});
@@ -707,15 +714,23 @@ export function createOptionsController(
 		state.harness = snapshot;
 		if (snapshot.activeHarnessId) {
 			state.optionValues.agent = snapshot.activeHarnessId;
+		} else {
+			delete state.optionValues.agent;
 		}
 		if (snapshot.currentModeId) {
 			state.optionValues.default = snapshot.currentModeId;
+		} else {
+			delete state.optionValues.default;
 		}
 		if (snapshot.currentModelId) {
 			state.optionValues.efficiency = snapshot.currentModelId;
+		} else {
+			delete state.optionValues.efficiency;
 		}
 		if (snapshot.currentEffortId) {
 			state.optionValues.effort = snapshot.currentEffortId;
+		} else {
+			delete state.optionValues.effort;
 		}
 
 		if (elements.hintStatusDotEl) {

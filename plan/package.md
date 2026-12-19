@@ -10,7 +10,7 @@ summary: Extension manifest defining activation events, Workspace Trust boundari
 keywords: [manifest, contributions, commands, menus, views, workspace-trust, settings, scripts]
 manifest_refs:
   - contributes.configuration: zolari.logging.enabled, zolari.harnesses
-  - contributes.commands: Zolari.helloWorld, Zolari.addSelectionToChat, Zolari.addSelectionToBookmarks, Zolari.openWindow, zolari.harness.login, zolari.harness.restart, zolari.logging.openLogsFolder
+  - contributes.commands: Zolari.helloWorld, Zolari.addSelectionToChat, Zolari.addSelectionToBookmarks, Zolari.openWindow, Zolari.newConversation, zolari.harness.login, zolari.harness.restart, zolari.logging.openLogsFolder
   - contributes.submenus: Zolari.selectionMenu
   - contributes.viewsContainers: secondarySidebar:zolari-side-panel
   - contributes.views: Zolari.sidePanelView
@@ -21,7 +21,7 @@ exports: []
 depends_on: []
 used_by_count: 0
 used_by: []
-doc_hash: c855aa4c6257
+doc_hash: 31e9ef74e4d2
 ---
 
 # `package.json`
@@ -45,6 +45,7 @@ Declares the **Zolari** (`zolari`) VS Code extension manifest: activation lifecy
   - `Zolari.addSelectionToChat` (`Zolari: Add Selection to Chat`)
   - `Zolari.addSelectionToBookmarks` (`Zolari: Add Selection to Bookmarks`)
   - `Zolari.openWindow` (`Zolari: Toggle Zolari`, icon `resources/icon.svg`)
+  - `Zolari.newConversation` (`Zolari: New Conversation`)
   - `zolari.harness.login` (`Zolari: Sign In to Agent Harness`)
   - `zolari.harness.restart` (`Zolari: Restart Active Agent Harness`)
   - `zolari.logging.openLogsFolder` (`Zolari: Open Logs Folder`)

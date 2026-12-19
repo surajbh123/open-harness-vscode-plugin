@@ -28,7 +28,7 @@ depends_on:
   - src/utils/logger/logger.ts
 used_by_count: 0
 used_by: []
-doc_hash: faa70e6942e0
+doc_hash: a38ecea51b34
 ---
 
 # `src/extension.ts`

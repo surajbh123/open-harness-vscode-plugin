@@ -1,4 +1,6 @@
 .hk-topbar {
+	position: relative;
+	z-index: 50;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -30,6 +32,7 @@
 }
 
 .hk-topbar-btn {
+	position: relative;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -72,4 +75,58 @@
 	width: 16px;
 	height: 16px;
 	flex-shrink: 0;
+}
+
+.hk-topbar-badge {
+	position: absolute;
+	top: 1px;
+	right: 1px;
+	min-width: 13px;
+	height: 13px;
+	padding: 0 3px;
+	border-radius: 999px;
+	background-color: var(--vscode-editorWarning-foreground, #cca700);
+	color: var(--vscode-editor-background, #1e1e1e);
+	font-size: 9px;
+	font-weight: 700;
+	line-height: 13px;
+	text-align: center;
+	box-sizing: border-box;
+	pointer-events: none;
+}
+
+.hk-topbar-dot {
+	position: absolute;
+	top: 3px;
+	right: 3px;
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	pointer-events: none;
+}
+
+.hk-topbar-dot--streaming {
+	background-color: var(--vscode-testing-iconPassed, #3fb950);
+	animation: hk-topbar-pulse 1.4s ease-in-out infinite;
+}
+
+.hk-topbar-dot--unread {
+	background-color: var(--vscode-textLink-foreground, #3794ff);
+}
+
+@keyframes hk-topbar-pulse {
+	0%, 100% {
+		opacity: 1;
+		transform: scale(1);
+	}
+	50% {
+		opacity: 0.45;
+		transform: scale(0.8);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.hk-topbar-dot--streaming {
+		animation: none;
+	}
 }

@@ -25,9 +25,19 @@ export type TopBarWebviewToExtensionMessage = {
 	bookmarksMode?: BookmarksViewMode;
 };
 
+export interface TopBarConversationMeta {
+	activeConversationId?: string;
+	activeTitle: string;
+	isActiveStreaming: boolean;
+	backgroundStreamingCount: number;
+	backgroundAttentionCount: number;
+	backgroundUnreadCount: number;
+}
+
 export type TopBarExtensionToWebviewMessage =
 	| { type: 'updateTopBarConfig'; config: TopBarConfig }
-	| { type: 'setTopBarActiveItem'; actionId: string; bookmarksMode?: BookmarksViewMode };
+	| { type: 'setTopBarActiveItem'; actionId: string; bookmarksMode?: BookmarksViewMode }
+	| { type: 'updateTopBarConversationMeta'; meta: TopBarConversationMeta };
 
 export const DEFAULT_TOP_BAR_CONFIG: TopBarConfig = {
 	title: SIDE_PANEL.TITLE,

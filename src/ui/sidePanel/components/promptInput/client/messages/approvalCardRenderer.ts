@@ -8,8 +8,10 @@ import type { ComposerState, VsCodeWebviewApi } from '../state/composerState';
 export function renderToolApprovalCard(
 	request: ToolApprovalViewModel,
 	state: ComposerState,
-	vscode: VsCodeWebviewApi
+	vscode: VsCodeWebviewApi,
+	conversationId?: string
 ): HTMLDivElement {
+	const boundConversationId = conversationId ?? state.activeConversationId ?? undefined;
 	const card = document.createElement('div');
 	card.className = 'hk-approval-card';
 	card.dataset.approvalRequestId = request.requestId;
@@ -67,6 +69,7 @@ export function renderToolApprovalCard(
 		btn.addEventListener('click', () => {
 			vscode.postMessage({
 				type: 'resolveToolApproval',
+				conversationId: boundConversationId,
 				requestId: request.requestId,
 				decision: option.decision,
 			});
@@ -91,8 +94,10 @@ export function renderToolApprovalCard(
 export function renderAgentQuestionCard(
 	request: AgentQuestionViewModel,
 	state: ComposerState,
-	vscode: VsCodeWebviewApi
+	vscode: VsCodeWebviewApi,
+	conversationId?: string
 ): HTMLDivElement {
+	const boundConversationId = conversationId ?? state.activeConversationId ?? undefined;
 	const card = document.createElement('div');
 	card.className = 'hk-question-card';
 	card.dataset.questionRequestId = request.requestId;
@@ -172,6 +177,7 @@ export function renderAgentQuestionCard(
 		}
 		vscode.postMessage({
 			type: 'resolveAgentQuestion',
+			conversationId: boundConversationId,
 			requestId: request.requestId,
 			answers,
 		});

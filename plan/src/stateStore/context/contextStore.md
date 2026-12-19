@@ -18,12 +18,15 @@ depends_on:
   - src/utils/logger/logger.ts
 type_depends_on:
   - src/stateStore/lineStore.ts
-used_by_count: 5
+used_by_count: 8
 used_by:
   - src/stateStore/context/index.ts
+  - src/stateStore/conversationRuntimeRegistry.ts
   - src/ui/sidePanel/context/contextMessageHandler.ts
   - src/ui/sidePanel/context/contextSearchService.ts
   - src/ui/sidePanel/context/metadataResolver.ts
+  - src/ui/sidePanel/conversationMessageHandler.ts
+  - src/ui/sidePanel/harnessMessageHandler.ts
   - src/ui/sidePanel/sidePanelProvider.ts
 doc_hash: f667181c7b14
 ---
@@ -49,16 +52,16 @@ Holds the pending composer context references (`folder`, `file`, `lines`, and st
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `NewContextReference` | type | `src/ui/sidePanel/context/metadataResolver.ts` |
-| `ContextStore` | class | `src/ui/sidePanel/context/contextMessageHandler.ts`; `src/ui/sidePanel/context/contextSearchService.ts`; `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider`, `ZolariSidePanelProvider.constructor()`, `ZolariSidePanelProvider.getContextStore()`) |
+| `ContextStore` | class | `src/stateStore/conversationRuntimeRegistry.ts` (`ConversationRuntimeRegistry.getOrCreate()`, `module`); `src/ui/sidePanel/context/contextMessageHandler.ts`; `src/ui/sidePanel/context/contextSearchService.ts`; `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider`, `ZolariSidePanelProvider.constructor()`, `ZolariSidePanelProvider.getContextStore()`) |
 | `.addItem` | `(input: NewContextReference, preferredId?: string) -> ContextReference` | `src/ui/sidePanel/context/contextMessageHandler.ts` (`handleAttachImageData()`, `handleContextWebviewMessage()`, `handleOpenAddContextPicker()`) |
 | `.addItems` | `(inputs: readonly NewContextReference[]) -> ContextReference[]` | `src/ui/sidePanel/context/contextMessageHandler.ts` (`handleContextWebviewMessage()`) |
 | `.addLineChunks` | `(chunks: readonly SelectedLineChunk[], toRelativePath?: (absolutePath: string) => string) -> LinesContextReference[]` | `src/ui/sidePanel/context/contextMessageHandler.ts` (`handleOpenAddContextPicker()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.addLineChunksToContext()`, `ZolariSidePanelProvider.syncChatSelections()`) |
 | `.removeItem` | `(itemId: string) -> boolean` | `src/ui/sidePanel/context/contextMessageHandler.ts` (`handleContextWebviewMessage()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.handleWebviewMessage()`) |
 | `.getItem` | `(itemId: string) -> ContextReference \| undefined` | _internal / unused_ |
-| `.getItems` | `() -> readonly ContextReference[]` | `src/ui/sidePanel/context/contextSearchService.ts` (`searchContext()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.handleWebviewMessage()`, `ZolariSidePanelProvider.postAttachedContextSync()`) |
+| `.getItems` | `() -> readonly ContextReference[]` | `src/stateStore/conversationRuntimeRegistry.ts` (`ConversationRuntimeRegistry.isEvictable()`); `src/ui/sidePanel/context/contextSearchService.ts` (`searchContext()`); `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.handleCreateConversation()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.activateConversation()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.handleSendMessage()`, `ZolariSidePanelProvider.postAttachedContextSync()`) |
 | `.hasKey` | `(key: string) -> boolean` | `src/ui/sidePanel/context/contextSearchService.ts` (`searchContext()`) |
-| `.clearItems` | `() -> number` | `src/ui/sidePanel/context/contextMessageHandler.ts` (`handleContextWebviewMessage()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.handleWebviewMessage()`) |
-| `.toLineChunks` | `() -> SelectedLineChunk[]` | `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.handleWebviewMessage()`) |
+| `.clearItems` | `() -> number` | `src/stateStore/conversationRuntimeRegistry.ts` (`ConversationRuntimeRegistry.disposeRuntime()`); `src/ui/sidePanel/context/contextMessageHandler.ts` (`handleContextWebviewMessage()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.handleSendMessage()`) |
+| `.toLineChunks` | `() -> SelectedLineChunk[]` | `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.handleSendMessage()`) |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries

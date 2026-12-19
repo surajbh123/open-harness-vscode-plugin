@@ -23,7 +23,7 @@ used_by:
   - src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/messages/index.ts
   - src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts
-doc_hash: 1d4859297024
+doc_hash: 75b209ea0627
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts`

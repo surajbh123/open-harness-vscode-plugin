@@ -1,5 +1,11 @@
 import { TOP_BAR_ITEM_IDS, UI_TEXT } from '../../../../constants';
 import type { BookmarksViewMode } from '../bookmarks/config';
+import { getVsCodeApi } from '../shared/client/vscodeApi';
+import {
+	readWebviewState,
+	saveConversationDraft,
+} from '../shared/client/webviewState';
+import type { TopBarConversationMeta } from '../topBar/config';
 import {
 	createOptionsController,
 	createTextareaController,
@@ -12,7 +18,6 @@ import { createMentionPickerController } from './client/mentionPicker';
 import { createMessageListController } from './client/messages';
 import { createSlashPickerController } from './client/slashPicker';
 import { createComposerState } from './client/state/composerState';
-import { getVsCodeApi } from '../shared/client/vscodeApi';
 import type {
 	ExtensionToWebviewMessage,
 	PromptInputConfig,
@@ -35,6 +40,10 @@ declare global {
 	const bootstrap = window.__hkPromptInputBootstrap ?? {};
 
 	const chatViewEl = document.getElementById('chat-view');
+	const threadTitleBtn = document.getElementById('chat-thread-title-btn') as HTMLButtonElement | null;
+	const threadTitleTextEl = document.getElementById('chat-thread-title-text');
+	const threadStreamingDotEl = document.getElementById('chat-thread-streaming-dot');
+	const threadRenameBtn = document.getElementById('chat-thread-rename-btn') as HTMLButtonElement | null;
 	const messageList = document.getElementById('message-list');
 	const emptyState = document.getElementById('empty-state');
 	const mentionPickerEl = document.getElementById('mention-picker');
@@ -70,6 +79,21 @@ declare global {
 		footerRightActions: [],
 	};
 	const state = createComposerState(initialConfig, bootstrap.icons ?? {});
+
+	// Seed in-memory draft map from namespaced VS Code webview state.
+	const persistedSlice = readWebviewState(vscode).promptInput;
+	if (persistedSlice?.draftsByConversationId) {
+		for (const [convId, persistedDraft] of Object.entries(
+			persistedSlice.draftsByConversationId
+		)) {
+			state.draftsByConversationId.set(convId, {
+				text: persistedDraft.text,
+				trackedMentions: [],
+				scrollTop: 0,
+				isPinnedToBottom: true,
+			});
+		}
+	}
 
 	const syncContextViews = (): void => {
 		renderAttachedContext(contextChipsEl, state, vscode);
@@ -148,15 +172,57 @@ declare global {
 		}
 	);
 
-	attachContextDropZone(dropZoneEl, vscode);
+	attachContextDropZone(dropZoneEl, vscode, () => state.activeConversationId ?? undefined);
 
-	/** Hides the Chat view only when Bookmarks is opened in full-window mode; keeps it visible in split mode. */
+	/** Updates the slim 28 px Active Conversation Sub-Header title and streaming dot. */
+	function updateThreadHeader(title: string, isStreaming: boolean): void {
+		if (threadTitleTextEl) {
+			threadTitleTextEl.textContent = title || 'New chat';
+		}
+		if (threadTitleBtn) {
+			threadTitleBtn.title = `${title || 'New chat'} — Click to switch conversations`;
+		}
+		threadStreamingDotEl?.classList.toggle('is-hidden', !isStreaming);
+	}
+
+	threadTitleBtn?.addEventListener('click', () => {
+		window.dispatchEvent(new CustomEvent('hk-open-history-request'));
+	});
+
+	threadRenameBtn?.addEventListener('click', () => {
+		vscode.postMessage({
+			type: 'requestRenameConversation',
+			conversationId: state.activeConversationId ?? undefined,
+		});
+	});
+
+	window.addEventListener('hk-conversation-meta-update', (event: Event) => {
+		const meta = (event as CustomEvent<TopBarConversationMeta>).detail;
+		if (!meta) {
+			return;
+		}
+		if (!state.activeConversationId || meta.activeConversationId === state.activeConversationId) {
+			updateThreadHeader(meta.activeTitle, meta.isActiveStreaming);
+		}
+	});
+
+	/** Closes all floating composer pickers and dropdowns cleanly. */
+	function closeAllFloatingOverlays(): void {
+		mentionPickerController.closePicker();
+		slashPickerController.closePicker();
+		optionsController.closeDropdown();
+	}
+
+	/** Hides `#chat-view` when History or Bookmarks Full Mode is active; keeps it visible in Chat and Bookmarks Split. */
 	function setChatViewVisibility(actionId: string, bookmarksMode?: BookmarksViewMode): void {
-		const isBookmarksFull = actionId === TOP_BAR_ITEM_IDS.BOOKMARKS && bookmarksMode === 'full';
-		chatViewEl?.classList.toggle('is-hidden', isBookmarksFull);
+		const isHidden =
+			actionId === TOP_BAR_ITEM_IDS.HISTORY ||
+			(actionId === TOP_BAR_ITEM_IDS.BOOKMARKS && bookmarksMode === 'full');
+		chatViewEl?.classList.toggle('is-hidden', isHidden);
 	}
 
 	window.addEventListener('hk-topbar-tab-change', (event: Event) => {
+		closeAllFloatingOverlays();
 		const customEvent = event as CustomEvent<{
 			actionId?: string;
 			bookmarksMode?: BookmarksViewMode;
@@ -166,17 +232,126 @@ declare global {
 		}
 	});
 
+	/** Validates that an inbound host event belongs to the active conversation and switch generation. */
+	function isForActiveConversation(
+		conversationId?: string,
+		switchGeneration?: number
+	): boolean {
+		if (conversationId && state.activeConversationId && conversationId !== state.activeConversationId) {
+			return false;
+		}
+		if (switchGeneration !== undefined && switchGeneration < state.switchGeneration) {
+			return false;
+		}
+		return true;
+	}
+
+	/** Drops duplicate streaming deltas already reflected in the latest `syncMessages` snapshot. */
+	function isFreshDeltaSeq(messageId: string, deltaSeq?: number): boolean {
+		if (deltaSeq === undefined) {
+			return true;
+		}
+		const syncedSeq = state.syncedDeltaSeqByMessageId.get(messageId) ?? 0;
+		if (deltaSeq <= syncedSeq) {
+			return false;
+		}
+		state.syncedDeltaSeqByMessageId.set(messageId, deltaSeq);
+		return true;
+	}
+
+	/** Focuses `#prompt-input` with an optional subtle focus highlight pulse. */
+	function focusComposerInput(pulse = false): void {
+		promptInput?.focus();
+		if (pulse && dropZoneEl) {
+			dropZoneEl.classList.add('is-focus-pulse');
+			setTimeout(() => {
+				dropZoneEl.classList.remove('is-focus-pulse');
+			}, 450);
+		}
+	}
+
+	let pendingRestoreScroll: { scrollTop: number; isPinnedToBottom: boolean } | undefined;
+
 	window.addEventListener('message', (event: MessageEvent<ExtensionToWebviewMessage>) => {
 		const data = event.data;
 		if (!data || typeof data.type !== 'string') {
 			return;
 		}
 		switch (data.type) {
+			case 'activeConversationChanged': {
+				if (data.switchGeneration < state.switchGeneration) {
+					return;
+				}
+				// Save outgoing conversation draft & scroll position.
+				const prevId = state.activeConversationId;
+				if (prevId && promptInput) {
+					state.draftsByConversationId.set(prevId, {
+						text: promptInput.value,
+						trackedMentions: [...state.trackedMentions],
+						scrollTop: messageList.scrollTop,
+						isPinnedToBottom: messageListController.isPinnedToBottom(),
+					});
+					saveConversationDraft(vscode, prevId, promptInput.value);
+				}
+
+				closeAllFloatingOverlays();
+				state.activeConversationId = data.conversationId;
+				state.switchGeneration = data.switchGeneration;
+				state.syncedDeltaSeqByMessageId.clear();
+				state.optionValues = {};
+				state.attachedContext = [];
+				syncContextViews();
+				messageListController.clearForConversationSwitch();
+				updateThreadHeader(data.title, data.isStreaming === true);
+
+				// Restore incoming conversation draft & scroll target.
+				const incomingDraft = state.draftsByConversationId.get(data.conversationId);
+				promptInput.value = incomingDraft?.text ?? '';
+				state.lastTextareaValue = promptInput.value;
+				state.trackedMentions = incomingDraft ? [...incomingDraft.trackedMentions] : [];
+				pendingRestoreScroll = incomingDraft
+					? {
+							scrollTop: incomingDraft.scrollTop,
+							isPinnedToBottom: incomingDraft.isPinnedToBottom,
+						}
+					: { scrollTop: 0, isPinnedToBottom: true };
+				textareaControllerRef?.autoResize();
+				textareaControllerRef?.updateSendButtonState();
+				break;
+			}
+			case 'focusPromptInput': {
+				focusComposerInput(data.pulse === true);
+				break;
+			}
+			case 'evictConversationDraft': {
+				state.draftsByConversationId.delete(data.conversationId);
+				saveConversationDraft(vscode, data.conversationId, '');
+				break;
+			}
 			case 'syncMessages': {
+				if (!isForActiveConversation(data.conversationId, data.switchGeneration)) {
+					return;
+				}
+				state.syncedDeltaSeqByMessageId.clear();
+				if (data.syncedDeltaSeqByMessageId) {
+					for (const [msgId, seq] of Object.entries(data.syncedDeltaSeqByMessageId)) {
+						state.syncedDeltaSeqByMessageId.set(msgId, seq);
+					}
+				}
 				messageListController.syncMessages(data.messages);
+				if (pendingRestoreScroll) {
+					messageListController.restoreScrollPosition(
+						pendingRestoreScroll.scrollTop,
+						pendingRestoreScroll.isPinnedToBottom
+					);
+					pendingRestoreScroll = undefined;
+				}
 				break;
 			}
 			case 'messageAdded': {
+				if (!isForActiveConversation(data.conversationId, data.switchGeneration)) {
+					return;
+				}
 				if (data.message) {
 					messageListController.appendMessage(data.message);
 				}
@@ -189,6 +364,9 @@ declare global {
 				break;
 			}
 			case 'syncAttachedContext': {
+				if (!isForActiveConversation(data.conversationId)) {
+					return;
+				}
 				state.attachedContext = data.items ?? [];
 				syncContextViews();
 				break;
@@ -204,6 +382,9 @@ declare global {
 				break;
 			}
 			case 'contextItemAttached': {
+				if (!isForActiveConversation(data.conversationId)) {
+					return;
+				}
 				if (data.item) {
 					mentionPickerController.handleContextItemAttached(
 						data.item,
@@ -213,12 +394,22 @@ declare global {
 				break;
 			}
 			case 'syncHarnessState': {
+				if (!isForActiveConversation(data.conversationId, data.switchGeneration)) {
+					return;
+				}
 				optionsController.applyHarnessState(data);
 				messageListController.syncAuthBanner(data);
 				textareaControllerRef?.updateSendButtonState();
+				threadStreamingDotEl?.classList.toggle('is-hidden', !data.activeTurn);
 				break;
 			}
 			case 'turnStarted': {
+				if (!isForActiveConversation(data.conversationId, data.switchGeneration)) {
+					return;
+				}
+				if (!isFreshDeltaSeq(data.messageId, data.deltaSeq)) {
+					return;
+				}
 				state.harness = {
 					...state.harness,
 					activeTurn: {
@@ -233,18 +424,34 @@ declare global {
 					data.harnessId,
 					data.message
 				);
+				threadStreamingDotEl?.classList.remove('is-hidden');
 				textareaControllerRef?.updateSendButtonState();
 				break;
 			}
 			case 'assistantTextDelta': {
+				if (!isForActiveConversation(data.conversationId, data.switchGeneration)) {
+					return;
+				}
+				if (!isFreshDeltaSeq(data.messageId, data.deltaSeq)) {
+					return;
+				}
 				messageListController.appendAssistantTextDelta(data.messageId, data.delta);
 				break;
 			}
 			case 'assistantThoughtDelta': {
+				if (!isForActiveConversation(data.conversationId, data.switchGeneration)) {
+					return;
+				}
+				if (!isFreshDeltaSeq(data.messageId, data.deltaSeq)) {
+					return;
+				}
 				messageListController.appendAssistantThoughtDelta(data.messageId, data.delta);
 				break;
 			}
 			case 'turnUsageUpdated': {
+				if (!isForActiveConversation(data.conversationId, data.switchGeneration)) {
+					return;
+				}
 				if (data.messageId) {
 					messageListController.updateTurnUsage(data.messageId, data.usage);
 				}
@@ -263,22 +470,54 @@ declare global {
 				break;
 			}
 			case 'turnPlanUpdated': {
+				if (!isForActiveConversation(data.conversationId, data.switchGeneration)) {
+					return;
+				}
+				if (!isFreshDeltaSeq(data.messageId, data.deltaSeq)) {
+					return;
+				}
 				messageListController.updateTurnPlan(data.messageId, data.steps);
 				break;
 			}
 			case 'toolCallUpdated': {
+				if (!isForActiveConversation(data.conversationId, data.switchGeneration)) {
+					return;
+				}
+				if (!isFreshDeltaSeq(data.messageId, data.deltaSeq)) {
+					return;
+				}
 				messageListController.updateToolCall(data.messageId, data.toolCall);
 				break;
 			}
 			case 'toolApprovalRequested': {
-				messageListController.showToolApproval(data.messageId, data.request);
+				if (!isForActiveConversation(data.conversationId, data.switchGeneration)) {
+					return;
+				}
+				messageListController.showToolApproval(
+					data.messageId,
+					data.request,
+					data.conversationId
+				);
 				break;
 			}
 			case 'agentQuestionRequested': {
-				messageListController.showAgentQuestion(data.messageId, data.request);
+				if (!isForActiveConversation(data.conversationId, data.switchGeneration)) {
+					return;
+				}
+				messageListController.showAgentQuestion(
+					data.messageId,
+					data.request,
+					data.conversationId
+				);
 				break;
 			}
 			case 'turnCompleted': {
+				if (!isForActiveConversation(data.conversationId, data.switchGeneration)) {
+					return;
+				}
+				if (!isFreshDeltaSeq(data.messageId, data.deltaSeq)) {
+					return;
+				}
 				if (state.harness.activeTurn?.turnId === data.turnId) {
 					state.harness = {
 						...state.harness,
@@ -291,6 +530,7 @@ declare global {
 					data.finalMessage,
 					data.errorMessage
 				);
+				threadStreamingDotEl?.classList.add('is-hidden');
 				textareaControllerRef?.updateSendButtonState();
 				break;
 			}

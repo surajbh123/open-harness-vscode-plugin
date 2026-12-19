@@ -33,10 +33,12 @@ type_depends_on:
   - src/stateStore/lineStore.ts
   - src/stateStore/messageTypes.ts
   - src/stateStore/storage/storageTypes.ts
-used_by_count: 2
+used_by_count: 4
 used_by:
   - src/harness/harnessSessionManager.ts
   - src/stateStore/conversationStore.ts
+  - src/ui/sidePanel/conversationMessageHandler.ts
+  - src/ui/sidePanel/harnessMessageHandler.ts
 doc_hash: 87d950685949
 ---
 
@@ -63,7 +65,7 @@ Provides pure-Node, VS Code-free serialization, defensive hydration, v1-to-v2 sc
 | `ParsedConversationIndex` | type | _local / re-exported_ |
 | `ParsedConversationTranscript` | type | _local / re-exported_ |
 | `CrashRecoveryResult` | interface | _local / re-exported_ |
-| `isSubstantiveMessage` | `(message: Pick<ChatMessage, 'role'>) -> boolean` | `src/stateStore/conversationStore.ts` (`ConversationStore.loadThreadMessagesFromDisk()`, `ConversationStore.updateMetadataFromMessages()`) |
+| `isSubstantiveMessage` | `(message: Pick<ChatMessage, 'role'>) -> boolean` | `src/stateStore/conversationStore.ts` (`ConversationStore.loadThreadMessagesFromDisk()`, `ConversationStore.updateMetadataFromMessages()`); `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.handleCreateConversation()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.activateConversation()`) |
 | `stripAnsi` | `(input: string) -> string` | _entry point / internal_ |
 | `truncateUtf8` | `(input: string, maxBytes: number, suffix?) -> string` | _entry point / internal_ |
 | `formatToolPayloadPreview` | `(payload: unknown, maxBytes?: number) -> string \| undefined` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.handleAdapterEvent()`) |

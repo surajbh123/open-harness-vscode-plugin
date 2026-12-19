@@ -35,8 +35,9 @@ type_depends_on:
   - src/stateStore/context/contextTypes.ts
   - src/stateStore/lineStore.ts
   - src/stateStore/messageTypes.ts
-used_by_count: 16
+used_by_count: 18
 used_by:
+  - src/stateStore/conversationRuntimeRegistry.ts
   - src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts
   - src/ui/sidePanel/components/promptInput/client.ts
   - src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts
@@ -46,8 +47,7 @@ used_by:
   - src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts
   - src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/slashPicker/slashPickerController.ts
-  - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
-doc_hash: 002d40d606b4
+doc_hash: 7d4a2d6805cd
 ---
 
 # `src/ui/sidePanel/components/promptInput/config.ts`
@@ -67,22 +67,22 @@ Defines the shared TypeScript contract between the extension host and the `promp
 | --- | --- | --- |
 | `PromptOptionVariant` | type | _local / re-exported_ |
 | `ContextDisplayMode` | type | `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` |
-| `HarnessConnectionState` | type | `src/ui/sidePanel/harnessMessageHandler.ts` |
+| `HarnessConnectionState` | type | `src/stateStore/conversationRuntimeRegistry.ts` |
 | `HarnessItemConnectionStatus` | type | `src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
 | `HarnessSummaryView` | interface | `src/ui/sidePanel/harnessMessageHandler.ts` |
 | `HarnessOptionChoiceView` | interface | _local / re-exported_ |
 | `HarnessAuthMethodView` | interface | `src/ui/sidePanel/harnessMessageHandler.ts` |
 | `HarnessCapabilitiesView` | interface | `src/ui/sidePanel/harnessMessageHandler.ts` |
-| `ToolCallViewModel` | interface | `src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts`, `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`, `src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
-| `ToolApprovalViewModel` | interface | `src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
-| `AgentQuestionViewModel` | interface | `src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
+| `ToolCallViewModel` | interface | `src/stateStore/conversationRuntimeRegistry.ts`, `src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts`, `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`, `src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
+| `ToolApprovalViewModel` | interface | `src/stateStore/conversationRuntimeRegistry.ts`, `src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
+| `AgentQuestionViewModel` | interface | `src/stateStore/conversationRuntimeRegistry.ts`, `src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
 | `TurnUsageSnapshot` | interface | `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` |
 | `HarnessStateSnapshot` | interface | `src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts`, `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`, `src/ui/sidePanel/components/promptInput/client/state/composerState.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
 | `PromptOptionItem` | interface | `src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts`, `src/ui/sidePanel/components/promptInput/markup.ts` |
 | `PromptHeaderHint` | interface | _local / re-exported_ |
 | `PromptInputConfig` | interface | `src/ui/sidePanel/components/promptInput/client.ts`, `src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts`, `src/ui/sidePanel/components/promptInput/client/state/composerState.ts`, `src/ui/sidePanel/components/promptInput/markup.ts`, `src/ui/sidePanel/components/promptInput/script.ts`, `src/ui/sidePanel/sidePanelProvider.ts` |
 | `WebviewToExtensionMessage` | type | `src/ui/sidePanel/components/promptInput/client.ts`, `src/ui/sidePanel/components/promptInput/client/state/composerState.ts`, `src/ui/sidePanel/context/contextMessageHandler.ts`, `src/ui/sidePanel/harnessMessageHandler.ts`, `src/ui/sidePanel/sidePanelProvider.ts` |
-| `ExtensionToWebviewMessage` | type | `src/ui/sidePanel/components/promptInput/client.ts`, `src/ui/sidePanel/context/contextMessageHandler.ts`, `src/ui/sidePanel/harnessMessageHandler.ts`, `src/ui/sidePanel/sidePanelProvider.ts` |
+| `ExtensionToWebviewMessage` | type | `src/ui/sidePanel/components/promptInput/client.ts`, `src/ui/sidePanel/context/contextMessageHandler.ts`, `src/ui/sidePanel/conversationMessageHandler.ts`, `src/ui/sidePanel/harnessMessageHandler.ts`, `src/ui/sidePanel/sidePanelProvider.ts` |
 | `DEFAULT_PROMPT_INPUT_CONFIG` | const | `src/ui/sidePanel/components/promptInput/markup.ts`, `src/ui/sidePanel/components/promptInput/script.ts`, `src/ui/sidePanel/sidePanelProvider.ts` |
 <!-- AUTO:REFS:END -->
 

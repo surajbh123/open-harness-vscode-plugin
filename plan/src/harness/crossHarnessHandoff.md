@@ -48,7 +48,7 @@ Synthesizes a deterministic, byte-bounded (`~16 KB` default) `<handoff_context>`
 | --- | --- | --- |
 | `MAX_HANDOFF_DIGEST_BYTES` | const | _local / re-exported_ |
 | `HandoffSynthesisInput` | interface | _local / re-exported_ |
-| `buildCrossHarnessHandoffDigest` | `(input: HandoffSynthesisInput) -> string` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.ensureSession()`) |
+| `buildCrossHarnessHandoffDigest` | `(input: HandoffSynthesisInput) -> string` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.performEnsureSession()`) |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries

@@ -13,7 +13,7 @@ exports:
   - SelectedLineChunk
   - LineStore
 depends_on: []
-used_by_count: 17
+used_by_count: 18
 used_by:
   - src/chunkSelector/index.ts
   - src/chunkSelector/storeSelectedLines.ts
@@ -21,10 +21,10 @@ used_by:
   - src/stateStore/bookmarkStore.ts
   - src/stateStore/bookmarkTypes.ts
   - src/stateStore/context/contextStore.ts
+  - src/stateStore/conversationRuntimeRegistry.ts
   - src/stateStore/conversationSerializer.ts
   - src/stateStore/messageStore.ts
   - src/stateStore/messageTypes.ts
-  - src/ui/sidePanel/bookmarksMessageHandler.ts
 doc_hash: d5306e5e2857
 ---
 
@@ -45,11 +45,11 @@ Defines the `SelectedLineChunk` data contract and provides the session-scoped, i
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `SelectedLineChunk` | interface | `src/chunkSelector/storeSelectedLines.ts`, `src/stateStore/bookmarkStore.ts`, `src/stateStore/bookmarkTypes.ts`, `src/stateStore/context/contextStore.ts`, `src/stateStore/conversationSerializer.ts`, `src/stateStore/messageStore.ts`, `src/stateStore/messageTypes.ts`, `src/ui/sidePanel/bookmarksMessageHandler.ts`, *(+2 more)* |
-| `LineStore` | class | `src/chunkSelector/index.ts` (`module`, `registerChunkSelector()`); `src/chunkSelector/storeSelectedLines.ts` (`createAddSelectionToChatHandler()`, `module`); `src/ui/sidePanel/bookmarksMessageHandler.ts`; `src/ui/sidePanel/index.ts`; `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider`, `ZolariSidePanelProvider.constructor()`, `ZolariSidePanelProvider.getChatSelectionStore()`) |
+| `LineStore` | class | `src/chunkSelector/index.ts` (`module`, `registerChunkSelector()`); `src/chunkSelector/storeSelectedLines.ts` (`createAddSelectionToChatHandler()`, `module`); `src/stateStore/conversationRuntimeRegistry.ts` (`ConversationRuntimeRegistry.getOrCreate()`, `module`); `src/ui/sidePanel/bookmarksMessageHandler.ts`; `src/ui/sidePanel/index.ts`; `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider`, `ZolariSidePanelProvider.constructor()`, `ZolariSidePanelProvider.getChatSelectionStore()`) |
 | `.addChunks` | `(chunks: SelectedLineChunk[]) -> number` | `src/chunkSelector/storeSelectedLines.ts` (`appendChunksToStore()`); `src/ui/sidePanel/bookmarksMessageHandler.ts` (`handleBookmarksWebviewMessage()`) |
 | `.removeChunk` | `(chunkId: string) -> boolean` | `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.handleWebviewMessage()`) |
-| `.getChunks` | `() -> readonly SelectedLineChunk[]` | `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.handleWebviewMessage()`, `ZolariSidePanelProvider.postChatSelectionsSync()`, `ZolariSidePanelProvider.syncChatSelections()`) |
-| `.clearChunks` | `() -> void` | `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.handleWebviewMessage()`) |
+| `.getChunks` | `() -> readonly SelectedLineChunk[]` | `src/stateStore/conversationRuntimeRegistry.ts` (`ConversationRuntimeRegistry.isEvictable()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.handleSendMessage()`, `ZolariSidePanelProvider.postChatSelectionsSync()`, `ZolariSidePanelProvider.syncChatSelections()`) |
+| `.clearChunks` | `() -> void` | `src/stateStore/conversationRuntimeRegistry.ts` (`ConversationRuntimeRegistry.disposeRuntime()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.handleSendMessage()`) |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries

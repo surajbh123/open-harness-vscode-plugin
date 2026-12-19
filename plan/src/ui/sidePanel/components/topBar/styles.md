@@ -18,7 +18,7 @@ used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/topBar/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: 4ce58e6922f2
+doc_hash: 977090913a6c
 ---
 
 # `src/ui/sidePanel/components/topBar/styles.ts`

@@ -123,6 +123,8 @@ export interface TurnUsageSnapshot {
 
 /** Full harness state snapshot pushed to the webview via `syncHarnessState`. */
 export interface HarnessStateSnapshot {
+	conversationId?: string;
+	switchGeneration?: number;
 	activeHarnessId?: string;
 	availableHarnesses: HarnessSummaryView[];
 	capabilities: HarnessCapabilitiesView;
@@ -175,6 +177,7 @@ export type WebviewToExtensionMessage =
 	| { type: 'ready' }
 	| {
 			type: 'sendMessage';
+			conversationId?: string;
 			text: string;
 			inlineMentions?: InlineMentionSpan[];
 			selectedOptions?: Record<string, PromptOptionValue>;
@@ -186,6 +189,7 @@ export type WebviewToExtensionMessage =
 	  }
 	| {
 			type: 'removeChatSelection';
+			conversationId?: string;
 			chunkId: string;
 	  }
 	| {
@@ -202,23 +206,28 @@ export type WebviewToExtensionMessage =
 	  }
 	| {
 			type: 'attachContextItem';
+			conversationId?: string;
 			item: ContextAttachmentCandidate;
 			insertInline?: boolean;
 			pendingMentionId?: string;
 	  }
 	| {
 			type: 'attachDroppedUris';
+			conversationId?: string;
 			uris: string[];
 	  }
 	| {
 			type: 'openAddContextPicker';
+			conversationId?: string;
 	  }
 	| {
 			type: 'removeContextItem';
+			conversationId?: string;
 			itemId: string;
 	  }
 	| {
 			type: 'clearContextItems';
+			conversationId?: string;
 	  }
 	| {
 			type: 'openContextItem';
@@ -233,6 +242,7 @@ export type WebviewToExtensionMessage =
 	  }
 	| {
 			type: 'selectHarness';
+			conversationId?: string;
 			harnessId: string;
 	  }
 	| {
@@ -244,11 +254,13 @@ export type WebviewToExtensionMessage =
 	  }
 	| {
 			type: 'setHarnessOption';
+			conversationId?: string;
 			key: 'model' | 'mode' | 'effort' | string;
 			value: string | boolean;
 	  }
 	| {
 			type: 'cancelActiveTurn';
+			conversationId?: string;
 			turnId?: string;
 	  }
 	| {
@@ -258,6 +270,7 @@ export type WebviewToExtensionMessage =
 	  }
 	| {
 			type: 'resolveToolApproval';
+			conversationId?: string;
 			requestId: string;
 			decision: 'allow_once' | 'allow_session' | 'deny' | 'cancel_turn';
 			feedback?: string;
@@ -265,15 +278,18 @@ export type WebviewToExtensionMessage =
 	  }
 	| {
 			type: 'resolveAgentQuestion';
+			conversationId?: string;
 			requestId: string;
 			answers: Record<string, string[]>;
 	  }
 	| {
 			type: 'openDiffPreview';
+			conversationId?: string;
 			toolCallId: string;
 	  }
 	| {
 			type: 'attachImageData';
+			conversationId?: string;
 			displayName: string;
 			mimeType: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif';
 			base64Data: string;
@@ -282,29 +298,72 @@ export type WebviewToExtensionMessage =
 	  }
 	| {
 			type: 'runArenaCompare';
+			conversationId?: string;
 			leftHarnessId: string;
 			rightHarnessId: string;
 			text: string;
 	  }
 	| {
 			type: 'downloadHarnessResponse';
+			conversationId?: string;
 			messageId: string;
 			fallbackText?: string;
 			harnessId?: string;
 	  }
 	| {
 			type: 'openHarnessResponseInEditor';
+			conversationId?: string;
 			messageId: string;
 			fallbackText?: string;
 			harnessId?: string;
+	  }
+	| {
+			type: 'requestRenameConversation';
+			conversationId?: string;
 	  };
 
 export type ExtensionToWebviewMessage =
-	| { type: 'syncMessages'; messages: readonly UserMessage[] }
-	| { type: 'messageAdded'; message: UserMessage }
+	| {
+			type: 'activeConversationChanged';
+			conversationId: string;
+			switchGeneration: number;
+			title: string;
+			titleSource?: 'default' | 'auto' | 'manual';
+			isEmptyDraft: boolean;
+			isStreaming?: boolean;
+	  }
+	| {
+			type: 'focusPromptInput';
+			pulse?: boolean;
+	  }
+	| {
+			type: 'evictConversationDraft';
+			conversationId: string;
+	  }
+	| {
+			type: 'syncMessages';
+			conversationId?: string;
+			switchGeneration?: number;
+			syncedDeltaSeqByMessageId?: Record<string, number>;
+			messages: readonly UserMessage[];
+	  }
+	| {
+			type: 'messageAdded';
+			conversationId?: string;
+			switchGeneration?: number;
+			message: UserMessage;
+	  }
 	| { type: 'updateConfig'; config: PromptInputConfig }
-	| { type: 'syncChatSelections'; selections: readonly SelectedLineChunk[] }
-	| { type: 'syncAttachedContext'; items: readonly ContextReference[] }
+	| {
+			type: 'syncChatSelections';
+			conversationId?: string;
+			selections: readonly SelectedLineChunk[];
+	  }
+	| {
+			type: 'syncAttachedContext';
+			conversationId?: string;
+			items: readonly ContextReference[];
+	  }
 	| {
 			type: 'contextSearchResults';
 			requestId: number;
@@ -315,6 +374,7 @@ export type ExtensionToWebviewMessage =
 	  }
 	| {
 			type: 'contextItemAttached';
+			conversationId?: string;
 			item: ContextReference;
 			insertInline?: boolean;
 			pendingMentionId?: string;
@@ -322,6 +382,9 @@ export type ExtensionToWebviewMessage =
 	| ({ type: 'syncHarnessState' } & HarnessStateSnapshot)
 	| {
 			type: 'turnStarted';
+			conversationId?: string;
+			switchGeneration?: number;
+			deltaSeq?: number;
 			messageId: string;
 			turnId: string;
 			harnessId: string;
@@ -329,44 +392,65 @@ export type ExtensionToWebviewMessage =
 	  }
 	| {
 			type: 'assistantTextDelta';
+			conversationId?: string;
+			switchGeneration?: number;
+			deltaSeq?: number;
 			messageId: string;
 			delta: string;
 	  }
 	| {
 			type: 'assistantThoughtDelta';
+			conversationId?: string;
+			switchGeneration?: number;
+			deltaSeq?: number;
 			messageId: string;
 			delta: string;
 	  }
 	| {
 			type: 'turnUsageUpdated';
+			conversationId?: string;
+			switchGeneration?: number;
 			messageId?: string;
 			usage: TurnUsageSnapshot;
 	  }
 	| {
 			type: 'turnCompleted';
+			conversationId?: string;
+			switchGeneration?: number;
+			deltaSeq?: number;
 			messageId: string;
 			turnId: string;
-			status: 'completed' | 'cancelled' | 'error';
+			status: 'completed' | 'cancelled' | 'interrupted' | 'error';
 			finalMessage?: UserMessage;
 			errorMessage?: string;
 	  }
 	| {
 			type: 'turnPlanUpdated';
+			conversationId?: string;
+			switchGeneration?: number;
+			deltaSeq?: number;
 			messageId: string;
 			steps: Array<{ title: string; status: string }>;
 	  }
 	| {
 			type: 'toolCallUpdated';
+			conversationId?: string;
+			switchGeneration?: number;
+			deltaSeq?: number;
 			messageId: string;
 			toolCall: ToolCallViewModel;
 	  }
 	| {
 			type: 'toolApprovalRequested';
+			conversationId?: string;
+			switchGeneration?: number;
 			messageId: string;
 			request: ToolApprovalViewModel;
 	  }
 	| {
 			type: 'agentQuestionRequested';
+			conversationId?: string;
+			switchGeneration?: number;
 			messageId: string;
 			request: AgentQuestionViewModel;
 	  };

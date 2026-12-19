@@ -3,6 +3,7 @@ import type { BookmarksViewMode } from '../bookmarks/config';
 import { getVsCodeApi } from '../shared/client/vscodeApi';
 import type {
 	TopBarConfig,
+	TopBarConversationMeta,
 	TopBarExtensionToWebviewMessage,
 	TopBarItem,
 	TopBarWebviewToExtensionMessage,
@@ -31,6 +32,10 @@ declare global {
 	};
 	const topBarIcons: Record<string, string> = bootstrap.icons ?? {};
 	let bookmarksViewMode: BookmarksViewMode = 'hidden';
+	let activeTabId: string =
+		currentTopBarConfig.items.find((item) => item.variant === 'tab' && item.active)?.id ??
+		TOP_BAR_ITEM_IDS.CHAT;
+	let lastConversationMeta: TopBarConversationMeta | undefined;
 	let bookmarksClickTimer: ReturnType<typeof setTimeout> | undefined;
 	const BOOKMARKS_CLICK_DELAY_MS = 220;
 
@@ -102,6 +107,57 @@ declare global {
 			}
 			actionsEl.appendChild(buildTopBarNode(item));
 		}
+		if (lastConversationMeta) {
+			applyHistoryBadge(lastConversationMeta);
+		}
+	}
+
+	/** Renders or clears the background activity badge on the History icon button. */
+	function applyHistoryBadge(meta: TopBarConversationMeta): void {
+		lastConversationMeta = meta;
+		if (!actionsEl) {
+			return;
+		}
+		const historyBtn = actionsEl.querySelector<HTMLButtonElement>(
+			`button[data-topbar-id="${TOP_BAR_ITEM_IDS.HISTORY}"]`
+		);
+		if (!historyBtn) {
+			return;
+		}
+		historyBtn.querySelectorAll('.hk-topbar-badge, .hk-topbar-dot').forEach((el) => el.remove());
+
+		if (meta.backgroundAttentionCount > 0) {
+			const badge = document.createElement('span');
+			badge.className = 'hk-topbar-badge';
+			badge.textContent =
+				meta.backgroundAttentionCount > 9 ? '9+' : String(meta.backgroundAttentionCount);
+			historyBtn.appendChild(badge);
+			const n = meta.backgroundAttentionCount;
+			const label = `History — ${n} conversation${n === 1 ? '' : 's'} awaiting approval`;
+			historyBtn.title = label;
+			historyBtn.setAttribute('aria-label', label);
+		} else if (meta.backgroundStreamingCount > 0) {
+			const dot = document.createElement('span');
+			dot.className = 'hk-topbar-dot hk-topbar-dot--streaming';
+			historyBtn.appendChild(dot);
+			const n = meta.backgroundStreamingCount;
+			const label = `History — ${n} conversation${n === 1 ? '' : 's'} generating in background`;
+			historyBtn.title = label;
+			historyBtn.setAttribute('aria-label', label);
+		} else if (meta.backgroundUnreadCount > 0) {
+			const dot = document.createElement('span');
+			dot.className = 'hk-topbar-dot hk-topbar-dot--unread';
+			historyBtn.appendChild(dot);
+			const n = meta.backgroundUnreadCount;
+			const label = `History — ${n} finished conversation${n === 1 ? '' : 's'}`;
+			historyBtn.title = label;
+			historyBtn.setAttribute('aria-label', label);
+		} else {
+			const defaultItem = findTopBarItem(TOP_BAR_ITEM_IDS.HISTORY);
+			const fallbackLabel = defaultItem?.tooltip || 'History';
+			historyBtn.title = fallbackLabel;
+			historyBtn.setAttribute('aria-label', fallbackLabel);
+		}
 	}
 
 	/** Marks the matching tab button active, clears sibling tabs, and notifies view listeners. */
@@ -109,6 +165,7 @@ declare global {
 		if (!actionsEl) {
 			return;
 		}
+		activeTabId = actionId;
 		if (actionId === TOP_BAR_ITEM_IDS.BOOKMARKS) {
 			bookmarksViewMode = nextBookmarksMode ?? 'split';
 		} else {
@@ -178,6 +235,18 @@ declare global {
 		}
 
 		clearBookmarksClickTimer();
+
+		// Clicking History while already on History toggles back to Chat.
+		if (actionId === TOP_BAR_ITEM_IDS.HISTORY && activeTabId === TOP_BAR_ITEM_IDS.HISTORY) {
+			setActiveTab(TOP_BAR_ITEM_IDS.CHAT, 'hidden');
+			vscode.postMessage({
+				type: 'topBarAction',
+				actionId: TOP_BAR_ITEM_IDS.CHAT,
+				active: true,
+				bookmarksMode: 'hidden',
+			});
+			return;
+		}
 
 		let active: boolean | undefined;
 		if (item.variant === 'tab') {
@@ -249,6 +318,28 @@ declare global {
 		}
 	});
 
+	window.addEventListener('hk-open-history-request', () => {
+		clearBookmarksClickTimer();
+		setActiveTab(TOP_BAR_ITEM_IDS.HISTORY, 'hidden');
+		vscode.postMessage({
+			type: 'topBarAction',
+			actionId: TOP_BAR_ITEM_IDS.HISTORY,
+			active: true,
+			bookmarksMode: 'hidden',
+		});
+	});
+
+	window.addEventListener('hk-close-history-request', () => {
+		clearBookmarksClickTimer();
+		setActiveTab(TOP_BAR_ITEM_IDS.CHAT, 'hidden');
+		vscode.postMessage({
+			type: 'topBarAction',
+			actionId: TOP_BAR_ITEM_IDS.CHAT,
+			active: true,
+			bookmarksMode: 'hidden',
+		});
+	});
+
 	window.addEventListener('message', (event: MessageEvent<TopBarExtensionToWebviewMessage>) => {
 		const data = event.data;
 		if (!data || typeof data.type !== 'string') {
@@ -259,6 +350,13 @@ declare global {
 		} else if (data.type === 'setTopBarActiveItem' && typeof data.actionId === 'string') {
 			clearBookmarksClickTimer();
 			setActiveTab(data.actionId, data.bookmarksMode);
+		} else if (data.type === 'updateTopBarConversationMeta' && data.meta) {
+			applyHistoryBadge(data.meta);
+			window.dispatchEvent(
+				new CustomEvent<TopBarConversationMeta>('hk-conversation-meta-update', {
+					detail: data.meta,
+				})
+			);
 		}
 	});
 })();

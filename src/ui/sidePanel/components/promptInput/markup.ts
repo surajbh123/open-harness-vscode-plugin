@@ -65,6 +65,16 @@ export function getPromptInputMarkup(
 
 	return `
 	<div id="chat-view" class="hk-panel-view">
+		<div id="chat-thread-header" class="hk-thread-header">
+			<button type="button" id="chat-thread-title-btn" class="hk-thread-header-title" title="Switch conversation">
+				<span id="chat-thread-streaming-dot" class="hk-thread-header-dot is-hidden" aria-hidden="true"></span>
+				<span id="chat-thread-title-text" class="hk-thread-header-title-text">New chat</span>
+				<span class="hk-thread-header-chevron" aria-hidden="true">▾</span>
+			</button>
+			<button type="button" id="chat-thread-rename-btn" class="hk-thread-header-rename" title="Rename conversation" aria-label="Rename conversation">
+				<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11.4 2.4a1.4 1.4 0 0 1 2 2L5.6 12.2 2.5 13l.8-3.1z"/></svg>
+			</button>
+		</div>
 		<main id="message-list" class="hk-messages" aria-live="polite">
 			<div id="empty-state" class="hk-empty-state">${escapeHtml(UI_TEXT.EMPTY_MESSAGES)}</div>
 		</main>

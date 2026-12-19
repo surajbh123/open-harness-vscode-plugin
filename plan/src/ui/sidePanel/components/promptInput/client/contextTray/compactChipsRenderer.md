@@ -19,7 +19,7 @@ type_depends_on:
 used_by_count: 1
 used_by:
   - src/ui/sidePanel/components/promptInput/client/contextTray/index.ts
-doc_hash: 1da68e9df967
+doc_hash: 6735b2632244
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/contextTray/compactChipsRenderer.ts`

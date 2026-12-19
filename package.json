@@ -132,6 +132,11 @@
         }
       },
       {
+        "command": "Zolari.newConversation",
+        "title": "New Conversation",
+        "category": "Zolari"
+      },
+      {
         "command": "zolari.harness.login",
         "title": "Sign In to Agent Harness",
         "category": "Zolari"

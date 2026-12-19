@@ -28,7 +28,7 @@ used_by_count: 2
 used_by:
   - src/ui/sidePanel/context/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: c5c517fcd267
+doc_hash: ddeb6b324cba
 ---
 
 # `src/ui/sidePanel/context/contextMessageHandler.ts`

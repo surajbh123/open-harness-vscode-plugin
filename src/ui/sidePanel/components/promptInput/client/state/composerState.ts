@@ -68,6 +68,14 @@ export function createInitialHarnessClientState(): HarnessClientState {
 	};
 }
 
+/** Client-side in-memory draft cached per conversation across switches. */
+export interface ActiveThreadDraft {
+	text: string;
+	trackedMentions: TrackedMention[];
+	scrollTop: number;
+	isPinnedToBottom: boolean;
+}
+
 /** Shared mutable webview state accessed across composer, context tray, mention picker, and messages. */
 export interface ComposerState {
 	config: PromptInputConfig;
@@ -80,6 +88,10 @@ export interface ComposerState {
 	picker: MentionPickerState;
 	harness: HarnessClientState;
 	openOptionDropdownId: string | null;
+	activeConversationId: string | null;
+	switchGeneration: number;
+	syncedDeltaSeqByMessageId: Map<string, number>;
+	draftsByConversationId: Map<string, ActiveThreadDraft>;
 }
 
 /** Creates an initialized {@link ComposerState} from bootstrap config and icon SVG records. */
@@ -109,5 +121,9 @@ export function createComposerState(
 		},
 		harness: createInitialHarnessClientState(),
 		openOptionDropdownId: null,
+		activeConversationId: null,
+		switchGeneration: 0,
+		syncedDeltaSeqByMessageId: new Map(),
+		draftsByConversationId: new Map(),
 	};
 }

@@ -32,18 +32,18 @@ depends_on: []
 type_depends_on:
   - src/stateStore/context/contextTypes.ts
   - src/stateStore/lineStore.ts
-used_by_count: 19
+used_by_count: 20
 used_by:
   - src/harness/adapters/acpHarnessAdapter.ts
   - src/harness/arenaRunner.ts
   - src/harness/crossHarnessHandoff.ts
   - src/harness/harnessSessionManager.ts
   - src/harness/harnessTypes.ts
+  - src/stateStore/conversationRuntimeRegistry.ts
   - src/stateStore/conversationSerializer.ts
   - src/stateStore/conversationStore.ts
   - src/stateStore/messageStore.ts
   - src/stateStore/storage/storageTypes.ts
-  - src/ui/sidePanel/components/harnessOutput/client/responseFooterComponent.ts
 doc_hash: 0f69dce9b43e
 ---
 
@@ -65,7 +65,7 @@ Defines the shared, browser-safe TypeScript interfaces and union types (`ChatMes
 | `ToolCallKind` | type | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/harnessTypes.ts`, `src/stateStore/conversationSerializer.ts` |
 | `ToolCallStatus` | type | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/harnessTypes.ts`, `src/stateStore/conversationSerializer.ts` |
 | `ToolCallLocation` | interface | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/harnessTypes.ts`, `src/stateStore/conversationSerializer.ts`, `src/stateStore/messageStore.ts` |
-| `ToolCallDiff` | interface | `src/harness/harnessTypes.ts`, `src/stateStore/conversationSerializer.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
+| `ToolCallDiff` | interface | `src/harness/harnessTypes.ts`, `src/stateStore/conversationRuntimeRegistry.ts`, `src/stateStore/conversationSerializer.ts` |
 | `ToolCallRecord` | interface | `src/harness/arenaRunner.ts`, `src/harness/harnessSessionManager.ts`, `src/stateStore/conversationSerializer.ts`, `src/stateStore/messageStore.ts` |
 | `PlanStepRecord` | interface | `src/harness/crossHarnessHandoff.ts`, `src/harness/harnessTypes.ts`, `src/stateStore/conversationSerializer.ts` |
 | `MessageUsageRecord` | interface | `src/harness/arenaRunner.ts`, `src/harness/harnessTypes.ts`, `src/stateStore/conversationSerializer.ts`, `src/stateStore/messageStore.ts`, `src/ui/sidePanel/components/harnessOutput/client/responseFooterComponent.ts`, `src/ui/sidePanel/components/harnessOutput/client/responseMetricsComponent.ts`, `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts` |

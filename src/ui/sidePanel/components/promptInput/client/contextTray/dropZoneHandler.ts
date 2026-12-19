@@ -8,7 +8,11 @@ const SUPPORTED_IMAGE_MIME_TYPES = new Set([
 ]);
 
 /** Reads a dropped binary image `File` as base64 and posts `attachImageData` to the extension host. */
-function stageImageFile(file: File, vscode: VsCodeWebviewApi): void {
+function stageImageFile(
+	file: File,
+	vscode: VsCodeWebviewApi,
+	conversationId?: string
+): void {
 	if (!SUPPORTED_IMAGE_MIME_TYPES.has(file.type)) {
 		return;
 	}
@@ -19,6 +23,7 @@ function stageImageFile(file: File, vscode: VsCodeWebviewApi): void {
 		}
 		vscode.postMessage({
 			type: 'attachImageData',
+			conversationId,
 			displayName: file.name || 'dropped-image.png',
 			mimeType: file.type as 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif',
 			base64Data: reader.result,
@@ -81,7 +86,8 @@ function extractDroppedUris(dataTransfer: DataTransfer | null): string[] {
  */
 export function attachContextDropZone(
 	dropZoneEl: HTMLElement | null,
-	vscode: VsCodeWebviewApi
+	vscode: VsCodeWebviewApi,
+	getConversationId?: () => string | undefined
 ): void {
 	if (!dropZoneEl) {
 		return;
@@ -115,13 +121,14 @@ export function attachContextDropZone(
 		dragDepth = 0;
 		dropZoneEl.classList.remove('is-drag-over');
 
+		const conversationId = getConversationId?.();
 		const files = event.dataTransfer?.files;
 		if (files && files.length > 0) {
 			let handledImage = false;
 			for (let i = 0; i < files.length; i += 1) {
 				const file = files[i];
 				if (SUPPORTED_IMAGE_MIME_TYPES.has(file.type)) {
-					stageImageFile(file, vscode);
+					stageImageFile(file, vscode, conversationId);
 					handledImage = true;
 				}
 			}
@@ -134,6 +141,7 @@ export function attachContextDropZone(
 		if (uris.length > 0) {
 			vscode.postMessage({
 				type: 'attachDroppedUris',
+				conversationId,
 				uris,
 			});
 		}
