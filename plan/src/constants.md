@@ -44,7 +44,7 @@ used_by:
   - src/harness/executableResolver.ts
   - src/harness/harnessDiagnosticsChannel.ts
   - src/harness/harnessRegistry.ts
-doc_hash: f00bd4cd9da5
+doc_hash: 146a89468b68
 ---
 
 # `src/constants.ts`

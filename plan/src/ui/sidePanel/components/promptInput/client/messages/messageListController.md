@@ -27,7 +27,7 @@ used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/promptInput/client.ts
   - src/ui/sidePanel/components/promptInput/client/messages/index.ts
-doc_hash: 6ca68ae70dd9
+doc_hash: cdb46d3484b4
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`
@@ -47,7 +47,7 @@ Owns all `#message-list` DOM lifecycle operations in the side-panel webview — 
 ## Public Contract & References
 ### Behaviour & Side Effects
 - `createMessageListController(state, messageListEl, emptyState, vscode)`: Returns a `MessageListController` bound to `#message-list` and `#empty-state`.
-- `appendMessage(message)`: Hides `emptyState`, deduplicates by `dataset.messageId`, renders assistant messages via `renderAssistantTurnElement` or user messages with legacy `attachedSelections` chips (only when `attachedContext` is empty), inline-ref text, `renderUserContextRows`, and `renderQuickActionRows`; inserts before `.hk-auth-banner` (or the sticky `.hk-scroll-bottom-btn`) and force-scrolls for user messages.
+- `appendMessage(message)`: Hides `emptyState`, deduplicates by `dataset.messageId`, renders assistant messages via `renderAssistantTurnElement` or user messages with legacy `attachedSelections` chips (only when `attachedContext` is empty), a `.hk-message-prompt` header row pairing the `chat` icon with inline-ref text, `renderUserContextRows` (collapsible-free `Context (N)` wrapping pills), and `renderQuickActionRows`; inserts before `.hk-auth-banner` (or the sticky `.hk-scroll-bottom-btn`) and force-scrolls for user messages.
 - `syncMessages(messages)`: Removes only `.hk-message-item` nodes (preserving `.hk-auth-banner` and `.hk-scroll-bottom-btn`), reveals `emptyState` when empty/undefined, otherwise appends every message in order and scrolls to bottom.
 - `handleTurnStarted(messageId, turnId, harnessId, placeholder?)`: Creates a streaming assistant placeholder `UserMessage` if `placeholder` is omitted, appends it via `appendMessage`, and force-scrolls to the new turn.
 - `appendAssistantTextDelta` / `appendAssistantThoughtDelta`: Locate the bubble by `dataset.messageId` (no-op if missing), forward `state` and `vscode` to `assistantTurnRenderer`, and schedule a post-frame `requestAnimationFrame` scroll sync when pinned to bottom.
@@ -107,4 +107,4 @@ Owns all `#message-list` DOM lifecycle operations in the side-panel webview — 
 
 ## Change Coupling
 - **Code siblings:** Inbound message router in `src/ui/sidePanel/components/promptInput/client.ts`; `UserMessage` / `ChatMessageStatus` in `src/stateStore/messageTypes.ts`; `ExtensionToWebviewMessage` and view models in `src/ui/sidePanel/components/promptInput/config.ts`; all sibling renderers in `src/ui/sidePanel/components/promptInput/client/messages/*`.
-- **Companion assets:** `.hk-message-item*`, `.hk-message-text`, `.hk-message-chips`, `.hk-message-chip`, and `.hk-auth-banner` selectors in `src/ui/sidePanel/components/promptInput/styles/layout.css`, `styles/messageRefs.css`, and `styles/agentTurn.css`.
+- **Companion assets:** `.hk-message-item*`, `.hk-message-prompt*`, `.hk-message-text`, `.hk-message-chips`, `.hk-message-chip`, `.hk-user-context-*`, and `.hk-auth-banner` selectors in `src/ui/sidePanel/components/promptInput/styles/layout.css`, `styles/messageRefs.css`, and `styles/agentTurn.css`.

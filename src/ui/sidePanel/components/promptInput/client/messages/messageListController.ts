@@ -58,8 +58,8 @@ export interface MessageListController {
 }
 
 /**
- * Manages `#message-list` rendering, inline clickable reference pills, stacked
- * attached-context summary rows, live streaming assistant turn bubbles, 1-click
+ * Manages `#message-list` rendering, inline clickable reference pills, compact
+ * attached-context pill grids, live streaming assistant turn bubbles, 1-click
  * `terminal-auth` login banners, empty state, and auto-scroll.
  */
 export function createMessageListController(
@@ -175,10 +175,21 @@ export function createMessageListController(
 				item.appendChild(chipsRow);
 			}
 
+			const promptRow = document.createElement('div');
+			promptRow.className = 'hk-message-prompt';
+
+			const promptIcon = document.createElement('span');
+			promptIcon.className = 'hk-message-prompt-icon';
+			promptIcon.setAttribute('aria-hidden', 'true');
+			promptIcon.innerHTML = state.icons.chat ?? '';
+			promptRow.appendChild(promptIcon);
+
 			const textNode = document.createElement('div');
 			textNode.className = 'hk-message-text';
 			renderMessageTextWithInlineRefs(textNode, message, state.icons, vscode);
-			item.appendChild(textNode);
+			promptRow.appendChild(textNode);
+
+			item.appendChild(promptRow);
 
 			if (message.attachedContext && message.attachedContext.length > 0) {
 				item.appendChild(

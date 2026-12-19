@@ -159,6 +159,7 @@ export const UI_TEXT = {
 	CONTEXT_CLEAR_ALL_TOOLTIP: 'Remove all attached context items',
 	CONTEXT_REMOVE_TOOLTIP: 'Remove from context',
 	CONTEXT_DROP_HINT: 'Drop files or folders to attach',
+	MESSAGE_CONTEXT_LABEL: 'Context',
 	MENTION_HINT_AT: 'Reference workspace file... (type @F: for folders, @@ for context)',
 	MENTION_HINT_FOLDER: 'Reference workspace folder... (@F:)',
 	MENTION_HINT_CONTEXT: 'Reference from attached context... (@@)',

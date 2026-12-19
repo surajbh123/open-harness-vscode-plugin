@@ -6,7 +6,7 @@ domain: side-panel
 tier: standard
 status: active
 stability: internal
-summary: Renders stacked context summary rows and full-width quick-action reference rows with IDE navigation and collapsible line preview drawers.
+summary: Renders compact Context (N) wrapping context pills for user messages and full-width quick-action reference rows with IDE navigation and collapsible line preview drawers.
 keywords: [reference-rows, context-references, message-list, line-preview, webview-ui, open-context]
 # --- Auto-managed by docs:sync (do not edit manually) ---
 exports:
@@ -22,20 +22,20 @@ used_by:
   - src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/messages/index.ts
   - src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts
-doc_hash: b2d47eae9f4d
+doc_hash: c47ed33eac49
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/messages/referenceRowsRenderer.ts`
 
 ## Purpose
-Renders stacked context reference rows inside submitted user messages (`variant: 'user'`) and full-width quick-action reference rows (`variant: 'action'`) inside `#message-list`, wiring IDE file/folder/line navigation and collapsible inline code snippet previews.
+Renders compact `Context (N)` wrapping context pill grids inside submitted user messages (`renderUserContextRows`) and full-width quick-action reference rows (`renderQuickActionRows`) inside `#message-list`, wiring IDE file/folder/line/image navigation and collapsible inline code snippet previews for action rows.
 - **Out of scope:** Inline `@` mention pill rendering inside message text (`src/ui/sidePanel/components/promptInput/client/messages/inlineRefsRenderer.ts`), message bubble orchestration (`src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`), and host-side editor navigation (`src/ui/sidePanel/context/contextMessageHandler.ts`).
 
 ## Public Contract & References
 ### Behaviour & Side Effects
-- `renderUserContextRows(items, icons, vscode)`: Builds `.hk-message-ref-rows.hk-message-ref-rows--user` containing compact rows with kind badges (`Folder`, `File`, `Lines`) and short action labels (`UI_TEXT.ACTION_JUMP_SHORT`, `UI_TEXT.ACTION_OPEN`, `UI_TEXT.ACTION_PREVIEW_SHORT`).
-- `renderQuickActionRows(items, icons, vscode)`: Builds `.hk-message-ref-rows.hk-message-ref-rows--action` without kind badges and with expanded action labels (`UI_TEXT.ACTION_JUMP_TO_FOLDER`, `UI_TEXT.ACTION_OPEN`, `UI_TEXT.ACTION_PREVIEW_LINES`).
-- Row click interactions: Clicking the main label button always posts `openContextItem` to the extension host; clicking the right action button toggles an inline `<pre class="hk-ref-preview-drawer"><code>` snippet drawer (with 1-based line numbers) when `ref.kind === 'lines'` and `ref.lines.length > 0`, otherwise falls back to posting `openContextItem`.
+- `renderUserContextRows(items, icons, vscode)`: Builds `.hk-message-ref-rows.hk-message-ref-rows--user` separated by a top divider, with a paperclip-prefixed `.hk-user-context-header` (`Context (${items.length})`) and a wrapping `.hk-user-context-pills` grid of clickable `<button class="hk-user-context-pill">` items displaying a kind-appropriate icon (document-with-lines `file-text` for `lines`, `file` for files, `folder` for folders, thumbnail or `image` icon for images), compact formatted label, and trailing `↗` arrow; clicking any pill posts `openContextItem`.
+- `renderQuickActionRows(items, icons, vscode)`: Builds `.hk-message-ref-rows.hk-message-ref-rows--action` with full-width rows and expanded action labels (`UI_TEXT.ACTION_JUMP_TO_FOLDER`, `UI_TEXT.ACTION_OPEN`, `UI_TEXT.ACTION_PREVIEW_LINES`).
+- Quick-action row click interactions: Clicking the main label button always posts `openContextItem` to the extension host; clicking the right action button toggles an inline `<pre class="hk-ref-preview-drawer"><code>` snippet drawer (with 1-based line numbers) when `ref.kind === 'lines'` and `ref.lines.length > 0`, otherwise falls back to posting `openContextItem`.
 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
@@ -62,13 +62,13 @@ Renders stacked context reference rows inside submitted user messages (`variant:
 
 ## Security
 - **Untrusted input:** Workspace file paths, relative folder paths, display names, and cached code snippet lines are written exclusively via `textContent` and `.title` attributes (XSS-safe).
-- **Webview hardening:** `innerHTML` is restricted to trusted pre-bootstrapped SVG strings from `icons[ref.kind]` and `icons['arrow-up-right']` (with `'↗'` text fallback).
+- **Webview hardening:** `innerHTML` is restricted to trusted pre-bootstrapped SVG strings from `icons` (`paperclip`, `file-text`, `file`, `folder`, `lines`, `image`, and `arrow-up-right` with `'↗'` text fallback); image thumbnails use host-provided `dataUrlPreview` on `<img class="hk-user-context-pill-thumb">`.
 
 ## Invariants & Gotchas
 - **Runtime boundary:** Runs inside the browser webview bundle; never import `vscode` or Node modules.
 - **Empty `lines` snippet fallback:** A `lines` reference with `ref.lines.length === 0` does not create a `.hk-ref-preview-drawer`; its action button navigates via `openContextItem` instead of toggling an empty drawer.
-- **Kind label & icon assumptions:** Labels and badges branch explicitly on `'folder'` and `'lines'` and fall back to `'File'` / `UI_TEXT.ACTION_OPEN` / `ref.displayName` for all other `ContextReference` kinds; `icons` is expected to contain keys matching `ref.kind` and `'arrow-up-right'`.
+- **Kind label & icon assumptions:** User pills map `lines` to `file-text` (falling back to `lines`), `file` to `file`, `folder` to `folder`, and `image` to its `dataUrlPreview` thumbnail or `image` icon; quick-action rows branch on `'folder'` and `'lines'` and fall back to `UI_TEXT.ACTION_OPEN` / `ref.displayName` for other kinds. `icons` is expected to contain matching keys plus `'paperclip'` and `'arrow-up-right'`.
 
 ## Change Coupling
-- **Code siblings:** `ContextReference`, `LinesContextReference`, and `formatLineRange` in `src/stateStore/context/contextTypes.ts`; action copy in `src/constants.ts` (`UI_TEXT.ACTION_*`); `openContextItem` message schema in `src/ui/sidePanel/components/promptInput/config.ts` and host handler in `src/ui/sidePanel/context/contextMessageHandler.ts`.
-- **Companion assets:** `.hk-message-ref-rows*`, `.hk-ref-row*`, `.hk-ref-preview-drawer`, and `.is-hidden` classes in `src/ui/sidePanel/components/promptInput/styles/messageRefs.css`; SVG keys in `src/ui/sidePanel/components/promptInput/icons.ts`.
+- **Code siblings:** `ContextReference`, `LinesContextReference`, and `formatLineRange` in `src/stateStore/context/contextTypes.ts`; copy in `src/constants.ts` (`UI_TEXT.MESSAGE_CONTEXT_LABEL`, `UI_TEXT.ACTION_*`); `openContextItem` message schema in `src/ui/sidePanel/components/promptInput/config.ts` and host handler in `src/ui/sidePanel/context/contextMessageHandler.ts`.
+- **Companion assets:** `.hk-message-ref-rows*`, `.hk-user-context-*`, `.hk-ref-row*`, `.hk-ref-preview-drawer`, and `.is-hidden` classes in `src/ui/sidePanel/components/promptInput/styles/messageRefs.css`; SVG keys in `src/ui/sidePanel/components/promptInput/icons.ts`.

@@ -18,6 +18,78 @@ function navigateToReference(ref: ContextReference, vscode: VsCodeWebviewApi): v
 	});
 }
 
+/** Formats the compact display label for a context reference. */
+function formatReferenceLabel(ref: ContextReference): string {
+	if (ref.kind === 'folder') {
+		return ref.relativePath || ref.displayName;
+	}
+	if (ref.kind === 'lines') {
+		return `${ref.displayName} • ${formatLineRange(ref.startLine, ref.endLine)}`;
+	}
+	return ref.displayName;
+}
+
+/** Formats the hover tooltip showing the full path and optional line range. */
+function formatReferenceTitle(ref: ContextReference): string {
+	return ref.kind === 'lines'
+		? `${ref.path} (${formatLineRange(ref.startLine, ref.endLine)})`
+		: ref.path;
+}
+
+/** Resolves the trusted SVG icon markup for a compact user context pill. */
+function getUserPillIconMarkup(
+	ref: ContextReference,
+	icons: Readonly<Record<string, string>>
+): string {
+	if (ref.kind === 'lines') {
+		return icons['file-text'] ?? icons.lines ?? '';
+	}
+	if (ref.kind === 'file') {
+		return icons.file ?? icons['file-text'] ?? '';
+	}
+	return icons[ref.kind] ?? '';
+}
+
+/** Builds a compact clickable context pill that navigates to the item in VS Code. */
+function buildUserContextPill(
+	ref: ContextReference,
+	icons: Readonly<Record<string, string>>,
+	vscode: VsCodeWebviewApi
+): HTMLButtonElement {
+	const pill = document.createElement('button');
+	pill.type = 'button';
+	pill.className = `hk-user-context-pill hk-user-context-pill--${ref.kind}`;
+	pill.title = formatReferenceTitle(ref);
+	pill.addEventListener('click', () => navigateToReference(ref, vscode));
+
+	if (ref.kind === 'image' && ref.dataUrlPreview) {
+		const thumb = document.createElement('img');
+		thumb.className = 'hk-user-context-pill-thumb';
+		thumb.src = ref.dataUrlPreview;
+		thumb.alt = ref.displayName;
+		pill.appendChild(thumb);
+	} else {
+		const iconSpan = document.createElement('span');
+		iconSpan.className = `hk-user-context-pill-icon hk-user-context-pill-icon--${ref.kind}`;
+		iconSpan.setAttribute('aria-hidden', 'true');
+		iconSpan.innerHTML = getUserPillIconMarkup(ref, icons);
+		pill.appendChild(iconSpan);
+	}
+
+	const labelSpan = document.createElement('span');
+	labelSpan.className = 'hk-user-context-pill-label';
+	labelSpan.textContent = formatReferenceLabel(ref);
+	pill.appendChild(labelSpan);
+
+	const arrowSpan = document.createElement('span');
+	arrowSpan.className = 'hk-user-context-pill-arrow';
+	arrowSpan.setAttribute('aria-hidden', 'true');
+	arrowSpan.innerHTML = icons['arrow-up-right'] ?? '↗';
+	pill.appendChild(arrowSpan);
+
+	return pill;
+}
+
 /** Builds a collapsible inline code preview block for a `lines` reference. */
 function buildLinePreviewDrawer(ref: LinesContextReference): HTMLElement {
 	const drawer = document.createElement('pre');
@@ -32,22 +104,18 @@ function buildLinePreviewDrawer(ref: LinesContextReference): HTMLElement {
 	return drawer;
 }
 
-/** Builds a single stacked reference row used either in user summary blocks or quick-action blocks. */
-function buildReferenceRow(
+/** Builds a full-width quick-action reference row with navigation and optional line preview drawer. */
+function buildQuickActionRow(
 	ref: ContextReference,
-	variant: 'user' | 'action',
 	icons: Readonly<Record<string, string>>,
 	vscode: VsCodeWebviewApi
 ): HTMLElement {
 	const wrapper = document.createElement('div');
-	wrapper.className = `hk-ref-row-wrap hk-ref-row-wrap--${variant}`;
+	wrapper.className = 'hk-ref-row-wrap hk-ref-row-wrap--action';
 
 	const row = document.createElement('div');
-	row.className = `hk-ref-row hk-ref-row--${variant} hk-ref-row--${ref.kind}`;
-	row.title =
-		ref.kind === 'lines'
-			? `${ref.path} (${formatLineRange(ref.startLine, ref.endLine)})`
-			: ref.path;
+	row.className = `hk-ref-row hk-ref-row--action hk-ref-row--${ref.kind}`;
+	row.title = formatReferenceTitle(ref);
 
 	const leftBtn = document.createElement('button');
 	leftBtn.type = 'button';
@@ -61,21 +129,8 @@ function buildReferenceRow(
 
 	const labelSpan = document.createElement('span');
 	labelSpan.className = 'hk-ref-row-label';
-	labelSpan.textContent =
-		ref.kind === 'folder'
-			? ref.relativePath || ref.displayName
-			: ref.kind === 'lines'
-				? `${ref.displayName} • ${formatLineRange(ref.startLine, ref.endLine)}`
-				: ref.displayName;
+	labelSpan.textContent = formatReferenceLabel(ref);
 	leftBtn.appendChild(labelSpan);
-
-	if (variant === 'user') {
-		const badge = document.createElement('span');
-		badge.className = `hk-ref-row-badge hk-ref-row-badge--${ref.kind}`;
-		badge.textContent =
-			ref.kind === 'folder' ? 'Folder' : ref.kind === 'lines' ? 'Lines' : 'File';
-		leftBtn.appendChild(badge);
-	}
 
 	const actionBtn = document.createElement('button');
 	actionBtn.type = 'button';
@@ -83,11 +138,9 @@ function buildReferenceRow(
 
 	const actionText = document.createElement('span');
 	if (ref.kind === 'folder') {
-		actionText.textContent =
-			variant === 'action' ? UI_TEXT.ACTION_JUMP_TO_FOLDER : UI_TEXT.ACTION_JUMP_SHORT;
+		actionText.textContent = UI_TEXT.ACTION_JUMP_TO_FOLDER;
 	} else if (ref.kind === 'lines') {
-		actionText.textContent =
-			variant === 'action' ? UI_TEXT.ACTION_PREVIEW_LINES : UI_TEXT.ACTION_PREVIEW_SHORT;
+		actionText.textContent = UI_TEXT.ACTION_PREVIEW_LINES;
 	} else {
 		actionText.textContent = UI_TEXT.ACTION_OPEN;
 	}
@@ -120,7 +173,10 @@ function buildReferenceRow(
 	return wrapper;
 }
 
-/** Renders compact stacked reference summary rows below a submitted user prompt. */
+/**
+ * Renders a compact `Context (N)` header and wrapping pill grid below a submitted
+ * user prompt so attached files, line ranges, folders, and images stay scannable.
+ */
 export function renderUserContextRows(
 	items: readonly ContextReference[],
 	icons: Readonly<Record<string, string>>,
@@ -128,9 +184,29 @@ export function renderUserContextRows(
 ): HTMLElement {
 	const container = document.createElement('div');
 	container.className = 'hk-message-ref-rows hk-message-ref-rows--user';
+
+	const header = document.createElement('div');
+	header.className = 'hk-user-context-header';
+
+	const headerIcon = document.createElement('span');
+	headerIcon.className = 'hk-user-context-header-icon';
+	headerIcon.setAttribute('aria-hidden', 'true');
+	headerIcon.innerHTML = icons.paperclip ?? '';
+	header.appendChild(headerIcon);
+
+	const headerLabel = document.createElement('span');
+	headerLabel.className = 'hk-user-context-header-label';
+	headerLabel.textContent = `${UI_TEXT.MESSAGE_CONTEXT_LABEL} (${items.length})`;
+	header.appendChild(headerLabel);
+
+	const pillsGrid = document.createElement('div');
+	pillsGrid.className = 'hk-user-context-pills';
 	for (const item of items) {
-		container.appendChild(buildReferenceRow(item, 'user', icons, vscode));
+		pillsGrid.appendChild(buildUserContextPill(item, icons, vscode));
 	}
+
+	container.appendChild(header);
+	container.appendChild(pillsGrid);
 	return container;
 }
 
@@ -143,7 +219,7 @@ export function renderQuickActionRows(
 	const container = document.createElement('div');
 	container.className = 'hk-message-ref-rows hk-message-ref-rows--action';
 	for (const item of items) {
-		container.appendChild(buildReferenceRow(item, 'action', icons, vscode));
+		container.appendChild(buildQuickActionRow(item, icons, vscode));
 	}
 	return container;
 }

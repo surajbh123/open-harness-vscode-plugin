@@ -32,6 +32,7 @@
 .hk-message-item {
 	align-self: flex-end;
 	max-width: 94%;
+	box-sizing: border-box;
 	padding: 9px 12px;
 	border-radius: 10px;
 	background-color: var(--vscode-editor-inactiveSelectionBackground, rgba(128, 128, 128, 0.16));

@@ -25,7 +25,7 @@ used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/promptInput/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: e3dcb2d5351d
+doc_hash: fa32a694c8a2
 ---
 
 # `src/ui/sidePanel/components/promptInput/styles.ts`
@@ -41,7 +41,7 @@ Generates the `<link rel="stylesheet">` HTML tag loading the `esbuild`-bundled `
 - `styles/compactChips.css`: `.hk-context-chips` (plus `.is-overflow-x` 2-row horizontal-scroll grid with thin scrollbar), color-coded removable `.hk-context-chip` items, hover underline navigation, and `Clear All` action.
 - `styles/mentionPicker.css`: Floating `.hk-mention-picker` popover above the composer, trigger badge header, section headers, active/hover rows, kind-tinted icons, type badges, empty state, and shortcut footer.
 - `styles/optionDropdown.css`: Floating `.hk-option-dropdown` popover (`box-sizing: border-box`, `overflow-x: hidden`), header refresh button & spin animation (`@keyframes hk-spin`), section headers, status dots/badges (`ready`, `testing`, `auth_required`, `not_installed`, `untested`, `error`), per-item test action buttons, top-row dropdown chrome, `#hint-status-dot` connection colors, and `.hk-send-btn.is-stop`.
-- `styles/messageRefs.css`: Inline clickable reference pills (`.hk-inline-ref`), stacked message reference rows (`.hk-message-ref-rows`, `.hk-ref-row`), collapsible code preview drawer (`.hk-ref-preview-drawer`), and legacy `.hk-message-chips`.
+- `styles/messageRefs.css`: User message prompt header (`.hk-message-item--user`, `.hk-message-prompt*`, `.hk-message-text`), inline clickable reference pills (`.hk-inline-ref`), compact `Context (N)` wrapping user context pills (`.hk-user-context-*`), quick-action reference rows (`.hk-message-ref-rows--action`, `.hk-ref-row`), collapsible code preview drawer (`.hk-ref-preview-drawer`), and legacy `.hk-message-chips`.
 - `styles/agentTurn.css`: Streaming assistant turns (`.hk-message-item--assistant` with normal white-space flow, `.hk-assistant-header`, badge, model, status with `.hk-streaming-pulse`, `.hk-assistant-body`), auth login banner (`.hk-auth-banner`), legacy thinking accordion styles, live plan checklist (`.hk-plan-checklist`), tool & diff cards (`.hk-tool-card`, `.hk-tool-diff-btn`, collapsible `.hk-tool-output` drawer), inline approval & question cards (`.hk-approval-card`, `.hk-question-card`), context window meter + `/compact` button (`.hk-context-meter`, `.hk-compact-btn`), and image thumbnails (`.hk-image-thumb`, `.hk-image-card-thumb`).
 
 ## Public Contract & References
