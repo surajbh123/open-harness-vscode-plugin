@@ -13,3 +13,9 @@ vsc-extension-quickstart.md
 **/*.map
 **/*.ts
 **/.vscode-test.*
+plan/**
+scripts/**
+test-logs/**
+**/*.log
+AGENTS.md
+*.vsix
