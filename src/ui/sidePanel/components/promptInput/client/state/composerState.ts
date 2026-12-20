@@ -9,6 +9,7 @@ import type {
 	HarnessStateSnapshot,
 	PromptInputConfig,
 	WebviewToExtensionMessage,
+	WorkspaceStorageBannerState,
 } from '../../config';
 import type { VsCodeWebviewApi as SharedVsCodeWebviewApi } from '../../../shared/client/vscodeApi';
 
@@ -92,6 +93,8 @@ export interface ComposerState {
 	switchGeneration: number;
 	syncedDeltaSeqByMessageId: Map<string, number>;
 	draftsByConversationId: Map<string, ActiveThreadDraft>;
+	workspaceStorage?: WorkspaceStorageBannerState;
+	ephemeralBannerDismissed: boolean;
 }
 
 /** Creates an initialized {@link ComposerState} from bootstrap config and icon SVG records. */
@@ -125,5 +128,6 @@ export function createComposerState(
 		switchGeneration: 0,
 		syncedDeltaSeqByMessageId: new Map(),
 		draftsByConversationId: new Map(),
+		ephemeralBannerDismissed: false,
 	};
 }

@@ -295,5 +295,91 @@ suite('ConversationStore v2', () => {
 			status: 'completed',
 		});
 		assert.strictEqual(store.getThread(thread.id), undefined);
+		store.dispose();
+	});
+
+	test('runOrphanGc preserves <24h orphans, active threads, and _staging while sweeping >24h orphans', async () => {
+		const backend = createDiskStorageBackend(tempRoot);
+		const { context } = createMemoryContext();
+		const store = new ConversationStore(context, backend);
+		const active = await store.createThread({ title: 'Keep Me' });
+		await store.flush();
+
+		const conversationsDir = path.join(tempRoot, WORKSPACE_STORAGE.CONVERSATIONS_DIR);
+		const attachmentsDir = path.join(tempRoot, WORKSPACE_STORAGE.ATTACHMENTS_DIR);
+		await fs.mkdir(path.join(attachmentsDir, WORKSPACE_STORAGE.STAGING_SUBDIR), {
+			recursive: true,
+		});
+
+		const recentOrphanFile = path.join(conversationsDir, 'recent-orphan.json');
+		const staleOrphanFile = path.join(conversationsDir, 'stale-orphan.json');
+		const recentOrphanAttDir = path.join(attachmentsDir, 'recent-orphan');
+		const staleOrphanAttDir = path.join(attachmentsDir, 'stale-orphan');
+		const activeAttDir = path.join(attachmentsDir, active.id);
+
+		await fs.writeFile(recentOrphanFile, '{}', 'utf8');
+		await fs.writeFile(staleOrphanFile, '{}', 'utf8');
+		await fs.mkdir(recentOrphanAttDir, { recursive: true });
+		await fs.mkdir(staleOrphanAttDir, { recursive: true });
+		await fs.mkdir(activeAttDir, { recursive: true });
+
+		const nowMs = Date.now();
+		const oldTime = new Date(nowMs - WORKSPACE_STORAGE.LIMITS.ORPHAN_GC_GRACE_MS - 60_000);
+		await fs.utimes(staleOrphanFile, oldTime, oldTime);
+		await fs.utimes(staleOrphanAttDir, oldTime, oldTime);
+		await fs.utimes(activeAttDir, oldTime, oldTime);
+		await fs.utimes(
+			path.join(attachmentsDir, WORKSPACE_STORAGE.STAGING_SUBDIR),
+			oldTime,
+			oldTime
+		);
+
+		const result = await store.runOrphanGc({ nowMs });
+		assert.strictEqual(result.removedTranscripts, 1);
+		assert.strictEqual(result.removedAttachmentDirs, 1);
+
+		// Stale orphans are removed.
+		await assert.rejects(() => fs.stat(staleOrphanFile));
+		await assert.rejects(() => fs.stat(staleOrphanAttDir));
+
+		// Recent orphans, active thread attachments, and _staging are preserved.
+		assert.ok(await fs.stat(recentOrphanFile));
+		assert.ok(await fs.stat(recentOrphanAttDir));
+		assert.ok(await fs.stat(activeAttDir));
+		assert.ok(await fs.stat(path.join(attachmentsDir, WORKSPACE_STORAGE.STAGING_SUBDIR)));
+		store.dispose();
+	});
+
+	test('reloadIndexFromDisk merges newer external revisions and ignores stale ones', async () => {
+		const backend = createDiskStorageBackend(tempRoot);
+		const { context } = createMemoryContext();
+		const storeA = new ConversationStore(context, backend);
+		const storeB = new ConversationStore(context, backend);
+
+		const threadA = await storeA.createThread({ title: 'From Window A' });
+		await storeA.flush();
+		await storeB.initialize();
+
+		let reloadedCount = 0;
+		storeA.onDidChange((ev) => {
+			if (ev.kind === 'reloaded') {
+				reloadedCount += 1;
+			}
+		});
+
+		// Same revision -> no-op.
+		assert.strictEqual(await storeA.reloadIndexFromDisk(), false);
+
+		// Sibling window B creates a new thread and flushes a higher revision.
+		const threadB = await storeB.createThread({ title: 'From Window B' });
+		await storeB.flush();
+
+		assert.strictEqual(await storeA.reloadIndexFromDisk(), true);
+		assert.strictEqual(reloadedCount, 1);
+		assert.ok(storeA.getThreadMetadata(threadA.id));
+		assert.strictEqual(storeA.getThreadMetadata(threadB.id)?.title, 'From Window B');
+
+		storeA.dispose();
+		storeB.dispose();
 	});
 });

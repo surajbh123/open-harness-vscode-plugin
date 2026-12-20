@@ -28,7 +28,7 @@ depends_on: []
 type_depends_on:
   - src/stateStore/context/contextTypes.ts
   - src/stateStore/messageTypes.ts
-used_by_count: 11
+used_by_count: 12
 used_by:
   - src/harness/conversationHistoryTransfer.ts
   - src/harness/harnessSessionManager.ts

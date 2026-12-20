@@ -83,6 +83,7 @@ export function getPromptInputMarkup(
 			<div id="mention-picker" class="hk-mention-picker is-hidden" role="listbox" aria-label="Context suggestions"></div>
 			<div id="slash-picker" class="hk-mention-picker hk-slash-picker is-hidden" role="listbox" aria-label="Slash commands"></div>
 			<div id="option-dropdown" class="hk-option-dropdown is-hidden" role="listbox" aria-label="Option choices"></div>
+			<div id="composer-priority-banner" class="hk-composer-banner is-hidden" role="status" aria-live="polite"></div>
 			<div id="composer-drop-zone" class="hk-composer-outer">
 				<div class="hk-drop-overlay" aria-hidden="true">${escapeHtml(UI_TEXT.CONTEXT_DROP_HINT)}</div>
 				<div id="hint-bar" class="hk-hint-bar${hintHiddenClass}">

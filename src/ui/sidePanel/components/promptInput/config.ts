@@ -348,7 +348,20 @@ export type WebviewToExtensionMessage =
 	| {
 			type: 'requestRenameConversation';
 			conversationId?: string;
+	  }
+	| {
+			type: 'requestWorkspaceTrust';
 	  };
+
+/** Workspace storage and trust banner state synchronized from the extension host. */
+export interface WorkspaceStorageBannerState {
+	storageMode: 'workspace' | 'ephemeral-window' | 'memory-only';
+	isTrusted: boolean;
+	quotaWarning?: {
+		usedBytes: number;
+		limitBytes: number;
+	};
+}
 
 export type ExtensionToWebviewMessage =
 	| {
@@ -367,6 +380,15 @@ export type ExtensionToWebviewMessage =
 	| {
 			type: 'evictConversationDraft';
 			conversationId: string;
+	  }
+	| {
+			type: 'syncWorkspaceStorageState';
+			storageMode: 'workspace' | 'ephemeral-window' | 'memory-only';
+			isTrusted: boolean;
+			quotaWarning?: {
+				usedBytes: number;
+				limitBytes: number;
+			};
 	  }
 	| {
 			type: 'syncMessages';

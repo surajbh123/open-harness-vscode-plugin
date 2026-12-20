@@ -47,6 +47,7 @@ declare global {
 	const messageList = document.getElementById('message-list');
 	const emptyState = document.getElementById('empty-state');
 	const localCommandFeedbackEl = document.getElementById('local-command-feedback');
+	const priorityBannerEl = document.getElementById('composer-priority-banner');
 	const mentionPickerEl = document.getElementById('mention-picker');
 	const slashPickerEl = document.getElementById('slash-picker');
 	const optionDropdownEl = document.getElementById('option-dropdown');
@@ -97,6 +98,152 @@ declare global {
 	}
 
 	let feedbackTimer: ReturnType<typeof setTimeout> | undefined;
+
+	/**
+	 * Renders the single priority-slotted 1-line banner directly above `.hk-composer-outer`.
+	 * Priority: `memory-only` > `restricted-mode` > `queuedSwitch` > `quotaWarning` > `ephemeral-window`.
+	 */
+	function renderPriorityBanner(): void {
+		if (!priorityBannerEl) {
+			return;
+		}
+		priorityBannerEl.replaceChildren();
+
+		const storage = state.workspaceStorage;
+		const queued = state.harness.queuedSwitch;
+
+		const renderBanner = (
+			variant: 'error' | 'warning' | 'info',
+			text: string,
+			title: string,
+			actions: HTMLElement[] = []
+		): void => {
+			priorityBannerEl.className = `hk-composer-banner hk-composer-banner--${variant}`;
+			const textEl = document.createElement('span');
+			textEl.className = 'hk-composer-banner-text';
+			textEl.textContent = text;
+			textEl.title = title;
+			priorityBannerEl.appendChild(textEl);
+
+			if (actions.length > 0) {
+				const actionsEl = document.createElement('span');
+				actionsEl.className = 'hk-composer-banner-actions';
+				for (const btn of actions) {
+					actionsEl.appendChild(btn);
+				}
+				priorityBannerEl.appendChild(actionsEl);
+			}
+		};
+
+		// Priority 1: memory-only storage degradation
+		if (storage?.storageMode === 'memory-only') {
+			const msg = "Storage unavailable — chats won't persist across restarts.";
+			renderBanner('error', msg, msg);
+			return;
+		}
+
+		// Priority 2: VS Code Restricted Mode
+		if (storage && !storage.isTrusted) {
+			const trustBtn = document.createElement('button');
+			trustBtn.type = 'button';
+			trustBtn.className = 'hk-composer-banner-btn';
+			trustBtn.textContent = 'Trust Workspace';
+			trustBtn.addEventListener('click', () => {
+				vscode.postMessage({ type: 'requestWorkspaceTrust' });
+			});
+			renderBanner(
+				'warning',
+				'Restricted Mode — external CLI harnesses disabled.',
+				'Workspace is untrusted. Trust this workspace to run external CLI agent harnesses.',
+				[trustBtn]
+			);
+			return;
+		}
+
+		// Priority 3: Queued mid-turn harness/model switch
+		if (queued && (queued.harnessId || queued.modelId)) {
+			const targetText =
+				queued.harnessDisplayName ??
+				queued.harnessId ??
+				queued.modelLabel ??
+				queued.modelId ??
+				'Next';
+			const nowBtn = document.createElement('button');
+			nowBtn.type = 'button';
+			nowBtn.className = 'hk-composer-banner-btn';
+			nowBtn.textContent = 'Switch Now';
+			nowBtn.title = 'Stop current response and switch immediately';
+			nowBtn.addEventListener('click', () => {
+				if (queued.harnessId) {
+					vscode.postMessage({
+						type: 'selectHarness',
+						conversationId: state.activeConversationId ?? undefined,
+						harnessId: queued.harnessId,
+						forceCancelActiveTurn: true,
+					});
+				} else if (queued.modelId) {
+					vscode.postMessage({
+						type: 'setHarnessOption',
+						conversationId: state.activeConversationId ?? undefined,
+						key: 'model',
+						value: queued.modelId,
+						forceCancelActiveTurn: true,
+					});
+				}
+			});
+			const cancelBtn = document.createElement('button');
+			cancelBtn.type = 'button';
+			cancelBtn.className = 'hk-composer-banner-dismiss';
+			cancelBtn.textContent = '×';
+			cancelBtn.title = 'Cancel queued switch';
+			cancelBtn.setAttribute('aria-label', 'Cancel queued switch');
+			cancelBtn.addEventListener('click', () => {
+				vscode.postMessage({
+					type: 'cancelQueuedSwitch',
+					conversationId: state.activeConversationId ?? undefined,
+				});
+			});
+			renderBanner(
+				'info',
+				`Next: ${targetText}`,
+				`Queued switch to ${targetText} after this turn finishes`,
+				[nowBtn, cancelBtn]
+			);
+			return;
+		}
+
+		// Priority 4: Workspace storage quota warning
+		if (storage?.quotaWarning) {
+			const usedMb = (storage.quotaWarning.usedBytes / (1024 * 1024)).toFixed(1);
+			const limitMb = (storage.quotaWarning.limitBytes / (1024 * 1024)).toFixed(0);
+			const msg = `Workspace storage nearing limit (${usedMb} / ${limitMb} MB).`;
+			renderBanner('warning', msg, msg);
+			return;
+		}
+
+		// Priority 5: Ephemeral no-folder window notice
+		if (storage?.storageMode === 'ephemeral-window' && !state.ephemeralBannerDismissed) {
+			const dismissBtn = document.createElement('button');
+			dismissBtn.type = 'button';
+			dismissBtn.className = 'hk-composer-banner-dismiss';
+			dismissBtn.textContent = '×';
+			dismissBtn.title = 'Dismiss notice';
+			dismissBtn.setAttribute('aria-label', 'Dismiss notice');
+			dismissBtn.addEventListener('click', () => {
+				state.ephemeralBannerDismissed = true;
+				renderPriorityBanner();
+			});
+			renderBanner(
+				'info',
+				'No folder open — chats scoped to this window.',
+				'No workspace folder is open. Conversations are stored in an isolated ephemeral window bucket.',
+				[dismissBtn]
+			);
+			return;
+		}
+
+		priorityBannerEl.className = 'hk-composer-banner is-hidden';
+	}
 
 	/** Displays a transient floating status toast above the composer without stealing focus or flow space. */
 	function showLocalCommandFeedback(
@@ -322,9 +469,13 @@ declare global {
 				state.syncedDeltaSeqByMessageId.clear();
 				state.optionValues = {};
 				state.attachedContext = [];
+				if (state.harness.queuedSwitch) {
+					state.harness = { ...state.harness, queuedSwitch: undefined };
+				}
 				syncContextViews();
 				messageListController.clearForConversationSwitch();
 				updateThreadHeader(data.title, data.isStreaming === true);
+				renderPriorityBanner();
 
 				// Restore incoming conversation draft & scroll target.
 				const incomingDraft = state.draftsByConversationId.get(data.conversationId);
@@ -433,6 +584,15 @@ declare global {
 				}
 				break;
 			}
+			case 'syncWorkspaceStorageState': {
+				state.workspaceStorage = {
+					storageMode: data.storageMode,
+					isTrusted: data.isTrusted,
+					quotaWarning: data.quotaWarning,
+				};
+				renderPriorityBanner();
+				break;
+			}
 			case 'syncHarnessState': {
 				if (!isForActiveConversation(data.conversationId, data.switchGeneration)) {
 					return;
@@ -443,6 +603,7 @@ declare global {
 					slashPickerController.closePicker();
 				}
 				messageListController.syncAuthBanner(data);
+				renderPriorityBanner();
 				textareaControllerRef?.updateSendButtonState();
 				threadStreamingDotEl?.classList.toggle('is-hidden', !data.activeTurn);
 				break;

@@ -1,5 +1,7 @@
 import * as crypto from 'crypto';
+import { watch as fsWatch, type FSWatcher } from 'fs';
 import * as fs from 'fs/promises';
+import * as path from 'path';
 import type * as vscode from 'vscode';
 import { LOG_SCOPES, WORKSPACE_STORAGE } from '../constants';
 import { logger } from '../utils/logger/logger';
@@ -195,6 +197,10 @@ export class ConversationStore {
 	private activeThreadId: string | undefined;
 	private initPromise: Promise<void> | undefined;
 	private shutdownMode = false;
+	private disposed = false;
+	private indexWatcher: FSWatcher | undefined;
+	private indexWatchDebounceTimer: ReturnType<typeof setTimeout> | undefined;
+	private orphanGcTimer: ReturnType<typeof setTimeout> | undefined;
 
 	/** Fires whenever threads are created, updated, renamed, switched, deleted, or reloaded. */
 	public readonly onDidChange: vscode.Event<ConversationChangeEvent> = this.changeEmitter.event;
@@ -675,9 +681,238 @@ export class ConversationStore {
 		await this.storageService.flush({ shutdownMode: this.shutdownMode });
 	}
 
-	/** Disposes internal event listeners. */
+	/** Disposes internal event listeners, cross-window watchers, and scheduled GC timers. */
 	public dispose(): void {
+		this.disposed = true;
+		if (this.indexWatchDebounceTimer) {
+			clearTimeout(this.indexWatchDebounceTimer);
+			this.indexWatchDebounceTimer = undefined;
+		}
+		if (this.orphanGcTimer) {
+			clearTimeout(this.orphanGcTimer);
+			this.orphanGcTimer = undefined;
+		}
+		if (this.indexWatcher) {
+			try {
+				this.indexWatcher.close();
+			} catch {
+				// Best-effort close.
+			}
+			this.indexWatcher = undefined;
+		}
 		this.changeEmitter.dispose();
+	}
+
+	/**
+	 * Sweeps orphaned `<id>.json` transcripts and `attachments/<id>/` directories that are
+	 * absent from a fresh disk read of `conversations/index.json` and older than the 24-hour
+	 * multi-window grace period (`ORPHAN_GC_GRACE_MS`).
+	 */
+	public async runOrphanGc(options?: {
+		nowMs?: number;
+		graceMs?: number;
+	}): Promise<{ removedTranscripts: number; removedAttachmentDirs: number }> {
+		if (this.disposed || this.shutdownMode) {
+			return { removedTranscripts: 0, removedAttachmentDirs: 0 };
+		}
+		const indexUri = this.storageService.getConversationsIndexUri();
+		if (!indexUri || indexUri.scheme !== 'file') {
+			return { removedTranscripts: 0, removedAttachmentDirs: 0 };
+		}
+
+		// Always re-read fresh disk index.json before deleting anything (multi-window safety).
+		const diskIndex = await this.readDiskIndex(indexUri, this.activeThreadId);
+		if (!diskIndex) {
+			return { removedTranscripts: 0, removedAttachmentDirs: 0 };
+		}
+
+		const knownIds = new Set<string>();
+		for (const thread of diskIndex.threads) {
+			knownIds.add(thread.id);
+		}
+		for (const id of this.threadMeta.keys()) {
+			knownIds.add(id);
+		}
+		for (const id of this.loadedMessages.keys()) {
+			knownIds.add(id);
+		}
+		for (const id of this.pendingThreadWrites) {
+			knownIds.add(id);
+		}
+
+		const nowMs = options?.nowMs ?? Date.now();
+		const graceMs = options?.graceMs ?? WORKSPACE_STORAGE.LIMITS.ORPHAN_GC_GRACE_MS;
+		const cutoffMs = nowMs - graceMs;
+
+		let removedTranscripts = 0;
+		let removedAttachmentDirs = 0;
+
+		const conversationsDir = path.dirname(indexUri.fsPath);
+		try {
+			const entries = await fs.readdir(conversationsDir, { withFileTypes: true });
+			for (const entry of entries) {
+				if (!entry.isFile() || !entry.name.endsWith('.json')) {
+					continue;
+				}
+				if (entry.name === WORKSPACE_STORAGE.CONVERSATIONS_INDEX_FILE) {
+					continue;
+				}
+				const candidateId = entry.name.slice(0, -'.json'.length);
+				if (!isValidConversationId(candidateId) || knownIds.has(candidateId)) {
+					continue;
+				}
+				const fullPath = path.join(conversationsDir, entry.name);
+				try {
+					const stat = await fs.stat(fullPath);
+					if (stat.mtimeMs < cutoffMs) {
+						const transcriptUri = this.storageService.getTranscriptUri(candidateId);
+						if (transcriptUri) {
+							await this.storageService.deleteFileIfExists(transcriptUri);
+							removedTranscripts += 1;
+						}
+					}
+				} catch {
+					// Ignore race with concurrent deletion.
+				}
+			}
+		} catch {
+			// Conversations directory may not exist yet.
+		}
+
+		const attachmentsRoot = this.storageService.getSnapshot().attachmentsRootUri;
+		if (attachmentsRoot && attachmentsRoot.scheme === 'file') {
+			try {
+				const entries = await fs.readdir(attachmentsRoot.fsPath, { withFileTypes: true });
+				for (const entry of entries) {
+					if (!entry.isDirectory()) {
+						continue;
+					}
+					if (entry.name === WORKSPACE_STORAGE.STAGING_SUBDIR) {
+						continue;
+					}
+					if (!isValidConversationId(entry.name) || knownIds.has(entry.name)) {
+						continue;
+					}
+					const fullDir = path.join(attachmentsRoot.fsPath, entry.name);
+					try {
+						const stat = await fs.stat(fullDir);
+						if (stat.mtimeMs < cutoffMs) {
+							const dirUri = this.storageService.getConversationAttachmentsDirUri(entry.name);
+							if (dirUri) {
+								await this.storageService.deleteDirectoryIfExists(dirUri);
+								removedAttachmentDirs += 1;
+							}
+						}
+					} catch {
+						// Ignore race with concurrent deletion.
+					}
+				}
+			} catch {
+				// Attachments directory may not exist yet.
+			}
+		}
+
+		if (removedTranscripts > 0 || removedAttachmentDirs > 0) {
+			logger.info(LOG_SCOPES.CONVERSATION_STORE, 'Orphan GC sweep completed', () => ({
+				removedTranscripts,
+				removedAttachmentDirs,
+			}));
+		}
+
+		return { removedTranscripts, removedAttachmentDirs };
+	}
+
+	/** Reloads `conversations/index.json` when a sibling VS Code window writes a newer revision. */
+	public async reloadIndexFromDisk(): Promise<boolean> {
+		if (this.disposed || this.shutdownMode) {
+			return false;
+		}
+		const indexUri = this.storageService.getConversationsIndexUri();
+		if (!indexUri) {
+			return false;
+		}
+		const diskIndex = await this.readDiskIndex(indexUri, this.activeThreadId);
+		if (!diskIndex || diskIndex.revision <= this.indexRevision) {
+			return false;
+		}
+
+		this.indexRevision = diskIndex.revision;
+		const diskIds = new Set<string>();
+		for (const meta of diskIndex.threads) {
+			if (this.tombstonedThreadIds.has(meta.id)) {
+				continue;
+			}
+			diskIds.add(meta.id);
+			const existing = this.threadMeta.get(meta.id);
+			const loaded = this.loadedMessages.get(meta.id);
+			const hasStreaming = Boolean(loaded?.some((m) => m.status === 'streaming'));
+			if (existing && hasStreaming) {
+				// Preserve local in-flight turn counters while accepting external title/pin updates.
+				this.threadMeta.set(meta.id, {
+					...meta,
+					updatedAt: Math.max(meta.updatedAt, existing.updatedAt),
+					messageCount: Math.max(meta.messageCount, existing.messageCount),
+				});
+			} else {
+				this.threadMeta.set(meta.id, meta);
+			}
+		}
+
+		for (const existingId of [...this.threadMeta.keys()]) {
+			if (diskIds.has(existingId) || this.pendingThreadWrites.has(existingId)) {
+				continue;
+			}
+			const loaded = this.loadedMessages.get(existingId);
+			const hasStreaming = Boolean(loaded?.some((m) => m.status === 'streaming'));
+			if (!hasStreaming) {
+				this.threadMeta.delete(existingId);
+				this.loadedMessages.delete(existingId);
+				this.lastContextWindowByThread.delete(existingId);
+			}
+		}
+
+		if (this.activeThreadId && !this.threadMeta.has(this.activeThreadId)) {
+			this.activeThreadId = this.listThreadMetadata({ includeArchived: false })[0]?.id;
+		}
+
+		this.changeEmitter.fire({ kind: 'reloaded' });
+		return true;
+	}
+
+	/** Starts a non-blocking directory watcher for cross-window `conversations/index.json` updates. */
+	private startIndexWatcher(indexUri: vscode.Uri | undefined): void {
+		if (this.disposed || this.indexWatcher || !indexUri || indexUri.scheme !== 'file') {
+			return;
+		}
+		const dirPath = path.dirname(indexUri.fsPath);
+		try {
+			this.indexWatcher = fsWatch(dirPath, { persistent: false }, (_eventType, filename) => {
+				if (this.disposed || this.shutdownMode) {
+					return;
+				}
+				if (
+					filename &&
+					String(filename) !== WORKSPACE_STORAGE.CONVERSATIONS_INDEX_FILE
+				) {
+					return;
+				}
+				if (this.indexWatchDebounceTimer) {
+					clearTimeout(this.indexWatchDebounceTimer);
+				}
+				this.indexWatchDebounceTimer = setTimeout(() => {
+					this.indexWatchDebounceTimer = undefined;
+					void this.reloadIndexFromDisk();
+				}, 250);
+				if (typeof this.indexWatchDebounceTimer.unref === 'function') {
+					this.indexWatchDebounceTimer.unref();
+				}
+			});
+			this.indexWatcher.on('error', () => {
+				// Best-effort watcher; ignore OS watch errors.
+			});
+		} catch {
+			// Directory may not exist yet or platform may disallow fs.watch.
+		}
 	}
 
 	/** Performs one-time startup loading of `conversations/index.json` and v1->v2 migration. */
@@ -767,6 +1002,17 @@ export class ConversationStore {
 			migratedFromV1: needsDiskWrite,
 			storageMode: this.storageService.getSnapshot().storageMode,
 		}));
+
+		this.startIndexWatcher(indexUri);
+		if (!this.disposed && !this.shutdownMode) {
+			this.orphanGcTimer = setTimeout(() => {
+				this.orphanGcTimer = undefined;
+				void this.runOrphanGc();
+			}, 10_000);
+			if (typeof this.orphanGcTimer.unref === 'function') {
+				this.orphanGcTimer.unref();
+			}
+		}
 	}
 
 	/** Reads `conversations/index.json` (falling back to `.bak` on corruption) under the advisory lock. */

@@ -54,7 +54,7 @@ Provides defense-in-depth pure-Node path, ID, and binary payload validators used
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `UriLike` | interface | _local / re-exported_ |
-| `isValidConversationId` | `(id: string) -> boolean` | `src/stateStore/conversationSerializer.ts` (`hydrateThreadMetadata()`, `parseConversationIndex()`); `src/stateStore/conversationStore.ts` (`ConversationStore.deleteThread()`, `ConversationStore.loadThreadMessagesFromDisk()`, `ConversationStore.scheduleThreadPersist()`) |
+| `isValidConversationId` | `(id: string) -> boolean` | `src/stateStore/conversationSerializer.ts` (`hydrateThreadMetadata()`, `parseConversationIndex()`); `src/stateStore/conversationStore.ts` (`ConversationStore.deleteThread()`, `ConversationStore.loadThreadMessagesFromDisk()`, `ConversationStore.runOrphanGc()`, `ConversationStore.scheduleThreadPersist()`) |
 | `validateConversationId` | `(id: string) -> string` | `src/stateStore/storage/workspaceStorageService.ts` (`WorkspaceStorageService.getConversationAttachmentsDirUri()`, `WorkspaceStorageService.getTranscriptUri()`, `WorkspaceStorageService.promoteStagedAttachments()`, `WorkspaceStorageService.resolveAttachmentWebviewUri()`) |
 | `validateAttachmentFilename` | `(filename: string) -> string` | `src/stateStore/storage/workspaceStorageService.ts` (`WorkspaceStorageService.promoteStagedAttachments()`, `WorkspaceStorageService.resolveAttachmentWebviewUri()`, `WorkspaceStorageService.stageImageAttachment()`) |
 | `assertPathInsideRoot` | `(rootFsPath: string, targetFsPath: string) -> string` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.assertReadableWorkspaceFile()`) |

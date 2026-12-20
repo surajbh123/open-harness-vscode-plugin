@@ -44,7 +44,7 @@ used_by_count: 2
 used_by:
   - src/extension.ts
   - src/ui/sidePanel/index.ts
-doc_hash: 40dada305b58
+doc_hash: 0ad2aa5b1560
 ---
 
 # `src/ui/sidePanel/sidePanelProvider.ts`
@@ -65,11 +65,11 @@ Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI insid
 
 ## Public Contract & References
 ### Behaviour & Side Effects
-- `ZolariSidePanelProvider.constructor(...)`: Initializes fallback session stores and `WorkspaceIndex`, and when `harnessServices` is supplied constructs `ConversationRuntimeRegistry`, `HarnessMessageHandler`, and `ConversationMessageHandler` wired together for multi-thread isolation.
+- `ZolariSidePanelProvider.constructor(...)`: Initializes fallback session stores and `WorkspaceIndex`, and when `harnessServices` is supplied constructs `ConversationRuntimeRegistry`, `HarnessMessageHandler`, and `ConversationMessageHandler` wired together for multi-thread isolation, and subscribes to `workspaceStorageService.onDidChangeState` to push `syncWorkspaceStorageState`.
 - `ZolariSidePanelProvider.createNewConversation()` / `ensureChatVisible(preserveBookmarksSplit?)`: Creates a new conversation (or reuses an empty draft) and ensures the Chat pane is visible while optionally preserving Bookmarks Split Mode.
 - `ZolariSidePanelProvider.getMessageStore()` / `getContextStore()` / `getChatSelectionStore()`: Dynamically resolve the active conversation's isolated stores from `ConversationRuntimeRegistry` (falling back to session defaults when harness services are omitted).
 - `ZolariSidePanelProvider.flushPersistenceSync()`: Synchronously commits pending soft-delete timers in `ConversationMessageHandler` and cancels/flushes checkpoint timers in `HarnessMessageHandler`.
-- `ZolariSidePanelProvider.resolveWebviewView(webviewView)`: Sets `enableScripts: true` and least-privilege `localResourceRoots: [this.extensionUri, ...(attachmentsRoot ? [attachmentsRoot] : [])]` (never `storageUri`), assigns the nonce-CSP HTML shell embedding `topBar`, `bookmarks`, `conversationHistory`, `harnessOutput`, `mermaid`, and `promptInput` (with scripts strictly ordered `topBar` -> `bookmarks` -> `mermaid` -> `conversationHistory` -> `promptInput`), subscribes `onDidReceiveMessage`, and registers `onDidDispose` cleanup. On `ready`, triggers `harnessMessageHandler.syncToWebview()` followed by `conversationMessageHandler.syncConversationList()`. On `sendMessage`, awaits `ensureConversationHydrated(conversationId)` before mutating `MessageStore`.
+- `ZolariSidePanelProvider.resolveWebviewView(webviewView)`: Sets `enableScripts: true` and least-privilege `localResourceRoots: [this.extensionUri, ...(attachmentsRoot ? [attachmentsRoot] : [])]` (never `storageUri`), assigns the nonce-CSP HTML shell embedding `topBar`, `bookmarks`, `conversationHistory`, `harnessOutput`, `mermaid`, and `promptInput` (with scripts strictly ordered `topBar` -> `bookmarks` -> `mermaid` -> `conversationHistory` -> `promptInput`), subscribes `onDidReceiveMessage`, and registers `onDidDispose` cleanup. On `ready`, triggers `harnessMessageHandler.syncToWebview()` followed by `postWorkspaceStorageState()` and `conversationMessageHandler.syncConversationList()`. Handles `requestWorkspaceTrust` by opening `workbench.trust.manage`. On `sendMessage`, awaits `ensureConversationHydrated(conversationId)` before mutating `MessageStore`.
 - `ZolariSidePanelProvider.addLineChunksToContext(chunks, focusChatTab = true)` / `syncChatSelections(focusChatTab = true)`: Bridges editor or bookmark `SelectedLineChunk` items into `ContextStore` (converting paths via `toWorkspaceRelativePath`), optionally switches top bar to Chat (`bookmarksMode: 'hidden'`), and posts both `syncAttachedContext` and `syncChatSelections`.
 - `ZolariSidePanelProvider.syncBookmarks(focusBookmarksTab = true)`: Opens Bookmarks (`'split'` unless already `'full'`) and posts `syncBookmarks` with active bookmarks, trash, categories, and `activeCategoryId`.
 - `ZolariSidePanelProvider.updatePromptInputConfig` / `updateTopBarConfig` / `updateBookmarksConfig` / `setTopBarActiveItem`: Mutate host declarative config state and immediately sync the change to the active webview.

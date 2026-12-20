@@ -298,6 +298,7 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 
 	/** Optional workspace storage service for attachment staging and least-privilege webview roots. */
 	private readonly workspaceStorageService?: WorkspaceStorageService;
+	private readonly storageStateDisposable?: vscode.Disposable;
 
 	/** Optional workspace storage URI for legacy fallback references. */
 	private readonly storageUri?: vscode.Uri;
@@ -325,6 +326,9 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 		this.bookmarksConfig = bookmarksConfig;
 		if (harnessServices) {
 			this.workspaceStorageService = harnessServices.workspaceStorageService;
+			this.storageStateDisposable = this.workspaceStorageService?.onDidChangeState(() => {
+				this.postWorkspaceStorageState();
+			});
 			this.storageUri = harnessServices.storageUri;
 			this.runtimeRegistry = new ConversationRuntimeRegistry();
 			this.harnessMessageHandler = new HarnessMessageHandler({
@@ -379,6 +383,7 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 
 	/** Disposes internal workspace index watchers, runtimes, and harness subscriptions held by this provider. */
 	public dispose(): void {
+		this.storageStateDisposable?.dispose();
 		this.conversationSearchIndex?.dispose();
 		this.conversationMessageHandler?.dispose();
 		this.harnessMessageHandler?.dispose();
@@ -650,12 +655,14 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 			case 'ready': {
 				if (this.harnessMessageHandler) {
 					void this.harnessMessageHandler.syncToWebview().then(() => {
+						this.postWorkspaceStorageState();
 						void this.conversationMessageHandler?.syncConversationList();
 					});
 				} else {
 					this.postMessagesSync();
 					this.postAttachedContextSync();
 					this.postChatSelectionsSync();
+					this.postWorkspaceStorageState();
 				}
 				this.postBookmarksSync();
 				const activeTab = this.topBarConfig.items.find(
@@ -711,6 +718,10 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 						this.postChatSelectionsSync(targetConversationId);
 					}
 				}
+				break;
+			}
+			case 'requestWorkspaceTrust': {
+				void vscode.commands.executeCommand('workbench.trust.manage');
 				break;
 			}
 			case 'openSelection': {
@@ -924,6 +935,17 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 				),
 			};
 		}
+	}
+
+	/** Sends workspace storage mode, trust status, and quota warning state for the composer priority banner. */
+	private postWorkspaceStorageState(): void {
+		const snapshot = this.workspaceStorageService?.getSnapshot();
+		this.postToWebview({
+			type: 'syncWorkspaceStorageState',
+			storageMode: snapshot?.storageMode ?? 'workspace',
+			isTrusted: snapshot?.isTrusted ?? vscode.workspace.isTrusted,
+			...(snapshot?.quotaWarning ? { quotaWarning: snapshot.quotaWarning } : {}),
+		});
 	}
 
 	/** Sends all messages currently stored in {@link MessageStore} to the active webview. */

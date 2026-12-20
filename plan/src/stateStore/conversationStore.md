@@ -35,7 +35,7 @@ used_by:
   - src/ui/sidePanel/harnessMessageHandler.ts
   - src/ui/sidePanel/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: e5430f65cf3a
+doc_hash: 29f6b4a97c9d
 ---
 
 # `src/stateStore/conversationStore.ts`
@@ -59,6 +59,9 @@ Persists multiple Zolari conversation threads and active thread selection across
 - `checkpointMessage(threadId, message)`: Durable 2 s mid-stream checkpoint writing ONLY `conversations/<id>.json` (skipping `index.json` and `workspaceState` to eliminate write amplification).
 - `deleteThread(threadId)`: Tombstones `threadId` immediately to block queued zombie writes, waits for any in-flight write queue on `threadId`, deletes `<id>.json` and `attachments/<id>/`, persists `index.json`, and emits `{ kind: 'deleted', conversationId }`.
 - `flush(options?)`: Drains all coalesced per-thread and index write queues cleanly, propagating `shutdownMode: true` for bounded 2-retry shutdown writes.
+- `reloadIndexFromDisk()` + `startIndexWatcher()`: Watches `conversations/` with non-persistent `fs.watch` (250 ms debounce) to reload newer `index.json` revisions written by sibling VS Code windows while preserving local in-flight streaming turn counters and emitting `{ kind: 'reloaded' }`.
+- `runOrphanGc(options?)`: Scheduled non-blocking after `initialize()` (and callable directly); re-reads fresh disk `conversations/index.json` first and deletes orphaned `<id>.json` transcripts and `attachments/<id>/` directories (excluding `_staging/` and known/active/loaded threads) older than `ORPHAN_GC_GRACE_MS` (24 hours).
+- `dispose()`: Closes the `index.json` watcher, clears pending debounce/GC timers, and disposes `changeEmitter`.
 - `onDidChange`: VS Code-compatible event emitting `ConversationChangeEvent` on mutations (implemented with a zero-VSCode-runtime emitter).
 
 <!-- AUTO:REFS:START -->
@@ -93,6 +96,8 @@ Persists multiple Zolari conversation threads and active thread selection across
 | `.deleteThread` | `(threadId: string) -> Promise<boolean>` | `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.commitPermanentDelete()`) |
 | `.flush` | `(options?: AtomicWriteOptions) -> Promise<void>` | `src/extension.ts` (`deactivate()`) |
 | `.dispose` | `() -> void` | `src/extension.ts` (`deactivate()`) |
+| `.runOrphanGc` | `(options?: { nowMs?: number; graceMs?: number; }) -> ...` | _internal / unused_ |
+| `.reloadIndexFromDisk` | `() -> Promise<boolean>` | _internal / unused_ |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
@@ -106,7 +111,7 @@ Persists multiple Zolari conversation threads and active thread selection across
   - `src/utils/logger/logger.ts` — `logger`
 - **Internal type-only dependencies:**
   - `src/stateStore/storage/storageTypes.ts` — `AtomicWriteOptions`, `ConversationChangeEvent`, `ConversationThreadMetadataV2`, `ConversationTitleSource`, `PersistedConversationIndexV2`, `PersistedConversationTranscriptV2`, `PersistedHarnessSession`, `ReadJsonOptions` *(+1 more)*
-- **External packages:** `crypto`, `fs/promises`
+- **External packages:** `crypto`, `fs`, `fs/promises`, `path`
 - **External type-only packages:** `vscode`
 <!-- AUTO:DEPS:END -->
 

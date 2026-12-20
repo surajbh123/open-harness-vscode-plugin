@@ -22,7 +22,7 @@ used_by_count: 2
 used_by:
   - src/harness/harnessRegistry.ts
   - src/harness/index.ts
-doc_hash: ea274f7986ab
+doc_hash: 7b211a4a09cc
 ---
 
 # `src/harness/adapters/cursorStreamJsonAdapter.ts`
@@ -49,7 +49,7 @@ Optional Cursor Agent CLI NDJSON adapter (`cursor-agent -p --output-format strea
 - `CursorStreamJsonAdapter.startSession(config)`: Resets `sessionInfo` (`sessionId: ''`, optional `currentModelId`) and emits `session.ready`.
 - `CursorStreamJsonAdapter.resumeSession(sessionId, config)`: Stores `sessionId` so subsequent `sendTurn()` calls pass `--resume <sessionId>`, and emits `session.ready`.
 - `CursorStreamJsonAdapter.setSessionOption(_sessionId, key, value)`: Updates `currentModelId` when `key === 'model'` (used as `--model <id>` on subsequent turns) and emits `session.ready`.
-- `CursorStreamJsonAdapter.sendTurn(sessionId, input)`: Kills any prior child, wraps prompt/context via `translateToXmlEnvelope()` (prepending `input.historyTransfer.xmlEnvelope` when present), and enforces Windows argv safety (`<= 16 KB` inline positional arg; `> 16 KB` writes a redacted `<8hex>.xml` file inside `<storageRoot>/handoffs/` with 1-hour stale GC and cleanup on exit/dispose, or falls back to `stdin` piping when no disk root is available). Resolves `cursor-agent`, emits `turn.started`, and streams NDJSON lines.
+- `CursorStreamJsonAdapter.sendTurn(sessionId, input)`: Kills any prior child, wraps prompt/context via `translateToXmlEnvelope()` (prepending `input.historyTransfer.xmlEnvelope` when present), and enforces Windows argv safety (`<= 16 KB` inline positional arg; `> 16 KB` pipes the complete payload over `stdin` by default, or falls back to writing a redacted `<8hex>.xml` file inside `<storageRoot>/handoffs/` with 1-hour stale GC and cleanup on exit/dispose when `ZOLARI_CURSOR_HANDOFF_MODE === 'file'`). Resolves `cursor-agent`, emits `turn.started`, and streams NDJSON lines.
 - `CursorStreamJsonAdapter.cancelTurn()` / `resolveInteraction()` / `dispose()`: `cancelTurn` sends `SIGINT`; `resolveInteraction` is a no-op; `dispose` kills active child and disposes emitter.
 - **Inbound NDJSON parsing (`handleStdoutLine`):**
   - `system` (`subtype: 'init'`): Captures `session_id` / `chat_id` into `sessionInfo.sessionId` and emits `session.ready`.

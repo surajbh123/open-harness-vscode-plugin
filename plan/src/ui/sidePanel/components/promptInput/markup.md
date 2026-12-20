@@ -19,7 +19,7 @@ used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/promptInput/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: 0c1a8e1e5cd1
+doc_hash: c5c5c1fda852
 ---
 
 # `src/ui/sidePanel/components/promptInput/markup.ts`
@@ -31,7 +31,7 @@ Generates the initial HTML markup for the Chat view (`#chat-view`), scrollable m
 ## Public Contract & References
 ### Behaviour & Side Effects
 - `getPromptInputMarkup(config?)`: Pure HTML string builder using `DEFAULT_PROMPT_INPUT_CONFIG` when omitted. Renders `topOptions`, `footerLeftOptions`, and `footerRightActions` via internal `renderOptionMarkup()` (skipping items with `enabled === false`, mapping `icon`, `dropdown`, `dashed`, and `pill` variants to `.hk-icon-btn`, `.hk-dropdown-btn`, `.hk-pill.hk-pill-dashed`, and `.hk-pill`, and injecting SVGs from `getPromptInputIconSvg()`).
-- Emits the DOM element IDs required by the webview client: `#chat-view`, `#message-list`, `#empty-state`, `#mention-picker`, `#slash-picker`, `#option-dropdown`, `#composer-drop-zone`, `#hint-bar`, `#hint-status-dot`, `#hint-text`, `#context-meter`, `#context-meter-fill`, `#context-meter-label`, `#compact-trigger-btn`, `#hint-shortcut`, `#prompt-form`, `#chat-context-chips`, `#top-options`, `#prompt-input`, `#footer-left-options`, `#footer-right-actions`, and `#send-button`.
+- Emits the DOM element IDs required by the webview client: `#chat-view`, `#chat-thread-header`, `#message-list`, `#empty-state`, `#local-command-feedback`, `#mention-picker`, `#slash-picker`, `#option-dropdown`, `#composer-priority-banner`, `#composer-drop-zone`, `#hint-bar`, `#hint-status-dot`, `#hint-text`, `#context-meter`, `#context-meter-fill`, `#context-meter-label`, `#compact-trigger-btn`, `#hint-shortcut`, `#prompt-form`, `#chat-context-chips`, `#top-options`, `#prompt-input`, `#footer-left-options`, `#footer-right-actions`, and `#send-button`.
 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |

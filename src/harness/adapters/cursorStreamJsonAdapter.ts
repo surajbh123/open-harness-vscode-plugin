@@ -183,10 +183,16 @@ export class CursorStreamJsonAdapter implements IHarnessAdapter {
 		let stdinPayload: string | undefined;
 		let handoffFileToCleanup: string | undefined;
 		const payloadBytes = Buffer.byteLength(fullPayload, 'utf8');
+		const preferFileHandoff = this.env.ZOLARI_CURSOR_HANDOFF_MODE === 'file';
 
 		if (payloadBytes <= MAX_SAFE_ARGV_BYTES) {
 			args.push(fullPayload);
+		} else if (!preferFileHandoff) {
+			// Primary > 16 KiB delivery: pipe the complete payload directly over stdin
+			// (avoids extra tool turns, sandboxed cwd issues, and internal file-read UI cards).
+			stdinPayload = fullPayload;
 		} else {
+			// Explicit fallback: write redacted workspace-scoped handoff file under <storageRoot>/handoffs/.
 			const handoffDir = this.handoffDirProvider?.();
 			if (handoffDir && input.historyTransfer) {
 				const writtenPath = await this.writeScopedHandoffFile(

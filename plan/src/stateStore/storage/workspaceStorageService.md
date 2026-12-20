@@ -56,9 +56,9 @@ Owns Zolari's workspace-scoped disk storage root, isolating single-folder, multi
 | --- | --- | --- |
 | `WorkspaceStorageService` | class (implements `vscode.Disposable`) | `src/extension.ts` (`activate()`, `module`); `src/harness/harnessRegistry.ts` (`HarnessRegistry`, `HarnessRegistry.constructor()`); `src/ui/sidePanel/context/contextMessageHandler.ts`; `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.hydrateContextRefsForWebview()`, `module`); `src/ui/sidePanel/index.ts`; `src/ui/sidePanel/sidePanelProvider.ts` (`module`, `ZolariSidePanelProvider`) |
 | `.constructor` | `(context: vscode.ExtensionContext)` | *constructed via `WorkspaceStorageService`* |
-| `.onDidChangeState` | `readonly vscode.Event<WorkspaceStorageSnapshot>` | _internal / unused_ |
+| `.onDidChangeState` | `readonly vscode.Event<WorkspaceStorageSnapshot>` | `src/ui/sidePanel/sidePanelProvider.ts` |
 | `.initialize` | `() -> Promise<WorkspaceStorageSnapshot>` | `src/extension.ts` (`activate()`) |
-| `.getSnapshot` | `() -> WorkspaceStorageSnapshot` | _internal / unused_ |
+| `.getSnapshot` | `() -> WorkspaceStorageSnapshot` | `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.postWorkspaceStorageState()`) |
 | `.getStorageRootUri` | `() -> vscode.Uri \| undefined` | `src/harness/harnessRegistry.ts` (`HarnessRegistry.instantiateAdapter()`) |
 | `.getConversationsDirUri` | `() -> vscode.Uri \| undefined` | _internal / unused_ |
 | `.getConversationsIndexUri` | `() -> vscode.Uri \| undefined` | _internal / unused_ |

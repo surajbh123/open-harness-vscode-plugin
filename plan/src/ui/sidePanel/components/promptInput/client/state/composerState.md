@@ -36,7 +36,7 @@ used_by:
   - src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts
   - src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts
   - src/ui/sidePanel/components/promptInput/client/contextTray/compactChipsRenderer.ts
-doc_hash: c7cd5ece1d28
+doc_hash: ddae33f779f9
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/state/composerState.ts`
@@ -48,7 +48,7 @@ Defines the shared mutable webview state container (`ComposerState`), typed VS C
 ## Public Contract & References
 ### Behaviour & Side Effects
 - `createInitialHarnessClientState()`: Pure factory returning a baseline disconnected `HarnessClientState` with all `capabilities` flags set to `false` and empty arrays for `availableHarnesses`, `models`, `modes`, `effortLevels`, and `slashCommands`.
-- `createComposerState(config, icons)`: Pure factory initializing `ComposerState` with empty `optionValues`, empty `attachedContext`, `contextDisplayMode` defaulting to `'chips'`, empty `trackedMentions`, closed `picker` state, baseline disconnected `harness`, and `openOptionDropdownId: null`.
+- `createComposerState(config, icons)`: Pure factory initializing `ComposerState` with empty `optionValues`, empty `attachedContext`, `contextDisplayMode` defaulting to `'chips'`, empty `trackedMentions`, closed `picker` state, baseline disconnected `harness`, `openOptionDropdownId: null`, and `ephemeralBannerDismissed: false` (plus optional `workspaceStorage` banner state populated via `syncWorkspaceStorageState`).
 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
@@ -69,7 +69,7 @@ Defines the shared mutable webview state container (`ComposerState`), typed VS C
 - **Internal type-only dependencies:**
   - `src/stateStore/context/contextTypes.ts` — `ContextReference`, `ContextSearchCandidate`, `ContextTrigger`
   - `src/stateStore/messageTypes.ts` — `PromptOptionValue`
-  - `src/ui/sidePanel/components/promptInput/config.ts` — `ContextDisplayMode`, `HarnessStateSnapshot`, `PromptInputConfig`, `WebviewToExtensionMessage`
+  - `src/ui/sidePanel/components/promptInput/config.ts` — `ContextDisplayMode`, `HarnessStateSnapshot`, `PromptInputConfig`, `WebviewToExtensionMessage`, `WorkspaceStorageBannerState`
   - `src/ui/sidePanel/components/shared/client/vscodeApi.ts` — `VsCodeWebviewApi`
 <!-- AUTO:DEPS:END -->
 
