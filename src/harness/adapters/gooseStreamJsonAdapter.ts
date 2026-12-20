@@ -315,7 +315,18 @@ export class GooseStreamJsonAdapter implements IHarnessAdapter {
 
 		const turnId = `goose-turn-${crypto.randomUUID()}`;
 		this.activeTurnId = turnId;
-		const textPayload = await translateToXmlEnvelope(input);
+		const currentTurnXml = await translateToXmlEnvelope(input);
+		const textPayload = input.historyTransfer
+			? `${input.historyTransfer.xmlEnvelope}\n\n${currentTurnXml}`
+			: currentTurnXml;
+
+		if (input.historyTransfer?.mode === 'full') {
+			this.hasExistingSession = false;
+			this.sessionInfo = {
+				...this.sessionInfo,
+				sessionId: `zolari-${crypto.randomUUID()}`,
+			};
+		}
 
 		const effectiveSessionId = this.sessionInfo.sessionId || sessionId || `zolari-${crypto.randomUUID()}`;
 		if (effectiveSessionId !== this.sessionInfo.sessionId) {

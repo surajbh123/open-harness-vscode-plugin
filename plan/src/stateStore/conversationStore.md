@@ -33,7 +33,7 @@ used_by:
   - src/ui/sidePanel/harnessMessageHandler.ts
   - src/ui/sidePanel/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: 9228eaf84c98
+doc_hash: 01f0b3f67c3c
 ---
 
 # `src/stateStore/conversationStore.ts`
@@ -76,12 +76,14 @@ Persists multiple Zolari conversation threads and active thread selection across
 | `.getActiveThreadId` | `() -> string \| undefined` | `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.handleCreateConversation()`, `ConversationMessageHandler.handleRenameConversation()`, `ConversationMessageHandler.handleRequestRenameConversation()`, `ConversationMessageHandler.notifyConversationStatusChanged()`, `ConversationMessageHandler.postTopBarMeta()`, `ConversationMessageHandler.syncConversationList()`) |
 | `.loadThread` | `(threadId: string) -> Promise<ConversationThread \| undefined>` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.activateConversation()`, `HarnessMessageHandler.ensureConversationHydrated()`) |
 | `.getOrCreateActiveThread` | `(defaultHarnessId?: string) -> Promise<ConversationThread>` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.ensureActiveConversationId()`, `HarnessMessageHandler.performHydration()`) |
-| `.getThread` | `(threadId: string) -> ConversationThread \| undefined` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.ensureSession()`, `HarnessSessionManager.performEnsureSession()`) |
+| `.getThread` | `(threadId: string) -> ConversationThread \| undefined` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.ensureSession()`, `HarnessSessionManager.handleAdapterEvent()`, `HarnessSessionManager.performEnsureSession()`, `HarnessSessionManager.sendPrompt()`) |
 | `.getThreadMetadata` | `(threadId: string) -> ConversationThreadMetadataV2 \| undefined` | `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.handleCreateConversation()`, `ConversationMessageHandler.handleDeleteConversation()`, `ConversationMessageHandler.handleRequestRenameConversation()`, `ConversationMessageHandler.notifyConversationStatusChanged()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.resolveTargetHarnessId()`) |
 | `.setActiveThread` | `(threadId: string) -> Promise<ConversationThread \| undefined>` | `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.activateFallbackConversation()`, `ConversationMessageHandler.handleSwitchConversation()`) |
 | `.listThreads` | `(options?: { includeArchived?: boolean; }) -> readonly ConversationThread[]` | _internal / unused_ |
 | `.listThreadMetadata` | `(options?: { includeArchived?: boolean; }) -> readonly ConversationThreadMetadataV2[]` | `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.activateFallbackConversation()`, `ConversationMessageHandler.notifyConversationStatusChanged()`, `ConversationMessageHandler.postTopBarMeta()`, `ConversationMessageHandler.syncConversationList()`) |
 | `.updateThreadMetadata` | `(threadId: string, patch: UpdateConversationMetadata) -> Promise<ConversationThread \| undefined>` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.performEnsureSession()`); `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.handleRenameConversation()`, `ConversationMessageHandler.handleTogglePinConversation()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleHarnessEvent()`, `HarnessMessageHandler.handleSetHarnessOption()`) |
+| `.updateHarnessSessionWatermark` | `(threadId: string, record: PersistedHarnessSession) -> Promise<void>` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.persistPooledWatermark()`) |
+| `.removeMessage` | `(threadId: string, messageId: string) -> Promise<boolean>` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.emitOrCollapseSwitchDivider()`) |
 | `.saveMessages` | `(threadId: string, messages: readonly ChatMessage[]) -> Promise<void>` | _internal / unused_ |
 | `.upsertMessage` | `(threadId: string, message: ChatMessage) -> Promise<void>` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handlePromptSubmission()`, `HarnessMessageHandler.persistMessageAsync()`) |
 | `.checkpointMessage` | `(threadId: string, message: ChatMessage) -> Promise<void>` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.checkpointMessageAsync()`) |

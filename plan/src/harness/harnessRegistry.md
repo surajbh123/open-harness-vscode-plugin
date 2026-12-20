@@ -26,6 +26,7 @@ depends_on:
 type_depends_on:
   - src/harness/harnessDiagnosticsChannel.ts
   - src/harness/harnessTypes.ts
+  - src/stateStore/storage/index.ts
 used_by_count: 8
 used_by:
   - src/extension.ts
@@ -36,7 +37,7 @@ used_by:
   - src/ui/sidePanel/harnessMessageHandler.ts
   - src/ui/sidePanel/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: 93053ca8262b
+doc_hash: 540f94b61b48
 ---
 
 # `src/harness/harnessRegistry.ts`
@@ -78,10 +79,10 @@ Layer 1: BUILTIN_HARNESS_PRESETS (9 presets)
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `HarnessRegistry` | class | `src/extension.ts` (`activate()`); `src/harness/arenaRunner.ts` (`ArenaRunner`, `ArenaRunner.constructor()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager`, `HarnessSessionManager.constructor()`); `src/ui/sidePanel/conversationMessageHandler.ts`; `src/ui/sidePanel/harnessMessageHandler.ts`; `src/ui/sidePanel/index.ts`; *(+1 more files)* |
-| `.constructor` | `(context: vscode.ExtensionContext, diagnostics: HarnessDiagnosticsChannel)` | *constructed via `HarnessRegistry`* |
+| `.constructor` | `(context, diagnostics, workspaceStorageService?)` | *constructed via `HarnessRegistry`* |
 | `.reloadConfigs` | `() -> Promise<readonly ResolvedHarnessConfig[]>` | `src/extension.ts` (`activate()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.respawnConversationSession()`) |
 | `.getConfigs` | `() -> readonly ResolvedHarnessConfig[]` | `src/extension.ts` (`activate()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.pickDefaultHarnessId()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.buildHarnessSummaryList()`, `HarnessMessageHandler.resolveTargetHarnessId()`) |
-| `.getConfig` | `(harnessId: HarnessId) -> ResolvedHarnessConfig \| undefined` | `src/harness/arenaRunner.ts` (`ArenaRunner.runSingleSide()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.performEnsureSession()`, `HarnessSessionManager.touchIdleTimer()`); `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.toSummaryView()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.getHarnessDisplayName()`, `HarnessMessageHandler.handleTestHarnessConnection()`) |
+| `.getConfig` | `(harnessId: HarnessId) -> ResolvedHarnessConfig \| undefined` | `src/harness/arenaRunner.ts` (`ArenaRunner.runSingleSide()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.performEnsureSession()`, `HarnessSessionManager.sendPrompt()`, `HarnessSessionManager.touchIdleTimer()`); `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.toSummaryView()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.getHarnessDisplayName()`, `HarnessMessageHandler.handleTestHarnessConnection()`) |
 | `.getCachedProbes` | `() -> readonly HarnessProbeResult[]` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.pickDefaultHarnessId()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.buildHarnessSummaryList()`, `HarnessMessageHandler.resolveTargetHarnessId()`) |
 | `.discoverAll` | `() -> Promise<readonly HarnessProbeResult[]>` | `src/extension.ts` (`activate()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.restartAllSessions()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleRefreshHarnesses()`) |
 | `.createAdapter` | `(harnessId: HarnessId) -> Promise<IHarnessAdapter>` | `src/harness/arenaRunner.ts` (`ArenaRunner.runSingleSide()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.performEnsureSession()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleTestHarnessConnection()`) |
@@ -102,6 +103,7 @@ Layer 1: BUILTIN_HARNESS_PRESETS (9 presets)
 - **Internal type-only dependencies:**
   - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`
   - `src/harness/harnessTypes.ts` — `HarnessConfigEntry`, `HarnessId`, `HarnessProbeResult`, `IHarnessAdapter`, `ResolvedHarnessConfig`
+  - `src/stateStore/storage/index.ts` — `WorkspaceStorageService`
 - **External packages:** `crypto`, `fs/promises`, `path`, `vscode`
 <!-- AUTO:DEPS:END -->
 

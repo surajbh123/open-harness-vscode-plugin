@@ -259,18 +259,60 @@ export class MessageStore {
 
 	/**
 	 * Replaces the trailing message in place if it is a `role: 'system'` divider of the
-	 * same `systemEvent.kind`; otherwise appends a new system event divider.
+	 * same `systemEvent.kind` (or another switch divider); otherwise appends a new system divider.
 	 */
-	public replaceTrailingSystemEvent(text: string, systemEvent: ChatSystemEvent): ChatMessage {
+	public replaceTrailingSystemEvent(text: string, systemEvent: ChatSystemEvent): {
+		message: ChatMessage;
+		replaced: boolean;
+	} {
 		const last = this.storedMessages[this.storedMessages.length - 1];
-		if (last && last.role === 'system' && last.systemEvent?.kind === systemEvent.kind) {
+		const isSwitchDivider = (kind?: ChatSystemEvent['kind']): boolean =>
+			kind === 'harness_switch' || kind === 'model_switch';
+		if (
+			last &&
+			last.role === 'system' &&
+			(last.systemEvent?.kind === systemEvent.kind ||
+				(isSwitchDivider(last.systemEvent?.kind) && isSwitchDivider(systemEvent.kind)))
+		) {
 			last.text = text.trim();
 			last.timestamp = Date.now();
-			last.systemEvent = { ...systemEvent };
+			last.systemEvent = {
+				...systemEvent,
+				...(last.systemEvent?.fromHarnessId && !systemEvent.fromHarnessId
+					? {
+							fromHarnessId: last.systemEvent.fromHarnessId,
+							fromHarnessLabel: last.systemEvent.fromHarnessLabel,
+						}
+					: {}),
+				...(last.systemEvent?.fromModelId && !systemEvent.fromModelId
+					? {
+							fromModelId: last.systemEvent.fromModelId,
+							fromModelLabel: last.systemEvent.fromModelLabel,
+						}
+					: {}),
+			};
 			this.mutationHooks?.onMessageAdded?.(cloneChatMessage(last));
-			return last;
+			return { message: last, replaced: true };
 		}
-		return this.addSystemMessage(text, systemEvent);
+		return { message: this.addSystemMessage(text, systemEvent), replaced: false };
+	}
+
+	/**
+	 * Removes the trailing message if it is a `role: 'system'` switch divider (e.g. when the user
+	 * switches `A -> B -> A` back to the last turn's exact harness/model before sending).
+	 */
+	public removeTrailingSystemEvent(): ChatMessage | undefined {
+		const last = this.storedMessages[this.storedMessages.length - 1];
+		if (
+			last &&
+			last.role === 'system' &&
+			(last.systemEvent?.kind === 'harness_switch' ||
+				last.systemEvent?.kind === 'model_switch')
+		) {
+			this.storedMessages.pop();
+			return cloneChatMessage(last);
+		}
+		return undefined;
 	}
 
 	/**

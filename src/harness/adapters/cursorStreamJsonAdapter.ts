@@ -1,5 +1,7 @@
 import { ChildProcess, spawn } from 'child_process';
 import * as crypto from 'crypto';
+import * as fs from 'fs/promises';
+import * as path from 'path';
 import { StringDecoder } from 'string_decoder';
 import * as vscode from 'vscode';
 import { LOG_SCOPES } from '../../constants';
@@ -29,10 +31,15 @@ import {
 } from '../harnessTypes';
 import { translateToXmlEnvelope } from '../promptContextTranslator';
 
+const MAX_SAFE_ARGV_BYTES = 16 * 1024;
+const HANDOFF_STALE_GC_MS = 60 * 60 * 1000;
+
 /**
  * Optional Cursor Agent CLI NDJSON adapter (`cursor-agent -p --output-format stream-json`).
  * Runs one headless CLI invocation per turn with `--resume <chatId>` for multi-turn
  * continuity, parsing `system/init`, `assistant`, `tool_call`, and `result` events.
+ * Guards against Windows' 32 KB `CreateProcessW` argv limit by piping oversized payloads
+ * or writing workspace-scoped `<storageRoot>/handoffs/<8hex>.xml` files.
  */
 export class CursorStreamJsonAdapter implements IHarnessAdapter {
 	public readonly id: HarnessId;
@@ -41,22 +48,30 @@ export class CursorStreamJsonAdapter implements IHarnessAdapter {
 
 	private readonly config: ResolvedHarnessConfig;
 	private readonly diagnostics: HarnessDiagnosticsChannel;
+	private readonly handoffDirProvider?: () => string | undefined;
 	private readonly eventEmitter = new vscode.EventEmitter<NormalizedHarnessEvent>();
 
 	private child: ChildProcess | undefined;
 	private cwd: string = process.cwd();
 	private env: Record<string, string> = {};
 	private activeTurnId: string | undefined;
+	private activeHandoffFile: string | undefined;
+	private staleGcDone = false;
 	private sessionInfo: HarnessSessionInfo = {
 		sessionId: '',
 	};
 
 	/** Creates a Cursor Agent CLI `stream-json` adapter for the given resolved config. */
-	public constructor(config: ResolvedHarnessConfig, diagnostics: HarnessDiagnosticsChannel) {
+	public constructor(
+		config: ResolvedHarnessConfig,
+		diagnostics: HarnessDiagnosticsChannel,
+		handoffDirProvider?: () => string | undefined
+	) {
 		this.id = config.id;
 		this.displayName = config.displayName;
 		this.config = config;
 		this.diagnostics = diagnostics;
+		this.handoffDirProvider = handoffDirProvider;
 	}
 
 	/** Subscribes to normalized streaming events emitted by this adapter. */
@@ -119,6 +134,7 @@ export class CursorStreamJsonAdapter implements IHarnessAdapter {
 		this.sessionInfo = {
 			...this.sessionInfo,
 			sessionId,
+			...(config.modelId ? { currentModelId: config.modelId } : {}),
 		};
 		this.emitSessionReady();
 		return this.sessionInfo;
@@ -145,25 +161,59 @@ export class CursorStreamJsonAdapter implements IHarnessAdapter {
 
 		const turnId = `cursor-turn-${crypto.randomUUID()}`;
 		this.activeTurnId = turnId;
-		const textPayload = await translateToXmlEnvelope(input);
+		const currentTurnXml = await translateToXmlEnvelope(input);
+		const fullPayload = input.historyTransfer
+			? `${input.historyTransfer.xmlEnvelope}\n\n${currentTurnXml}`
+			: currentTurnXml;
 
 		const args =
 			this.config.args.length > 0
 				? [...this.config.args]
 				: ['-p', '--output-format', 'stream-json'];
 
-		const resumeId = this.sessionInfo.sessionId || sessionId;
+		const resumeId =
+			input.historyTransfer?.mode === 'full' ? '' : this.sessionInfo.sessionId || sessionId;
 		if (resumeId && !args.includes('--resume')) {
 			args.push('--resume', resumeId);
 		}
 		if (this.sessionInfo.currentModelId && !args.includes('--model')) {
 			args.push('--model', this.sessionInfo.currentModelId);
 		}
-		args.push(textPayload);
+
+		let stdinPayload: string | undefined;
+		let handoffFileToCleanup: string | undefined;
+		const payloadBytes = Buffer.byteLength(fullPayload, 'utf8');
+
+		if (payloadBytes <= MAX_SAFE_ARGV_BYTES) {
+			args.push(fullPayload);
+		} else {
+			const handoffDir = this.handoffDirProvider?.();
+			if (handoffDir && input.historyTransfer) {
+				const writtenPath = await this.writeScopedHandoffFile(
+					handoffDir,
+					input.historyTransfer.xmlEnvelope
+				);
+				if (writtenPath) {
+					handoffFileToCleanup = writtenPath;
+					this.activeHandoffFile = writtenPath;
+					const directive = `Read the complete prior conversation history from "${writtenPath}" before answering the user's message below.\n\n${currentTurnXml}`;
+					if (Buffer.byteLength(directive, 'utf8') <= MAX_SAFE_ARGV_BYTES) {
+						args.push(directive);
+					} else {
+						stdinPayload = fullPayload;
+					}
+				} else {
+					stdinPayload = fullPayload;
+				}
+			} else {
+				stdinPayload = fullPayload;
+			}
+		}
 
 		const lookupEnv: NodeJS.ProcessEnv = { ...process.env, ...this.env };
 		const resolved = await resolveExecutable(this.config.command, lookupEnv);
 		if (!resolved) {
+			await this.cleanupHandoffFile(handoffFileToCleanup);
 			throw new Error(`Executable "${this.config.command}" not found on PATH.`);
 		}
 		const spawnSpec = buildSpawnSpec(resolved, args);
@@ -172,17 +222,22 @@ export class CursorStreamJsonAdapter implements IHarnessAdapter {
 				sessionId: resumeId,
 				turnId,
 				modelId: this.sessionInfo.currentModelId,
-				text: textPayload,
+				payloadBytes,
+				viaStdin: Boolean(stdinPayload),
+				viaHandoffFile: Boolean(handoffFileToCleanup),
 			})
 		);
 		const child = spawn(spawnSpec.command, spawnSpec.args, {
 			cwd: this.cwd,
 			env: buildSpawnEnv(spawnSpec, this.env),
-			stdio: ['ignore', 'pipe', 'pipe'],
+			stdio: [stdinPayload !== undefined ? 'pipe' : 'ignore', 'pipe', 'pipe'],
 			shell: false,
 			windowsHide: true,
 		});
 		this.child = child;
+		if (stdinPayload !== undefined && child.stdin) {
+			child.stdin.end(stdinPayload, 'utf8');
+		}
 
 		this.eventEmitter.fire({
 			type: 'turn.started',
@@ -222,6 +277,7 @@ export class CursorStreamJsonAdapter implements IHarnessAdapter {
 			if (this.child === child) {
 				this.child = undefined;
 			}
+			void this.cleanupHandoffFile(handoffFileToCleanup);
 			if (!completedEmitted && this.activeTurnId === turnId) {
 				this.activeTurnId = undefined;
 				this.eventEmitter.fire({
@@ -259,7 +315,60 @@ export class CursorStreamJsonAdapter implements IHarnessAdapter {
 	/** Terminates any active `cursor-agent` child process and disposes event emitters. */
 	public async dispose(): Promise<void> {
 		await this.killChild();
+		await this.cleanupHandoffFile(this.activeHandoffFile);
 		this.eventEmitter.dispose();
+	}
+
+	/** Writes a redacted history handoff XML file into `<storageRoot>/handoffs/<8hex>.xml`. */
+	private async writeScopedHandoffFile(
+		handoffDir: string,
+		xmlEnvelope: string
+	): Promise<string | undefined> {
+		try {
+			await fs.mkdir(handoffDir, { recursive: true });
+			if (!this.staleGcDone) {
+				this.staleGcDone = true;
+				void this.sweepStaleHandoffFiles(handoffDir);
+			}
+			const fileName = `${crypto.randomBytes(4).toString('hex')}.xml`;
+			const filePath = path.join(handoffDir, fileName);
+			await fs.writeFile(filePath, xmlEnvelope, { encoding: 'utf8', mode: 0o600 });
+			return filePath;
+		} catch (error) {
+			this.diagnostics.warn(this.id, 'Failed to write scoped handoff file; falling back to stdin', error);
+			return undefined;
+		}
+	}
+
+	/** Deletes a temporary scoped handoff file after turn completion or adapter disposal. */
+	private async cleanupHandoffFile(filePath?: string): Promise<void> {
+		if (!filePath) {
+			return;
+		}
+		if (this.activeHandoffFile === filePath) {
+			this.activeHandoffFile = undefined;
+		}
+		await fs.unlink(filePath).catch(() => undefined);
+	}
+
+	/** Sweeps stale handoff XML files older than 1 hour inside `<storageRoot>/handoffs/`. */
+	private async sweepStaleHandoffFiles(handoffDir: string): Promise<void> {
+		try {
+			const entries = await fs.readdir(handoffDir);
+			const cutoff = Date.now() - HANDOFF_STALE_GC_MS;
+			for (const name of entries) {
+				if (!name.endsWith('.xml')) {
+					continue;
+				}
+				const full = path.join(handoffDir, name);
+				const st = await fs.stat(full).catch(() => undefined);
+				if (st && st.mtimeMs < cutoff) {
+					await fs.unlink(full).catch(() => undefined);
+				}
+			}
+		} catch {
+			// Ignore GC errors.
+		}
 	}
 
 	/** Parses a single NDJSON line from `cursor-agent --output-format stream-json`. */

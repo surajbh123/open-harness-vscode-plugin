@@ -53,9 +53,10 @@ depends_on:
   - src/stateStore/storage/workspaceStorageService.ts
 type_depends_on:
   - src/stateStore/storage/storageTypes.ts
-used_by_count: 6
+used_by_count: 7
 used_by:
   - src/extension.ts
+  - src/harness/harnessRegistry.ts
   - src/ui/sidePanel/context/contextMessageHandler.ts
   - src/ui/sidePanel/conversationMessageHandler.ts
   - src/ui/sidePanel/harnessMessageHandler.ts

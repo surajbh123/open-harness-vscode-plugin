@@ -23,9 +23,10 @@ exports:
 depends_on: []
 type_depends_on:
   - src/stateStore/context/contextTypes.ts
-used_by_count: 6
+used_by_count: 7
 used_by:
   - src/harness/adapters/acpHarnessAdapter.ts
+  - src/harness/harnessSessionManager.ts
   - src/stateStore/conversationSerializer.ts
   - src/stateStore/conversationStore.ts
   - src/stateStore/storage/index.ts
@@ -59,7 +60,7 @@ Provides defense-in-depth pure-Node path, ID, and binary payload validators used
 | `assertPathInsideRoot` | `(rootFsPath: string, targetFsPath: string) -> string` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.assertReadableWorkspaceFile()`) |
 | `assertUriInsideRoot` | `(rootUri: UriLike, targetUri: UriLike) -> void` | `src/stateStore/storage/workspaceStorageService.ts` (`WorkspaceStorageService.deleteDirectoryIfExists()`, `WorkspaceStorageService.deleteFileIfExists()`, `WorkspaceStorageService.getConversationAttachmentsDirUri()`, `WorkspaceStorageService.getConversationsDirUri()`, `WorkspaceStorageService.getConversationsIndexLockUri()`, `WorkspaceStorageService.getConversationsIndexUri()`, +9) |
 | `normalizeWorkspaceRootForHash` | `(uri: UriLike) -> string` | `src/stateStore/storage/workspaceStorageService.ts` (`WorkspaceStorageService.readCurrentWorkspaceRoots()`) |
-| `computeWorkspaceRootsHash` | `(canonicalRoots: readonly string[]) -> string` | `src/stateStore/storage/workspaceStorageService.ts` (`WorkspaceStorageService.readCurrentWorkspaceRoots()`) |
+| `computeWorkspaceRootsHash` | `(canonicalRoots: readonly string[]) -> string` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.performEnsureSession()`); `src/stateStore/storage/workspaceStorageService.ts` (`WorkspaceStorageService.readCurrentWorkspaceRoots()`) |
 | `detectRasterImageMime` | `(buffer: Uint8Array) -> ImageContextMimeType \| undefined` | `src/stateStore/storage/workspaceStorageService.ts` (`WorkspaceStorageService.stageImageAttachment()`); `src/ui/sidePanel/context/contextMessageHandler.ts` (`handleAttachImageData()`) |
 | `isSensitivePath` | `(fsPath: string) -> boolean` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.assertReadableWorkspaceFile()`) |
 <!-- AUTO:REFS:END -->

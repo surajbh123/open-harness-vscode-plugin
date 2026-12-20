@@ -33,8 +33,9 @@ type_depends_on:
   - src/stateStore/lineStore.ts
   - src/stateStore/messageTypes.ts
   - src/stateStore/storage/storageTypes.ts
-used_by_count: 4
+used_by_count: 5
 used_by:
+  - src/harness/conversationHistoryTransfer.ts
   - src/harness/harnessSessionManager.ts
   - src/stateStore/conversationStore.ts
   - src/ui/sidePanel/conversationMessageHandler.ts
@@ -65,14 +66,14 @@ Provides pure-Node, VS Code-free serialization, defensive hydration, v1-to-v2 sc
 | `ParsedConversationIndex` | type | _local / re-exported_ |
 | `ParsedConversationTranscript` | type | _local / re-exported_ |
 | `CrashRecoveryResult` | interface | _local / re-exported_ |
-| `isSubstantiveMessage` | `(message: Pick<ChatMessage, 'role'>) -> boolean` | `src/stateStore/conversationStore.ts` (`ConversationStore.loadThreadMessagesFromDisk()`, `ConversationStore.updateMetadataFromMessages()`); `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.handleCreateConversation()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.activateConversation()`) |
-| `stripAnsi` | `(input: string) -> string` | _entry point / internal_ |
-| `truncateUtf8` | `(input: string, maxBytes: number, suffix?) -> string` | _entry point / internal_ |
-| `formatToolPayloadPreview` | `(payload: unknown, maxBytes?: number) -> string \| undefined` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.handleAdapterEvent()`) |
+| `isSubstantiveMessage` | `(message: Pick<ChatMessage, 'role'>) -> boolean` | `src/harness/conversationHistoryTransfer.ts` (`extractSubstantiveMessages()`); `src/stateStore/conversationStore.ts` (`ConversationStore.loadThreadMessagesFromDisk()`, `ConversationStore.updateMetadataFromMessages()`); `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.handleCreateConversation()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.activateConversation()`, `HarnessMessageHandler.emitOrCollapseSwitchDivider()`) |
+| `stripAnsi` | `(input: string) -> string` | `src/harness/conversationHistoryTransfer.ts` (`toHistoryTurnEntry()`) |
+| `truncateUtf8` | `(input: string, maxBytes: number, suffix?) -> string` | `src/harness/conversationHistoryTransfer.ts` (`buildOlderTurnsSummary()`, `toHistoryTurnEntry()`) |
+| `formatToolPayloadPreview` | `(payload: unknown, maxBytes?: number) -> string \| undefined` | `src/harness/conversationHistoryTransfer.ts` (`toHistoryTurnEntry()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.handleAdapterEvent()`) |
 | `hydrateChatMessage` | `(raw: unknown) -> ChatMessage \| undefined` | _entry point / internal_ |
 | `normalizeRecoveredMessages` | `(messages: readonly ChatMessage[], fallbackTimestamp?: number) -> CrashRecoveryResult` | `src/stateStore/conversationStore.ts` (`ConversationStore.loadThreadMessagesFromDisk()`) |
 | `sanitizeMessageForDisk` | `(message: ChatMessage) -> ChatMessage` | `src/stateStore/conversationStore.ts` (`ConversationStore.scheduleThreadPersist()`) |
-| `computePrefixHash` | `(messages: readonly ChatMessage[], upToMessageId?: string) -> string` | _entry point / internal_ |
+| `computePrefixHash` | `(messages: readonly ChatMessage[], upToMessageId?: string) -> string` | `src/harness/conversationHistoryTransfer.ts` (`verifyPrefixIntegrity()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.handleAdapterEvent()`) |
 | `buildLastMessagePreview` | `(messages: readonly ChatMessage[], maxChars?) -> string \| undefined` | `src/stateStore/conversationStore.ts` (`ConversationStore.loadThreadMessagesFromDisk()`, `ConversationStore.updateMetadataFromMessages()`) |
 | `parseConversationIndex` | `(raw: unknown, fallbackActiveId?: string) -> ParsedConversationIndex` | `src/stateStore/conversationStore.ts` (`ConversationStore.performInitialize()`, `ConversationStore.readDiskIndex()`) |
 | `parseConversationTranscript` | `(raw: unknown, conversationId: string, workspaceRootsHash?) -> ParsedConversationTranscript` | `src/stateStore/conversationStore.ts` (`ConversationStore.loadThreadMessagesFromDisk()`) |

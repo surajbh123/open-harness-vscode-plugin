@@ -37,6 +37,7 @@ exports:
   - IHarnessAdapter
 depends_on: []
 type_depends_on:
+  - src/harness/conversationHistoryTransfer.ts
   - src/stateStore/context/index.ts
   - src/stateStore/messageStore.ts
 used_by_count: 18
@@ -51,7 +52,7 @@ used_by:
   - src/harness/adapters/vscodeLmAdapter.ts
   - src/harness/arenaRunner.ts
   - src/harness/crossHarnessHandoff.ts
-doc_hash: 7a6fd8eac020
+doc_hash: d40aa8a0afaf
 ---
 
 # `src/harness/harnessTypes.ts`
@@ -104,6 +105,7 @@ Defines the vendor-neutral TypeScript domain contracts, runtime capability matri
 <!-- AUTO:DEPS:START -->
 - **Internal runtime dependencies:** None.
 - **Internal type-only dependencies:**
+  - `src/harness/conversationHistoryTransfer.ts` — `ConversationHistoryPayload`, `HistoryCompactionTier`, `HistoryCompactionTierIndex`
   - `src/stateStore/context/index.ts` — `ContextReference`, `InlineMentionSpan`
   - `src/stateStore/messageStore.ts` — `MessageUsageRecord`, `PlanStepRecord`, `PromptOptionValue`, `ToolCallDiff`, `ToolCallKind`, `ToolCallLocation`, `ToolCallStatus`
 - **External type-only packages:** `vscode`

@@ -22,7 +22,7 @@ used_by_count: 2
 used_by:
   - src/harness/harnessRegistry.ts
   - src/harness/index.ts
-doc_hash: 95a8d615621e
+doc_hash: f8b4354f0603
 ---
 
 # `src/harness/adapters/agyStreamJsonAdapter.ts`
@@ -63,8 +63,8 @@ Native Antigravity headless / `--remote-agent` NDJSON stream adapter (`agy --inp
 | `AgyStreamJsonAdapter` | class (implements `IHarnessAdapter`) | `src/harness/harnessRegistry.ts` (`HarnessRegistry.instantiateAdapter()`) |
 | `.constructor` | `(config: ResolvedHarnessConfig, diagnostics: HarnessDiagnosticsChannel)` | *constructed via `AgyStreamJsonAdapter`* |
 | `.id` | `readonly HarnessId` | *implements `IHarnessAdapter`* |
-| `.displayName` | `readonly string` | *implements `IHarnessAdapter`* |
-| `.protocol` | `readonly HarnessProtocol` | *implements `IHarnessAdapter`* |
+| `.displayName` | `readonly string` | *via `IHarnessAdapter`*: `src/harness/harnessSessionManager.ts` |
+| `.protocol` | `readonly HarnessProtocol` | *via `IHarnessAdapter`*: `src/harness/harnessSessionManager.ts` |
 | `.onEvent` | `(listener: (event: NormalizedHarnessEvent) => void) -> vscode.Disposable` | *via `IHarnessAdapter`*: `src/harness/arenaRunner.ts` (`ArenaRunner.runSingleSide()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.performEnsureSession()`) |
 | `.probe` | `() -> Promise<HarnessProbeResult>` | *via `IHarnessAdapter`*: `src/harness/harnessRegistry.ts` (`HarnessRegistry.discoverAll()`) |
 | `.connect` | `(options: HarnessConnectOptions) -> Promise<HarnessCapabilities>` | *via `IHarnessAdapter`*: `src/harness/arenaRunner.ts` (`ArenaRunner.runSingleSide()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.performEnsureSession()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleTestHarnessConnection()`) |

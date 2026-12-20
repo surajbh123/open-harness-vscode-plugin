@@ -24,7 +24,7 @@ used_by_count: 2
 used_by:
   - src/harness/harnessRegistry.ts
   - src/harness/index.ts
-doc_hash: 6c177800a6f0
+doc_hash: e07ef29bcc4b
 ---
 
 # `src/harness/adapters/acpHarnessAdapter.ts`
@@ -64,8 +64,8 @@ Universal Agent Client Protocol (ACP v1) driver implementing `IHarnessAdapter` o
 | `AcpHarnessAdapter` | class (implements `IHarnessAdapter`) | `src/harness/harnessRegistry.ts` (`HarnessRegistry.instantiateAdapter()`) |
 | `.constructor` | `(config: ResolvedHarnessConfig, diagnostics: HarnessDiagnosticsChannel)` | *constructed via `AcpHarnessAdapter`* |
 | `.id` | `readonly HarnessId` | *implements `IHarnessAdapter`* |
-| `.displayName` | `readonly string` | *implements `IHarnessAdapter`* |
-| `.protocol` | `readonly prop` | *implements `IHarnessAdapter`* |
+| `.displayName` | `readonly string` | *via `IHarnessAdapter`*: `src/harness/harnessSessionManager.ts` |
+| `.protocol` | `readonly prop` | *via `IHarnessAdapter`*: `src/harness/harnessSessionManager.ts` |
 | `.onEvent` | `(listener: (event: NormalizedHarnessEvent) => void) -> vscode.Disposable` | *via `IHarnessAdapter`*: `src/harness/arenaRunner.ts` (`ArenaRunner.runSingleSide()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.performEnsureSession()`) |
 | `.probe` | `() -> Promise<HarnessProbeResult>` | *via `IHarnessAdapter`*: `src/harness/harnessRegistry.ts` (`HarnessRegistry.discoverAll()`) |
 | `.connect` | `(options: HarnessConnectOptions) -> Promise<HarnessCapabilities>` | *via `IHarnessAdapter`*: `src/harness/arenaRunner.ts` (`ArenaRunner.runSingleSide()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.performEnsureSession()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleTestHarnessConnection()`) |

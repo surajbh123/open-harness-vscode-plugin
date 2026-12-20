@@ -17,6 +17,7 @@ exports:
   - updateAssistantTurnPlan
   - markAssistantTurnThinking
   - finalizeAssistantTurnElement
+  - updateAssistantTurnHeader
   - renderHarnessAuthBanner
 depends_on:
   - src/ui/sidePanel/components/harnessOutput/client/index.ts
@@ -30,7 +31,7 @@ used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/promptInput/client/messages/index.ts
   - src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts
-doc_hash: 879647c08a73
+doc_hash: 8f4c992fe490
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts`
@@ -74,6 +75,7 @@ Builds and incrementally mutates assistant chat turn bubbles (`role === 'assista
 | `updateAssistantTurnPlan` | `(bubbleEl: HTMLElement, steps: ...) -> void` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`updateTurnPlan()`) |
 | `markAssistantTurnThinking` | `(bubbleEl: HTMLElement) -> void` | _entry point / internal_ |
 | `finalizeAssistantTurnElement` | `(bubbleEl, status, finalMessage, errorMessage, state, vscode) -> void` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`completeAssistantTurn()`) |
+| `updateAssistantTurnHeader` | `(bubbleEl: HTMLElement, message: UserMessage, state: ComposerState) -> void` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`updateMessage()`) |
 | `renderHarnessAuthBanner` | `(snapshot: HarnessStateSnapshot, state: ComposerState, vscode: VsCodeWebviewApi) -> HTMLDivElement \| null` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`syncAuthBanner()`) |
 <!-- AUTO:REFS:END -->
 

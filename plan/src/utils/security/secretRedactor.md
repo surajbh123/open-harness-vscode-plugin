@@ -13,18 +13,18 @@ exports:
   - redactSecrets
   - redactPayload
 depends_on: []
-used_by_count: 10
+used_by_count: 11
 used_by:
   - src/harness/adapters/agyStreamJsonAdapter.ts
   - src/harness/adapters/claudeStreamJsonAdapter.ts
   - src/harness/adapters/cursorStreamJsonAdapter.ts
   - src/harness/adapters/gooseStreamJsonAdapter.ts
   - src/harness/adapters/vscodeLmAdapter.ts
+  - src/harness/conversationHistoryTransfer.ts
   - src/harness/harnessDiagnosticsChannel.ts
   - src/harness/harnessSessionManager.ts
   - src/harness/jsonRpcStdioTransport.ts
   - src/stateStore/conversationSerializer.ts
-  - src/ui/sidePanel/sidePanelProvider.ts
 doc_hash: e2394323f632
 ---
 
@@ -42,7 +42,7 @@ Centralizes regex-based secret redaction (`redactSecrets`, `redactPayload`) shar
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
-| `redactSecrets` | `(input: string) -> string` | `src/harness/harnessDiagnosticsChannel.ts` (`HarnessDiagnosticsChannel.debug()`, `HarnessDiagnosticsChannel.error()`, `HarnessDiagnosticsChannel.info()`, `HarnessDiagnosticsChannel.logStderr()`, `HarnessDiagnosticsChannel.trace()`, `HarnessDiagnosticsChannel.warn()`); `src/stateStore/conversationSerializer.ts` (`buildLastMessagePreview()`, `computePrefixHash()`, `formatToolPayloadPreview()`, `sanitizeContextReferenceForDisk()`, `sanitizeMessageForDisk()`, `sanitizeToolCallForDisk()`, +1) |
+| `redactSecrets` | `(input: string) -> string` | `src/harness/conversationHistoryTransfer.ts` (`toHistoryTurnEntry()`); `src/harness/harnessDiagnosticsChannel.ts` (`HarnessDiagnosticsChannel.debug()`, `HarnessDiagnosticsChannel.error()`, `HarnessDiagnosticsChannel.info()`, `HarnessDiagnosticsChannel.logStderr()`, `HarnessDiagnosticsChannel.trace()`, `HarnessDiagnosticsChannel.warn()`); `src/stateStore/conversationSerializer.ts` (`buildLastMessagePreview()`, `computePrefixHash()`, `formatToolPayloadPreview()`, `sanitizeContextReferenceForDisk()`, `sanitizeMessageForDisk()`, `sanitizeToolCallForDisk()`, +1) |
 | `redactPayload` | `(payload: unknown) -> unknown` | `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter.handleStdoutLine()`, `AgyStreamJsonAdapter.sendTurn()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.handleStdoutLine()`, `ClaudeStreamJsonAdapter.writeJsonLine()`); `src/harness/adapters/cursorStreamJsonAdapter.ts` (`CursorStreamJsonAdapter.handleStdoutLine()`, `CursorStreamJsonAdapter.sendTurn()`); `src/harness/adapters/gooseStreamJsonAdapter.ts` (`GooseStreamJsonAdapter.handleStdoutLine()`, `GooseStreamJsonAdapter.sendTurn()`); `src/harness/adapters/vscodeLmAdapter.ts` (`VsCodeLmAdapter.sendTurn()`, `VsCodeLmAdapter.streamResponse()`); `src/harness/harnessDiagnosticsChannel.ts` (`HarnessDiagnosticsChannel.debug()`, `HarnessDiagnosticsChannel.error()`, `HarnessDiagnosticsChannel.info()`, `HarnessDiagnosticsChannel.trace()`, `HarnessDiagnosticsChannel.warn()`); *(+3 more files)* |
 <!-- AUTO:REFS:END -->
 

@@ -33,7 +33,7 @@ exports:
 depends_on: []
 used_by_count: 32
 used_by:
-  - src/harness/crossHarnessHandoff.ts
+  - src/harness/conversationHistoryTransfer.ts
   - src/harness/harnessSessionManager.ts
   - src/harness/harnessTypes.ts
   - src/harness/promptContextTranslator.ts
@@ -73,7 +73,7 @@ Defines the discriminated `ContextReference` data contracts (`folder`, `file`, `
 | `FileContextReference` | interface | `src/harness/promptContextTranslator.ts`, `src/stateStore/context/contextStore.ts` |
 | `LinesContextReference` | interface | `src/harness/promptContextTranslator.ts`, `src/stateStore/context/contextStore.ts`, `src/ui/sidePanel/components/promptInput/client/messages/referenceRowsRenderer.ts` |
 | `ImageContextReference` | interface | `src/stateStore/context/contextStore.ts`, `src/stateStore/conversationSerializer.ts`, `src/stateStore/storage/workspaceStorageService.ts` |
-| `ContextReference` | type | `src/harness/harnessTypes.ts`, `src/harness/promptContextTranslator.ts`, `src/stateStore/context/contextStore.ts`, `src/stateStore/conversationSerializer.ts`, `src/stateStore/messageStore.ts`, `src/stateStore/messageTypes.ts`, `src/stateStore/storage/workspaceStorageService.ts`, `src/ui/sidePanel/components/promptInput/client/contextTray/compactChipsRenderer.ts`, *(+9 more)* |
+| `ContextReference` | type | `src/harness/conversationHistoryTransfer.ts`, `src/harness/harnessTypes.ts`, `src/harness/promptContextTranslator.ts`, `src/stateStore/context/contextStore.ts`, `src/stateStore/conversationSerializer.ts`, `src/stateStore/messageStore.ts`, `src/stateStore/messageTypes.ts`, `src/stateStore/storage/workspaceStorageService.ts`, *(+10 more)* |
 | `ContextSearchCandidate` | interface | `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerController.ts`, `src/ui/sidePanel/components/promptInput/client/mentionPicker/mentionPickerView.ts`, `src/ui/sidePanel/components/promptInput/client/state/composerState.ts`, `src/ui/sidePanel/components/promptInput/config.ts`, `src/ui/sidePanel/context/contextSearchService.ts` |
 | `ContextAttachmentCandidate` | interface | `src/ui/sidePanel/components/promptInput/config.ts`, `src/ui/sidePanel/context/metadataResolver.ts` |
 | `ContextNavigationTarget` | interface | `src/ui/sidePanel/context/contextNavigator.ts` |

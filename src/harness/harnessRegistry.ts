@@ -3,6 +3,7 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { HARNESS_CONFIG } from '../constants';
+import type { WorkspaceStorageService } from '../stateStore/storage';
 import { AcpHarnessAdapter } from './adapters/acpHarnessAdapter';
 import { AgyStreamJsonAdapter } from './adapters/agyStreamJsonAdapter';
 import { ClaudeStreamJsonAdapter } from './adapters/claudeStreamJsonAdapter';
@@ -308,16 +309,19 @@ function mergeHarnessConfig(
 export class HarnessRegistry {
 	private readonly context: vscode.ExtensionContext;
 	private readonly diagnostics: HarnessDiagnosticsChannel;
+	private readonly workspaceStorageService?: WorkspaceStorageService;
 	private resolvedConfigs = new Map<HarnessId, ResolvedHarnessConfig>();
 	private cachedProbes = new Map<HarnessId, HarnessProbeResult>();
 
 	/** Creates a harness registry bound to the extension context and diagnostics channel. */
 	public constructor(
 		context: vscode.ExtensionContext,
-		diagnostics: HarnessDiagnosticsChannel
+		diagnostics: HarnessDiagnosticsChannel,
+		workspaceStorageService?: WorkspaceStorageService
 	) {
 		this.context = context;
 		this.diagnostics = diagnostics;
+		this.workspaceStorageService = workspaceStorageService;
 	}
 
 	/**
@@ -493,7 +497,10 @@ export class HarnessRegistry {
 			case 'agy-stream-json':
 				return new AgyStreamJsonAdapter(config, this.diagnostics);
 			case 'cursor-stream-json':
-				return new CursorStreamJsonAdapter(config, this.diagnostics);
+				return new CursorStreamJsonAdapter(config, this.diagnostics, () => {
+					const rootUri = this.workspaceStorageService?.getStorageRootUri();
+					return rootUri ? path.join(rootUri.fsPath, 'handoffs') : undefined;
+				});
 			case 'goose-stream-json':
 				return new GooseStreamJsonAdapter(config, this.diagnostics);
 			default:

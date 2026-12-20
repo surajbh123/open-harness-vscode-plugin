@@ -1,11 +1,16 @@
 import * as vscode from 'vscode';
 import { HARNESS_CONFIG, LOG_SCOPES } from '../constants';
-import { formatToolPayloadPreview } from '../stateStore/conversationSerializer';
+import {
+	computePrefixHash,
+	formatToolPayloadPreview,
+} from '../stateStore/conversationSerializer';
 import type { ConversationStore } from '../stateStore/conversationStore';
 import type {
 	MessageStore,
 	ToolCallRecord,
 } from '../stateStore/messageStore';
+import { computeWorkspaceRootsHash } from '../stateStore/storage/pathSecurity';
+import type { PersistedHarnessSession } from '../stateStore/storage/storageTypes';
 import { logger } from '../utils/logger/logger';
 import {
 	ArenaRunner,
@@ -13,7 +18,15 @@ import {
 	type ArenaRunOptions,
 	type ArenaRunResult,
 } from './arenaRunner';
-import { buildCrossHarnessHandoffDigest } from './crossHarnessHandoff';
+import {
+	buildConversationHistoryPayload,
+	computeHistoryBudgetTokens,
+	computeHistorySyncPlan,
+	extractSubstantiveMessages,
+	resolveModelContextWindowTokens,
+	verifyPrefixIntegrity,
+	type ConversationHistoryPayload,
+} from './conversationHistoryTransfer';
 import { redactPayload, type HarnessDiagnosticsChannel } from './harnessDiagnosticsChannel';
 import type { HarnessRegistry } from './harnessRegistry';
 import type {
@@ -30,6 +43,12 @@ import type {
 } from './harnessTypes';
 import { extractAdditionalDirectories } from './promptContextTranslator';
 
+/** Optional overrides passed to {@link HarnessSessionManager.ensureSession}. */
+export interface EnsureSessionOptions {
+	requestedModelId?: string;
+	forceFreshSession?: boolean;
+}
+
 /** Live snapshot of an active pooled harness session for a conversation thread. */
 export interface ActiveSessionSnapshot {
 	conversationId: string;
@@ -37,6 +56,34 @@ export interface ActiveSessionSnapshot {
 	externalSessionId: string;
 	capabilities: HarnessCapabilities;
 	sessionInfo: HarnessSessionInfo;
+}
+
+/** Resolves a human-friendly model label from a {@link HarnessSessionInfo} model list. */
+function resolveModelLabelFromSession(
+	sessionInfo: HarnessSessionInfo,
+	modelId?: string
+): string | undefined {
+	if (!modelId) {
+		return undefined;
+	}
+	return sessionInfo.models?.find((m) => m.id === modelId)?.label ?? modelId;
+}
+
+/** Returns true when `sessionId` is a confirmed server/CLI ID rather than a provisional local placeholder. */
+function isConfirmedSessionId(protocol: string, sessionId?: string): boolean {
+	if (!sessionId) {
+		return false;
+	}
+	if (protocol === 'vscode-lm') {
+		return false;
+	}
+	if (protocol === 'claude-stream-json' && sessionId.startsWith('claude-')) {
+		return false;
+	}
+	if (protocol === 'agy-stream-json' && sessionId.startsWith('agy-stream-')) {
+		return false;
+	}
+	return true;
 }
 
 /** Turn-level state tracked while a streaming assistant response is in flight. */
@@ -69,6 +116,13 @@ interface PooledConversationSession {
 	subscription: vscode.Disposable;
 	capabilities: HarnessCapabilities;
 	sessionInfo: HarnessSessionInfo;
+	sessionIdConfirmed: boolean;
+	cwd: string;
+	workspaceRootsHash: string;
+	boundAt: number;
+	syncedUpToMessageId?: string;
+	syncedMessageCount: number;
+	prefixHash?: string;
 	activeTurn?: ActiveTurnContext;
 	deltaBuffer?: PendingDeltaBuffer;
 	idleTimer?: NodeJS.Timeout;
@@ -90,7 +144,6 @@ export class HarnessSessionManager {
 		string,
 		{ targetHarnessId: HarnessId; promise: Promise<ActiveSessionSnapshot> }
 	>();
-	private readonly pendingHandoffs = new Map<string, string>();
 	private readonly eventEmitter = new vscode.EventEmitter<ConversationHarnessEvent>();
 	private readonly arenaRunner: ArenaRunner;
 	private mcpServerProvider?: () => HarnessMcpServerConfig | undefined;
@@ -161,7 +214,8 @@ export class HarnessSessionManager {
 	 */
 	public async ensureSession(
 		conversationId: string,
-		requestedHarnessId?: HarnessId
+		requestedHarnessId?: HarnessId,
+		options?: EnsureSessionOptions
 	): Promise<ActiveSessionSnapshot> {
 		const thread = this.conversationStore.getThread(conversationId);
 		const targetHarnessId =
@@ -177,19 +231,19 @@ export class HarnessSessionManager {
 
 		const inFlight = this.connectingPromises.get(conversationId);
 		if (inFlight) {
-			if (inFlight.targetHarnessId === targetHarnessId) {
+			if (inFlight.targetHarnessId === targetHarnessId && !options?.forceFreshSession) {
 				return inFlight.promise;
 			}
 			await inFlight.promise.catch(() => undefined);
 		}
 
 		const existing = this.pool.get(conversationId);
-		if (existing && existing.harnessId === targetHarnessId) {
+		if (existing && existing.harnessId === targetHarnessId && !options?.forceFreshSession) {
 			this.touchIdleTimer(existing);
 			return this.toSnapshot(existing);
 		}
 
-		const connectPromise = this.performEnsureSession(conversationId, targetHarnessId);
+		const connectPromise = this.performEnsureSession(conversationId, targetHarnessId, options);
 		this.connectingPromises.set(conversationId, {
 			targetHarnessId,
 			promise: connectPromise,
@@ -207,16 +261,16 @@ export class HarnessSessionManager {
 	/** Internal single-flight session creation/resume body for {@link ensureSession}. */
 	private async performEnsureSession(
 		conversationId: string,
-		targetHarnessId: HarnessId
+		targetHarnessId: HarnessId,
+		options?: EnsureSessionOptions
 	): Promise<ActiveSessionSnapshot> {
 		const thread = this.conversationStore.getThread(conversationId);
 		const existing = this.pool.get(conversationId);
-		if (existing && existing.harnessId === targetHarnessId) {
+		if (existing && existing.harnessId === targetHarnessId && !options?.forceFreshSession) {
 			this.touchIdleTimer(existing);
 			return this.toSnapshot(existing);
 		}
 
-		const previousHarnessId = existing?.harnessId ?? (thread?.harnessId as HarnessId | undefined);
 		if (existing) {
 			if (existing.activeTurn) {
 				throw new Error(
@@ -228,33 +282,31 @@ export class HarnessSessionManager {
 
 		await this.evictLruIdleSessionsIfNeeded(conversationId);
 
-		// Synthesize a bounded (~16 KB) cross-harness handoff digest when switching mid-thread.
-		if (
-			previousHarnessId &&
-			previousHarnessId !== targetHarnessId &&
-			thread &&
-			thread.messages.length > 0
-		) {
-			const digest = buildCrossHarnessHandoffDigest({
-				fromHarnessId: previousHarnessId,
-				toHarnessId: targetHarnessId,
-				messages: thread.messages,
-			});
-			if (digest) {
-				this.pendingHandoffs.set(conversationId, digest);
-				this.diagnostics.info(targetHarnessId, 'Prepared cross-harness handoff digest', {
-					conversationId,
-					fromHarnessId: previousHarnessId,
-					digestBytes: Buffer.byteLength(digest, 'utf8'),
-				});
-			}
-		}
-
 		const config = this.registry.getConfig(targetHarnessId);
 		const cwd =
 			config?.cwd ??
 			vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ??
 			process.cwd();
+		const workspaceRootsHash = computeWorkspaceRootsHash(
+			(vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.toString())
+		);
+
+		const persistedRecord = thread?.harnessSessions?.[targetHarnessId];
+		const priorMessages = extractSubstantiveMessages(thread?.messages ?? []);
+
+		const desiredModelId =
+			options?.requestedModelId ??
+			persistedRecord?.lastModelId ??
+			(thread?.harnessId === targetHarnessId ? thread.lastModelId : undefined) ??
+			config?.defaults.model;
+		const desiredModeId =
+			persistedRecord?.lastModeId ??
+			(thread?.harnessId === targetHarnessId ? thread.lastModeId : undefined) ??
+			config?.defaults.mode;
+		const desiredEffortId =
+			persistedRecord?.lastEffortId ??
+			(thread?.harnessId === targetHarnessId ? thread.lastEffortId : undefined) ??
+			config?.defaults.effort;
 
 		const adapter = await this.registry.createAdapter(targetHarnessId);
 		let subscription: vscode.Disposable | undefined;
@@ -269,33 +321,64 @@ export class HarnessSessionManager {
 				? this.mcpServerProvider?.()
 				: undefined;
 			const mcpServers = injectedMcp ? [injectedMcp] : undefined;
-			const canResume =
-				Boolean(thread?.externalSessionId) &&
-				thread?.harnessId === targetHarnessId &&
-				capabilities.sessionResume &&
-				typeof adapter.resumeSession === 'function';
 
-			if (canResume && thread?.externalSessionId && adapter.resumeSession) {
+			// Only resume when sessionId is server-confirmed, workspace roots match,
+			// and the persisted prefix hash matches the exact current conversation.
+			const canResumeUpToDate =
+				!options?.forceFreshSession &&
+				Boolean(persistedRecord?.externalSessionId) &&
+				persistedRecord?.sessionIdConfirmed === true &&
+				persistedRecord.workspaceRootsHash === workspaceRootsHash &&
+				capabilities.sessionResume &&
+				typeof adapter.resumeSession === 'function' &&
+				priorMessages.length > 0 &&
+				persistedRecord.syncedMessageCount === priorMessages.length &&
+				verifyPrefixIntegrity(priorMessages, persistedRecord);
+
+			let resumedWatermark: PersistedHarnessSession | undefined;
+			if (canResumeUpToDate && persistedRecord?.externalSessionId && adapter.resumeSession) {
 				try {
-					sessionInfo = await adapter.resumeSession(thread.externalSessionId, {
+					sessionInfo = await adapter.resumeSession(persistedRecord.externalSessionId, {
 						cwd,
 						mcpServers,
+						...(desiredModelId ? { modelId: desiredModelId } : {}),
+						...(desiredModeId ? { modeId: desiredModeId } : {}),
+						...(desiredEffortId ? { effortId: desiredEffortId } : {}),
 					});
-					this.diagnostics.info(targetHarnessId, 'Resumed persisted session', {
+					resumedWatermark = persistedRecord;
+					this.diagnostics.info(targetHarnessId, 'Resumed persisted session with verified watermark', {
 						conversationId,
 						externalSessionId: sessionInfo.sessionId,
+						syncedMessageCount: persistedRecord.syncedMessageCount,
 					});
 				} catch (resumeError) {
 					this.diagnostics.warn(
 						targetHarnessId,
-						'Failed to resume external session; starting a fresh session instead',
+						'Failed to resume external session; starting fresh session for full history sync',
 						resumeError
 					);
-					sessionInfo = await adapter.startSession({ cwd, mcpServers });
+					sessionInfo = await adapter.startSession({
+						cwd,
+						mcpServers,
+						...(desiredModelId ? { modelId: desiredModelId } : {}),
+						...(desiredModeId ? { modeId: desiredModeId } : {}),
+						...(desiredEffortId ? { effortId: desiredEffortId } : {}),
+					});
 				}
 			} else {
-				sessionInfo = await adapter.startSession({ cwd, mcpServers });
+				sessionInfo = await adapter.startSession({
+					cwd,
+					mcpServers,
+					...(desiredModelId ? { modelId: desiredModelId } : {}),
+					...(desiredModeId ? { modeId: desiredModeId } : {}),
+					...(desiredEffortId ? { effortId: desiredEffortId } : {}),
+				});
 			}
+
+			const now = Date.now();
+			const confirmed =
+				resumedWatermark !== undefined ||
+				isConfirmedSessionId(adapter.protocol, sessionInfo.sessionId);
 
 			const pooled: PooledConversationSession = {
 				conversationId,
@@ -304,7 +387,14 @@ export class HarnessSessionManager {
 				subscription: new vscode.Disposable(() => {}),
 				capabilities,
 				sessionInfo,
-				lastActivityAt: Date.now(),
+				sessionIdConfirmed: confirmed,
+				cwd,
+				workspaceRootsHash,
+				boundAt: resumedWatermark?.boundAt ?? now,
+				syncedUpToMessageId: resumedWatermark?.syncedUpToMessageId,
+				syncedMessageCount: resumedWatermark?.syncedMessageCount ?? 0,
+				prefixHash: resumedWatermark?.prefixHash,
+				lastActivityAt: now,
 			};
 
 			subscription = adapter.onEvent((event) => {
@@ -315,21 +405,48 @@ export class HarnessSessionManager {
 			this.pool.set(conversationId, pooled);
 			this.touchIdleTimer(pooled);
 
+			// Apply desired options if startSession/resumeSession did not already honor them.
+			const modelAllowed =
+				!sessionInfo.models ||
+				sessionInfo.models.length === 0 ||
+				sessionInfo.models.some((m) => m.id === desiredModelId);
+			if (desiredModelId && modelAllowed && pooled.sessionInfo.currentModelId !== desiredModelId) {
+				await adapter
+					.setSessionOption(pooled.sessionInfo.sessionId, 'model', desiredModelId)
+					.catch((err: unknown) => {
+						this.diagnostics.debug(targetHarnessId, 'Initial model option apply skipped', err);
+					});
+			}
+			if (desiredModeId && pooled.sessionInfo.currentModeId !== desiredModeId) {
+				await adapter
+					.setSessionOption(pooled.sessionInfo.sessionId, 'mode', desiredModeId)
+					.catch((err: unknown) => {
+						this.diagnostics.debug(targetHarnessId, 'Initial mode option apply skipped', err);
+					});
+			}
+			if (desiredEffortId && pooled.sessionInfo.currentEffortId !== desiredEffortId) {
+				await adapter
+					.setSessionOption(pooled.sessionInfo.sessionId, 'effort', desiredEffortId)
+					.catch((err: unknown) => {
+						this.diagnostics.debug(targetHarnessId, 'Initial effort option apply skipped', err);
+					});
+			}
+
 			await this.conversationStore.updateThreadMetadata(conversationId, {
 				harnessId: targetHarnessId,
-				externalSessionId: sessionInfo.sessionId,
+				externalSessionId: pooled.sessionInfo.sessionId,
+				...(pooled.sessionInfo.currentModelId
+					? { lastModelId: pooled.sessionInfo.currentModelId }
+					: {}),
+				...(pooled.sessionInfo.currentModeId
+					? { lastModeId: pooled.sessionInfo.currentModeId }
+					: {}),
+				...(pooled.sessionInfo.currentEffortId
+					? { lastEffortId: pooled.sessionInfo.currentEffortId }
+					: {}),
 			});
 
-			// Apply configured default options if present
-			if (config?.defaults.model && sessionInfo.currentModelId !== config.defaults.model) {
-				await adapter.setSessionOption(sessionInfo.sessionId, 'model', config.defaults.model);
-			}
-			if (config?.defaults.mode && sessionInfo.currentModeId !== config.defaults.mode) {
-				await adapter.setSessionOption(sessionInfo.sessionId, 'mode', config.defaults.mode);
-			}
-			if (config?.defaults.effort && sessionInfo.currentEffortId !== config.defaults.effort) {
-				await adapter.setSessionOption(sessionInfo.sessionId, 'effort', config.defaults.effort);
-			}
+			await this.persistPooledWatermark(pooled);
 
 			return this.toSnapshot(pooled);
 		} catch (error) {
@@ -340,8 +457,9 @@ export class HarnessSessionManager {
 	}
 
 	/**
-	 * Sends a user prompt turn to the conversation's active harness session, optionally
-	 * creating and streaming directly into a {@link MessageStore} assistant placeholder.
+	 * Sends a user prompt turn to the conversation's active harness session, computing
+	 * declarative watermark-driven history synchronization so the target model always
+	 * receives the complete prior conversation history whenever needed.
 	 */
 	public async sendPrompt(
 		conversationId: string,
@@ -349,6 +467,7 @@ export class HarnessSessionManager {
 		options?: {
 			harnessId?: HarnessId;
 			messageStore?: MessageStore;
+			userMessageId?: string;
 		}
 	): Promise<{ turnId: string; messageId?: string }> {
 		await this.ensureSession(conversationId, options?.harnessId);
@@ -371,21 +490,71 @@ export class HarnessSessionManager {
 			});
 		}
 
-		// Prepend any pending cross-harness handoff digest on the wire turn without mutating UI history.
-		const pendingDigest = this.pendingHandoffs.get(conversationId);
-		const wireInput: NormalizedTurnInput = pendingDigest
-			? { ...input, text: `${pendingDigest}\n\n${input.text}` }
-			: input;
-		if (pendingDigest) {
-			this.pendingHandoffs.delete(conversationId);
+		// Compute declarative history sync plan from canonical conversation messages
+		// strictly excluding the brand-new user message currently being sent.
+		const excludeIds = options?.userMessageId ? new Set([options.userMessageId]) : undefined;
+		const sourceMessages =
+			options?.messageStore?.getMessages() ??
+			this.conversationStore.getThread(conversationId)?.messages ??
+			[];
+		const priorMessages = extractSubstantiveMessages(sourceMessages, excludeIds);
+
+		const syncPlan = computeHistorySyncPlan({
+			priorMessages,
+			watermark: {
+				externalSessionId: pooled.sessionInfo.sessionId,
+				sessionIdConfirmed: pooled.sessionIdConfirmed,
+				syncedUpToMessageId: pooled.syncedUpToMessageId,
+				syncedMessageCount: pooled.syncedMessageCount,
+				prefixHash: pooled.prefixHash,
+			},
+			isLivePooledSession: true,
+			supportsSessionResume: pooled.capabilities.sessionResume,
+		});
+
+		let historyTransfer: ConversationHistoryPayload | undefined;
+		if (syncPlan.mode !== 'none' && syncPlan.messagesToTransfer.length > 0) {
+			const modelMaxTokens = resolveModelContextWindowTokens(
+				pooled.sessionInfo.currentModelId,
+				pooled.sessionInfo.models
+			);
+			const targetBudgetTokens = computeHistoryBudgetTokens(modelMaxTokens, input.text);
+			const lastAssistant = [...priorMessages]
+				.reverse()
+				.find((msg) => msg.role === 'assistant');
+			historyTransfer = buildConversationHistoryPayload({
+				mode: syncPlan.mode,
+				messages: syncPlan.messagesToTransfer,
+				allPriorMessages: priorMessages,
+				fromHarnessId: lastAssistant?.harnessId,
+				toHarnessId: pooled.harnessId,
+				toModelId: pooled.sessionInfo.currentModelId,
+				targetBudgetTokens,
+			});
+			this.diagnostics.info(pooled.harnessId, 'Prepared complete history transfer payload', {
+				conversationId,
+				mode: historyTransfer.mode,
+				reason: syncPlan.reason,
+				turnsIncluded: historyTransfer.includedTurns.length,
+				omittedTurns: historyTransfer.omittedOlderTurnsCount,
+				compactionTier: historyTransfer.compactionTier,
+				estimatedTokens: historyTransfer.estimatedTokens,
+				targetBudgetTokens: historyTransfer.targetBudgetTokens,
+			});
 		}
+
+		const wireInput: NormalizedTurnInput = historyTransfer
+			? { ...input, historyTransfer }
+			: input;
 
 		logger.info(LOG_SCOPES.HARNESS, `[${pooled.harnessId}] Harness <- sendTurn`, () =>
 			redactPayload({
 				conversationId,
 				sessionId: pooled.sessionInfo.sessionId,
-				hasHandoffDigest: Boolean(pendingDigest),
-				text: wireInput.text,
+				historySyncMode: syncPlan.mode,
+				historyTurns: historyTransfer?.includedTurns.length ?? 0,
+				compactionTier: historyTransfer?.compactionTier,
+				text: input.text,
 				attachedContext: (wireInput.attachedContext ?? []).map((item) => ({
 					id: item.id,
 					kind: item.kind,
@@ -404,11 +573,20 @@ export class HarnessSessionManager {
 		let messageId: string | undefined;
 
 		if (options?.messageStore) {
+			const harnessDisplayName =
+				this.registry.getConfig(pooled.harnessId)?.displayName ??
+				pooled.adapter.displayName;
+			const modelLabel = resolveModelLabelFromSession(
+				pooled.sessionInfo,
+				pooled.sessionInfo.currentModelId
+			);
 			const placeholder = options.messageStore.createAssistantPlaceholder({
 				harnessId: pooled.harnessId,
+				harnessDisplayName,
 				externalSessionId: pooled.sessionInfo.sessionId,
 				turnId,
 				modelId: pooled.sessionInfo.currentModelId,
+				modelLabel,
 			});
 			messageId = placeholder.id;
 		}
@@ -420,6 +598,23 @@ export class HarnessSessionManager {
 			toolCalls: new Map(),
 			startedAt: turnStartedAt,
 		};
+
+		if (historyTransfer) {
+			this.eventEmitter.fire({
+				conversationId,
+				event: {
+					type: 'history.transferred',
+					harnessId: pooled.harnessId,
+					sessionId: pooled.sessionInfo.sessionId,
+					turnId,
+					mode: historyTransfer.mode,
+					turnCount: historyTransfer.includedTurns.length,
+					compactionTier: historyTransfer.compactionTier,
+					compactionTierIndex: historyTransfer.compactionTierIndex,
+					targetBudgetTokens: historyTransfer.targetBudgetTokens,
+				},
+			});
+		}
 
 		return { turnId, messageId };
 	}
@@ -454,7 +649,11 @@ export class HarnessSessionManager {
 		await pooled.adapter.resolveInteraction(requestId, resolution);
 	}
 
-	/** Updates a dynamic session option (`model`, `mode`, `effort`) on the active harness. */
+	/**
+	 * Updates a dynamic session option (`model`, `mode`, `effort`) on the active harness.
+	 * Falls back to respawning the session with the requested model when the adapter does
+	 * not support live model switching or rejects the option change.
+	 */
 	public async setSessionOption(
 		conversationId: string,
 		key: 'model' | 'mode' | 'effort' | string,
@@ -464,6 +663,11 @@ export class HarnessSessionManager {
 		if (!pooled) {
 			throw new Error(`No active harness session for conversation "${conversationId}".`);
 		}
+		if (pooled.activeTurn) {
+			throw new Error(
+				'Cannot change harness options while a turn is in progress. Cancel or wait for the active turn first.'
+			);
+		}
 		this.touchIdleTimer(pooled);
 		logger.debug(LOG_SCOPES.HARNESS, `[${pooled.harnessId}] Harness <- setSessionOption`, () => ({
 			conversationId,
@@ -471,7 +675,37 @@ export class HarnessSessionManager {
 			key,
 			value,
 		}));
-		await pooled.adapter.setSessionOption(pooled.sessionInfo.sessionId, key, value);
+
+		if (key === 'model' && typeof value === 'string') {
+			if (pooled.capabilities.liveModelSwitch) {
+				try {
+					await pooled.adapter.setSessionOption(pooled.sessionInfo.sessionId, key, value);
+				} catch (error) {
+					this.diagnostics.warn(
+						pooled.harnessId,
+						'Live model switch failed; respawning session with requested model',
+						error
+					);
+					await this.ensureSession(conversationId, pooled.harnessId, {
+						requestedModelId: value,
+						forceFreshSession: true,
+					});
+					return;
+				}
+			} else {
+				await pooled.adapter.setSessionOption(pooled.sessionInfo.sessionId, key, value);
+				// Flag-based adapters respawn with new CLI flags; reset watermark if session cannot resume cleanly.
+				if (!pooled.sessionIdConfirmed || pooled.adapter.protocol === 'agy-stream-json') {
+					pooled.syncedUpToMessageId = undefined;
+					pooled.syncedMessageCount = 0;
+					pooled.prefixHash = undefined;
+				}
+			}
+		} else {
+			await pooled.adapter.setSessionOption(pooled.sessionInfo.sessionId, key, value);
+		}
+
+		await this.persistPooledWatermark(pooled);
 	}
 
 	/**
@@ -537,7 +771,6 @@ export class HarnessSessionManager {
 				.then(() => this.arenaRunner.dispose())
 				.catch(() => undefined)
 		);
-		this.pendingHandoffs.clear();
 	}
 
 	/**
@@ -571,7 +804,6 @@ export class HarnessSessionManager {
 		reason: 'shutdown' | 'idle' | 'switch' | 'delete' = 'switch',
 		options?: { suppressEvents?: boolean }
 	): Promise<void> {
-		this.pendingHandoffs.delete(conversationId);
 		const pooled = this.pool.get(conversationId);
 		if (!pooled) {
 			return;
@@ -751,7 +983,44 @@ export class HarnessSessionManager {
 		this.touchIdleTimer(pooled);
 
 		if (event.type === 'session.ready') {
+			const prevSessionId = pooled.sessionInfo.sessionId;
+			const prevModelId = pooled.sessionInfo.currentModelId;
 			pooled.sessionInfo = event.session;
+
+			const nowConfirmed = isConfirmedSessionId(
+				pooled.adapter.protocol,
+				event.session.sessionId
+			);
+			const sessionChanged =
+				event.session.sessionId !== prevSessionId ||
+				(nowConfirmed && !pooled.sessionIdConfirmed);
+			if (nowConfirmed) {
+				pooled.sessionIdConfirmed = true;
+			}
+			if (sessionChanged) {
+				void this.persistPooledWatermark(pooled);
+			}
+
+			// Refine active streaming placeholder attribution when init resolves a model alias.
+			if (
+				pooled.activeTurn?.messageStore &&
+				pooled.activeTurn.messageId &&
+				event.session.currentModelId &&
+				event.session.currentModelId !== prevModelId
+			) {
+				const modelLabel = resolveModelLabelFromSession(
+					event.session,
+					event.session.currentModelId
+				);
+				pooled.activeTurn.messageStore.updateMessageTurnState(
+					pooled.activeTurn.messageId,
+					{
+						modelId: event.session.currentModelId,
+						...(modelLabel ? { modelLabel } : {}),
+					}
+				);
+			}
+
 			logger.debug(LOG_SCOPES.HARNESS, `[${pooled.harnessId}] Harness -> session.ready`, () =>
 				redactPayload(event.session)
 			);
@@ -930,6 +1199,25 @@ export class HarnessSessionManager {
 					usage: finalizedMessage?.usage,
 				})
 			);
+			// Transactionally advance watermark only after a successful or partial-cancelled turn.
+			const shouldAdvanceWatermark =
+				event.status === 'success' ||
+				(event.status === 'cancelled' &&
+					Boolean(finalizedMessage?.text.trim() || finalizedMessage?.toolCalls?.length));
+			if (shouldAdvanceWatermark) {
+				const allMsgs =
+					activeTurn?.messageStore?.getMessages() ??
+					this.conversationStore.getThread(pooled.conversationId)?.messages ??
+					[];
+				const substantive = extractSubstantiveMessages(allMsgs);
+				const lastMsg = finalizedMessage ?? substantive[substantive.length - 1];
+				if (lastMsg && substantive.length > 0) {
+					pooled.syncedUpToMessageId = lastMsg.id;
+					pooled.syncedMessageCount = substantive.length;
+					pooled.prefixHash = computePrefixHash(substantive, lastMsg.id);
+					void this.persistPooledWatermark(pooled);
+				}
+			}
 			pooled.activeTurn = undefined;
 		} else {
 			logger.debug(LOG_SCOPES.HARNESS, `[${pooled.harnessId}] Harness -> ${event.type}`, () =>
@@ -1074,6 +1362,39 @@ export class HarnessSessionManager {
 					delta: buffer.textDelta,
 				},
 			});
+		}
+	}
+
+	/** Persists the current session binding and history synchronization watermark to `ConversationStore`. */
+	private async persistPooledWatermark(pooled: PooledConversationSession): Promise<void> {
+		const record: PersistedHarnessSession = {
+			harnessId: pooled.harnessId,
+			externalSessionId: pooled.sessionInfo.sessionId,
+			sessionIdConfirmed: pooled.sessionIdConfirmed,
+			workspaceRootsHash: pooled.workspaceRootsHash,
+			cwd: pooled.cwd,
+			...(pooled.syncedUpToMessageId ? { syncedUpToMessageId: pooled.syncedUpToMessageId } : {}),
+			syncedMessageCount: pooled.syncedMessageCount,
+			...(pooled.prefixHash ? { prefixHash: pooled.prefixHash } : {}),
+			...(pooled.sessionInfo.currentModelId
+				? { lastModelId: pooled.sessionInfo.currentModelId }
+				: {}),
+			...(pooled.sessionInfo.currentModeId
+				? { lastModeId: pooled.sessionInfo.currentModeId }
+				: {}),
+			...(pooled.sessionInfo.currentEffortId
+				? { lastEffortId: pooled.sessionInfo.currentEffortId }
+				: {}),
+			boundAt: pooled.boundAt,
+			updatedAt: Date.now(),
+		};
+		try {
+			await this.conversationStore.updateHarnessSessionWatermark(
+				pooled.conversationId,
+				record
+			);
+		} catch (error) {
+			this.diagnostics.debug(pooled.harnessId, 'Failed to persist session watermark', error);
 		}
 	}
 

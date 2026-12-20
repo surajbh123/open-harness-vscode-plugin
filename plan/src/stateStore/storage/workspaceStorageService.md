@@ -20,9 +20,10 @@ depends_on:
 type_depends_on:
   - src/stateStore/context/contextTypes.ts
   - src/stateStore/storage/storageTypes.ts
-used_by_count: 6
+used_by_count: 7
 used_by:
   - src/extension.ts
+  - src/harness/harnessRegistry.ts
   - src/stateStore/storage/index.ts
   - src/ui/sidePanel/context/contextMessageHandler.ts
   - src/ui/sidePanel/harnessMessageHandler.ts
@@ -53,12 +54,12 @@ Owns Zolari's workspace-scoped disk storage root, isolating single-folder, multi
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
-| `WorkspaceStorageService` | class (implements `vscode.Disposable`) | `src/extension.ts` (`activate()`, `module`); `src/ui/sidePanel/context/contextMessageHandler.ts`; `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.hydrateContextRefsForWebview()`, `module`); `src/ui/sidePanel/index.ts`; `src/ui/sidePanel/sidePanelProvider.ts` (`module`, `ZolariSidePanelProvider`) |
+| `WorkspaceStorageService` | class (implements `vscode.Disposable`) | `src/extension.ts` (`activate()`, `module`); `src/harness/harnessRegistry.ts` (`HarnessRegistry`, `HarnessRegistry.constructor()`); `src/ui/sidePanel/context/contextMessageHandler.ts`; `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.hydrateContextRefsForWebview()`, `module`); `src/ui/sidePanel/index.ts`; `src/ui/sidePanel/sidePanelProvider.ts` (`module`, `ZolariSidePanelProvider`) |
 | `.constructor` | `(context: vscode.ExtensionContext)` | *constructed via `WorkspaceStorageService`* |
 | `.onDidChangeState` | `readonly vscode.Event<WorkspaceStorageSnapshot>` | _internal / unused_ |
 | `.initialize` | `() -> Promise<WorkspaceStorageSnapshot>` | `src/extension.ts` (`activate()`) |
 | `.getSnapshot` | `() -> WorkspaceStorageSnapshot` | _internal / unused_ |
-| `.getStorageRootUri` | `() -> vscode.Uri \| undefined` | _internal / unused_ |
+| `.getStorageRootUri` | `() -> vscode.Uri \| undefined` | `src/harness/harnessRegistry.ts` (`HarnessRegistry.instantiateAdapter()`) |
 | `.getConversationsDirUri` | `() -> vscode.Uri \| undefined` | _internal / unused_ |
 | `.getConversationsIndexUri` | `() -> vscode.Uri \| undefined` | _internal / unused_ |
 | `.getConversationsIndexLockUri` | `() -> vscode.Uri \| undefined` | _internal / unused_ |

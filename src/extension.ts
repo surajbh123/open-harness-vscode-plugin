@@ -63,7 +63,11 @@ export function activate(context: vscode.ExtensionContext) {
 	const conversationStore = new ConversationStore(context, workspaceStorageService);
 	activeBookmarkStore = bookmarkStore;
 	activeConversationStore = conversationStore;
-	const harnessRegistry = new HarnessRegistry(context, harnessDiagnostics);
+	const harnessRegistry = new HarnessRegistry(
+		context,
+		harnessDiagnostics,
+		workspaceStorageService
+	);
 	const harnessSessionManager = new HarnessSessionManager(
 		harnessRegistry,
 		conversationStore,

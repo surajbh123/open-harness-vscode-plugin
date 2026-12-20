@@ -45,6 +45,7 @@ export interface HarnessOptionChoiceView {
 	id: string;
 	label: string;
 	description?: string;
+	maxInputTokens?: number;
 }
 
 /** Authentication method offered by a harness when login is required. */
@@ -121,6 +122,14 @@ export interface TurnUsageSnapshot {
 	contextWindowSize?: number;
 }
 
+/** Queued mid-turn harness or model switch waiting for the active turn to finish. */
+export interface QueuedSwitchView {
+	harnessId?: string;
+	harnessDisplayName?: string;
+	modelId?: string;
+	modelLabel?: string;
+}
+
 /** Full harness state snapshot pushed to the webview via `syncHarnessState`. */
 export interface HarnessStateSnapshot {
 	conversationId?: string;
@@ -143,6 +152,9 @@ export interface HarnessStateSnapshot {
 		turnId: string;
 		harnessId: string;
 	};
+	queuedSwitch?: QueuedSwitchView;
+	previousHarnessId?: string;
+	previousHarnessDisplayName?: string;
 	contextWindow?: { used: number; size: number };
 	isRefreshingHarnesses?: boolean;
 }
@@ -244,6 +256,15 @@ export type WebviewToExtensionMessage =
 			type: 'selectHarness';
 			conversationId?: string;
 			harnessId: string;
+			forceCancelActiveTurn?: boolean;
+	  }
+	| {
+			type: 'cancelQueuedSwitch';
+			conversationId?: string;
+	  }
+	| {
+			type: 'revertFailedHarnessSwitch';
+			conversationId?: string;
 	  }
 	| {
 			type: 'testHarnessConnection';
@@ -257,6 +278,7 @@ export type WebviewToExtensionMessage =
 			conversationId?: string;
 			key: 'model' | 'mode' | 'effort' | string;
 			value: string | boolean;
+			forceCancelActiveTurn?: boolean;
 	  }
 	| {
 			type: 'cancelActiveTurn';
@@ -352,6 +374,18 @@ export type ExtensionToWebviewMessage =
 			conversationId?: string;
 			switchGeneration?: number;
 			message: UserMessage;
+	  }
+	| {
+			type: 'messageUpdated';
+			conversationId?: string;
+			switchGeneration?: number;
+			message: UserMessage;
+	  }
+	| {
+			type: 'messageRemoved';
+			conversationId?: string;
+			switchGeneration?: number;
+			messageId: string;
 	  }
 	| { type: 'updateConfig'; config: PromptInputConfig }
 	| {

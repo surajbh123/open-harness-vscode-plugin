@@ -27,7 +27,7 @@ used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/promptInput/client.ts
   - src/ui/sidePanel/components/promptInput/client/messages/index.ts
-doc_hash: b7b26bb14d1c
+doc_hash: 422a56688dcc
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`
@@ -68,7 +68,7 @@ Owns all `#message-list` DOM lifecycle operations in the side-panel webview — 
 - **Internal runtime dependencies:**
   - `src/stateStore/context/contextTypes.ts` — `formatLineRange`, `getFileBaseName`
   - `src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts` — `renderAgentQuestionCard`, `renderToolApprovalCard`
-  - `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts` — `appendAssistantTurnTextDelta`, `appendAssistantTurnThoughtDelta`, `finalizeAssistantTurnElement`, `renderAssistantTurnElement`, `renderHarnessAuthBanner`, `updateAssistantTurnPlan`, `updateAssistantTurnUsage`
+  - `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts` — `appendAssistantTurnTextDelta`, `appendAssistantTurnThoughtDelta`, `finalizeAssistantTurnElement`, `renderAssistantTurnElement`, `renderHarnessAuthBanner`, `updateAssistantTurnHeader`, `updateAssistantTurnPlan`, `updateAssistantTurnUsage`
   - `src/ui/sidePanel/components/promptInput/client/messages/inlineRefsRenderer.ts` — `renderMessageTextWithInlineRefs`
   - `src/ui/sidePanel/components/promptInput/client/messages/referenceRowsRenderer.ts` — `renderQuickActionRows`, `renderUserContextRows`
   - `src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts` — `upsertToolCallCard`

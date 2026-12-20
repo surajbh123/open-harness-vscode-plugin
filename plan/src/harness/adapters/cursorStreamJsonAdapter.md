@@ -22,7 +22,7 @@ used_by_count: 2
 used_by:
   - src/harness/harnessRegistry.ts
   - src/harness/index.ts
-doc_hash: 0c49ce0ac772
+doc_hash: ea274f7986ab
 ---
 
 # `src/harness/adapters/cursorStreamJsonAdapter.ts`
@@ -49,7 +49,7 @@ Optional Cursor Agent CLI NDJSON adapter (`cursor-agent -p --output-format strea
 - `CursorStreamJsonAdapter.startSession(config)`: Resets `sessionInfo` (`sessionId: ''`, optional `currentModelId`) and emits `session.ready`.
 - `CursorStreamJsonAdapter.resumeSession(sessionId, config)`: Stores `sessionId` so subsequent `sendTurn()` calls pass `--resume <sessionId>`, and emits `session.ready`.
 - `CursorStreamJsonAdapter.setSessionOption(_sessionId, key, value)`: Updates `currentModelId` when `key === 'model'` (used as `--model <id>` on subsequent turns) and emits `session.ready`.
-- `CursorStreamJsonAdapter.sendTurn(sessionId, input)`: Kills any prior child, wraps prompt/context via `translateToXmlEnvelope()`, resolves `cursor-agent`, builds argv (`-p --output-format stream-json` or `config.args`, plus `--resume <id>`, `--model <id>`, and final positional `textPayload`), spawns with `stdio: ['ignore', 'pipe', 'pipe']`, emits `turn.started`, and streams NDJSON lines.
+- `CursorStreamJsonAdapter.sendTurn(sessionId, input)`: Kills any prior child, wraps prompt/context via `translateToXmlEnvelope()` (prepending `input.historyTransfer.xmlEnvelope` when present), and enforces Windows argv safety (`<= 16 KB` inline positional arg; `> 16 KB` writes a redacted `<8hex>.xml` file inside `<storageRoot>/handoffs/` with 1-hour stale GC and cleanup on exit/dispose, or falls back to `stdin` piping when no disk root is available). Resolves `cursor-agent`, emits `turn.started`, and streams NDJSON lines.
 - `CursorStreamJsonAdapter.cancelTurn()` / `resolveInteraction()` / `dispose()`: `cancelTurn` sends `SIGINT`; `resolveInteraction` is a no-op; `dispose` kills active child and disposes emitter.
 - **Inbound NDJSON parsing (`handleStdoutLine`):**
   - `system` (`subtype: 'init'`): Captures `session_id` / `chat_id` into `sessionInfo.sessionId` and emits `session.ready`.
@@ -61,10 +61,10 @@ Optional Cursor Agent CLI NDJSON adapter (`cursor-agent -p --output-format strea
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `CursorStreamJsonAdapter` | class (implements `IHarnessAdapter`) | `src/harness/harnessRegistry.ts` (`HarnessRegistry.instantiateAdapter()`) |
-| `.constructor` | `(config: ResolvedHarnessConfig, diagnostics: HarnessDiagnosticsChannel)` | *constructed via `CursorStreamJsonAdapter`* |
+| `.constructor` | `(config, diagnostics, handoffDirProvider?)` | *constructed via `CursorStreamJsonAdapter`* |
 | `.id` | `readonly HarnessId` | *implements `IHarnessAdapter`* |
-| `.displayName` | `readonly string` | *implements `IHarnessAdapter`* |
-| `.protocol` | `readonly HarnessProtocol` | *implements `IHarnessAdapter`* |
+| `.displayName` | `readonly string` | *via `IHarnessAdapter`*: `src/harness/harnessSessionManager.ts` |
+| `.protocol` | `readonly HarnessProtocol` | *via `IHarnessAdapter`*: `src/harness/harnessSessionManager.ts` |
 | `.onEvent` | `(listener: (event: NormalizedHarnessEvent) => void) -> vscode.Disposable` | *via `IHarnessAdapter`*: `src/harness/arenaRunner.ts` (`ArenaRunner.runSingleSide()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.performEnsureSession()`) |
 | `.probe` | `() -> Promise<HarnessProbeResult>` | *via `IHarnessAdapter`*: `src/harness/harnessRegistry.ts` (`HarnessRegistry.discoverAll()`) |
 | `.connect` | `(options: HarnessConnectOptions) -> Promise<HarnessCapabilities>` | *via `IHarnessAdapter`*: `src/harness/arenaRunner.ts` (`ArenaRunner.runSingleSide()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.performEnsureSession()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleTestHarnessConnection()`) |
@@ -86,7 +86,7 @@ Optional Cursor Agent CLI NDJSON adapter (`cursor-agent -p --output-format strea
   - `src/harness/harnessTypes.ts` — `ApprovalResolution`, `createDefaultHarnessCapabilities`, `HarnessCapabilities`, `HarnessConnectOptions`, `HarnessId`, `HarnessProbeResult`, `HarnessProtocol`, `HarnessSessionConfig` *(+6 more)*
   - `src/harness/promptContextTranslator.ts` — `translateToXmlEnvelope`
   - `src/utils/logger/logger.ts` — `logger`
-- **External packages:** `child_process`, `crypto`, `string_decoder`, `vscode`
+- **External packages:** `child_process`, `crypto`, `fs/promises`, `path`, `string_decoder`, `vscode`
 <!-- AUTO:DEPS:END -->
 
 - **VS Code APIs & Contributions:** `vscode.EventEmitter`.

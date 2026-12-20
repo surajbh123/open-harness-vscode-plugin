@@ -125,6 +125,7 @@ export class VsCodeLmAdapter implements IHarnessAdapter {
 			streamingText: true,
 			midTurnCancel: true,
 			dynamicModels: this.availableModels.length > 0,
+			liveModelSwitch: this.availableModels.length > 0,
 			contextWindowUsage: true,
 		});
 	}
@@ -178,15 +179,22 @@ export class VsCodeLmAdapter implements IHarnessAdapter {
 	): Promise<{ turnId: string }> {
 		const model = this.resolveActiveModel();
 		const turnId = `vslm-turn-${crypto.randomUUID()}`;
-		const promptText = await translateToXmlEnvelope(input);
+		const rawPromptText = await translateToXmlEnvelope(input);
+		const promptText = rawPromptText.trim().length > 0 ? rawPromptText : '[Attachment only]';
 
-		this.history.push(vscode.LanguageModelChatMessage.User(promptText));
+		if (input.historyTransfer) {
+			this.hydrateHistoryFromTransfer(input.historyTransfer, model.id);
+		}
+
+		const userMsg = vscode.LanguageModelChatMessage.User(promptText);
+		this.pushHistoryMessage(userMsg);
 		logger.debug(LOG_SCOPES.HARNESS, `[${this.id}] Wire -> sendRequest`, () =>
 			redactPayload({
 				sessionId,
 				turnId,
 				modelId: model.id,
 				historyLength: this.history.length,
+				hasHistoryTransfer: Boolean(input.historyTransfer),
 				promptText,
 			})
 		);
@@ -201,7 +209,7 @@ export class VsCodeLmAdapter implements IHarnessAdapter {
 			turnId,
 		});
 
-		void this.streamResponse(model, sessionId, turnId, promptText, cts);
+		void this.streamResponse(model, sessionId, turnId, userMsg, cts);
 
 		return { turnId };
 	}
@@ -237,7 +245,7 @@ export class VsCodeLmAdapter implements IHarnessAdapter {
 		model: vscode.LanguageModelChat,
 		sessionId: string,
 		turnId: string,
-		promptText: string,
+		pushedUserMsg: vscode.LanguageModelChatMessage,
 		cts: vscode.CancellationTokenSource
 	): Promise<void> {
 		let fullText = '';
@@ -270,7 +278,9 @@ export class VsCodeLmAdapter implements IHarnessAdapter {
 
 			if (cts.token.isCancellationRequested) {
 				if (fullText.length > 0) {
-					this.history.push(vscode.LanguageModelChatMessage.Assistant(fullText));
+					this.pushHistoryMessage(vscode.LanguageModelChatMessage.Assistant(fullText));
+				} else {
+					this.popTrailingMessage(pushedUserMsg);
 				}
 				this.eventEmitter.fire({
 					type: 'turn.completed',
@@ -283,9 +293,9 @@ export class VsCodeLmAdapter implements IHarnessAdapter {
 				return;
 			}
 
-			this.history.push(vscode.LanguageModelChatMessage.Assistant(fullText));
+			const inputTokens = await this.countHistoryTokens(model, this.history);
+			this.pushHistoryMessage(vscode.LanguageModelChatMessage.Assistant(fullText));
 
-			const inputTokens = await this.safeCountTokens(model, promptText);
 			const outputTokens = await this.safeCountTokens(model, fullText);
 			const maxTokens = model.maxInputTokens;
 			this.eventEmitter.fire({
@@ -319,6 +329,9 @@ export class VsCodeLmAdapter implements IHarnessAdapter {
 				finalText: fullText,
 			});
 		} catch (error) {
+			if (fullText.length === 0) {
+				this.popTrailingMessage(pushedUserMsg);
+			}
 			const cancelled =
 				cts.token.isCancellationRequested || error instanceof vscode.CancellationError;
 			this.eventEmitter.fire({
@@ -340,6 +353,136 @@ export class VsCodeLmAdapter implements IHarnessAdapter {
 			}
 			cts.dispose();
 		}
+	}
+
+	/**
+	 * Rebuilds `this.history` as strictly alternating `User` / `Assistant` messages from a
+	 * {@link NormalizedTurnInput.historyTransfer} payload, annotating assistant turns authored
+	 * by other models or harnesses so the target `vscode.lm` model has full attribution.
+	 */
+	private hydrateHistoryFromTransfer(
+		transfer: NonNullable<NormalizedTurnInput['historyTransfer']>,
+		targetModelId: string
+	): void {
+		this.history.length = 0;
+
+		const preambleParts: string[] = [];
+		if (transfer.activePlan.length > 0) {
+			const steps = transfer.activePlan
+				.map((step) => `- [${step.status}] ${step.title}`)
+				.join('\n');
+			preambleParts.push(`Active plan:\n${steps}`);
+		}
+		if (transfer.referencedArtifacts.length > 0) {
+			preambleParts.push(`Referenced workspace artifacts:\n${transfer.referencedArtifacts.join(', ')}`);
+		}
+		if (transfer.olderTurnsSummary) {
+			preambleParts.push(
+				`Earlier conversation summary (${transfer.omittedOlderTurnsCount} omitted turns):\n${transfer.olderTurnsSummary}`
+			);
+		}
+		if (preambleParts.length > 0) {
+			this.pushHistoryMessage(
+				vscode.LanguageModelChatMessage.User(
+					`[Conversation context preamble]\n${preambleParts.join('\n\n')}`
+				)
+			);
+		}
+
+		for (const turn of transfer.includedTurns) {
+			if (turn.role === 'user') {
+				const parts: string[] = [];
+				if (turn.attachedContextSummary && turn.attachedContextSummary.length > 0) {
+					parts.push(`[Attached context: ${turn.attachedContextSummary.join(', ')}]`);
+				}
+				if (turn.attachedLineSnippets && turn.attachedLineSnippets.length > 0) {
+					for (const snip of turn.attachedLineSnippets) {
+						parts.push(
+							`\`\`\`${snip.languageId ?? ''} (${snip.relativePath}:L${snip.startLine}-${snip.endLine})\n${snip.code}\n\`\`\``
+						);
+					}
+				}
+				if (turn.text) {
+					parts.push(turn.text);
+				}
+				const body = parts.join('\n\n').trim() || '[Attachment only]';
+				this.pushHistoryMessage(vscode.LanguageModelChatMessage.User(body));
+			} else {
+				const parts: string[] = [];
+				const fromDifferentSource =
+					(turn.harnessId && turn.harnessId !== this.id) ||
+					(turn.modelId && turn.modelId !== targetModelId);
+				if (fromDifferentSource) {
+					const harnessName = turn.harnessDisplayName ?? turn.harnessId ?? 'another harness';
+					const modelName = turn.modelLabel ?? turn.modelId;
+					parts.push(
+						modelName
+							? `[Generated by ${harnessName} · ${modelName}]`
+							: `[Generated by ${harnessName}]`
+					);
+				}
+				if (turn.text) {
+					parts.push(turn.text);
+				}
+				if (turn.toolSummaries && turn.toolSummaries.length > 0) {
+					const toolLines = turn.toolSummaries
+						.map((t) => `- [${t.kind}/${t.status}] ${t.title}`)
+						.join('\n');
+					parts.push(`[Tools executed]\n${toolLines}`);
+				}
+				const body = parts.join('\n\n').trim();
+				if (body) {
+					this.pushHistoryMessage(vscode.LanguageModelChatMessage.Assistant(body));
+				}
+			}
+		}
+	}
+
+	/** Appends a message to `this.history`, merging consecutive same-role messages for strict providers. */
+	private pushHistoryMessage(msg: vscode.LanguageModelChatMessage): void {
+		const last = this.history[this.history.length - 1];
+		if (last && last.role === msg.role) {
+			const prevText = this.extractMessageText(last);
+			const nextText = this.extractMessageText(msg);
+			const merged = prevText && nextText ? `${prevText}\n\n---\n\n${nextText}` : prevText || nextText;
+			this.history[this.history.length - 1] =
+				msg.role === vscode.LanguageModelChatMessageRole.User
+					? vscode.LanguageModelChatMessage.User(merged)
+					: vscode.LanguageModelChatMessage.Assistant(merged);
+			return;
+		}
+		this.history.push(msg);
+	}
+
+	/** Removes the trailing history message if it matches `target` (used on failed/zero-output sends). */
+	private popTrailingMessage(target: vscode.LanguageModelChatMessage): void {
+		if (this.history.length > 0 && this.history[this.history.length - 1] === target) {
+			this.history.pop();
+		}
+	}
+
+	/** Extracts plain text content from a `vscode.LanguageModelChatMessage`. */
+	private extractMessageText(msg: vscode.LanguageModelChatMessage): string {
+		const parts: string[] = [];
+		for (const part of msg.content) {
+			if (part instanceof vscode.LanguageModelTextPart) {
+				parts.push(part.value);
+			}
+		}
+		return parts.join('');
+	}
+
+	/** Counts tokens across the full in-memory history array for accurate context-window telemetry. */
+	private async countHistoryTokens(
+		model: vscode.LanguageModelChat,
+		messages: readonly vscode.LanguageModelChatMessage[]
+	): Promise<number> {
+		let total = 0;
+		for (const msg of messages) {
+			const text = this.extractMessageText(msg);
+			total += (await this.safeCountTokens(model, text)) + 8;
+		}
+		return total;
 	}
 
 	/** Counts tokens via the VS Code LM model API with a safe 4-chars-per-token fallback. */
@@ -378,6 +521,9 @@ export class VsCodeLmAdapter implements IHarnessAdapter {
 			id: model.id,
 			label: model.name || model.id,
 			description: `${model.vendor} · ${model.family}`,
+			...(typeof model.maxInputTokens === 'number' && model.maxInputTokens > 0
+				? { maxInputTokens: model.maxInputTokens }
+				: {}),
 		}));
 		return {
 			sessionId: this.sessionId ?? 'vscode-lm',

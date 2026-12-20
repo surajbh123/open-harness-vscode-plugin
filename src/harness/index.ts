@@ -29,7 +29,10 @@ export {
 } from './harnessDiagnosticsChannel';
 export { HarnessRegistry } from './harnessRegistry';
 export { HarnessSessionManager } from './harnessSessionManager';
-export type { ActiveSessionSnapshot } from './harnessSessionManager';
+export type {
+	ActiveSessionSnapshot,
+	EnsureSessionOptions,
+} from './harnessSessionManager';
 export { createDefaultHarnessCapabilities } from './harnessTypes';
 export type {
 	AgentQuestionItem,
@@ -75,6 +78,32 @@ export type {
 	ArenaSide,
 	ArenaSideResult,
 } from './arenaRunner';
+export {
+	buildConversationHistoryPayload,
+	compactionTierToIndex,
+	computeHistoryBudgetTokens,
+	computeHistorySyncPlan,
+	estimateTextTokens,
+	extractSubstantiveMessages,
+	generateCollisionSafeNonce,
+	resolveModelContextWindowTokens,
+	verifyPrefixIntegrity,
+} from './conversationHistoryTransfer';
+export type {
+	BuildConversationHistoryInput,
+	ConversationHistoryPayload,
+	HistoryAttachedImageRef,
+	HistoryAttachedLineSnippet,
+	HistoryCompactionTier,
+	HistoryCompactionTierIndex,
+	HistorySyncMode,
+	HistorySyncPlan,
+	HistorySyncPlanInput,
+	HistoryToolSummary,
+	HistoryTurnEntry,
+	ModelContextWindowCandidate,
+	SessionWatermarkState,
+} from './conversationHistoryTransfer';
 export {
 	MAX_HANDOFF_DIGEST_BYTES,
 	buildCrossHarnessHandoffDigest,

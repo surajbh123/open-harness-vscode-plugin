@@ -77,6 +77,10 @@ export class ClaudeStreamJsonAdapter implements IHarnessAdapter {
 		currentModeId: 'default',
 	};
 	private readonly pendingControlRequests = new Set<string>();
+	private readonly pendingOutboundControlRequests = new Map<
+		string,
+		{ resolve: () => void; reject: (error: Error) => void; timer: NodeJS.Timeout }
+	>();
 
 	/** Creates a native Claude Code `stream-json` adapter for the given resolved config. */
 	public constructor(config: ResolvedHarnessConfig, diagnostics: HarnessDiagnosticsChannel) {
@@ -128,6 +132,7 @@ export class ClaudeStreamJsonAdapter implements IHarnessAdapter {
 			sessionResume: true,
 			sessionFork: true,
 			dynamicModels: true,
+			liveModelSwitch: true,
 			dynamicModes: true,
 			dynamicSlashCommands: true,
 			imageInput: true,
@@ -171,11 +176,11 @@ export class ClaudeStreamJsonAdapter implements IHarnessAdapter {
 			return;
 		}
 		if (key === 'model') {
+			const requestId = `ctrl-${crypto.randomUUID()}`;
 			this.sessionInfo = { ...this.sessionInfo, currentModelId: value };
-			this.writeJsonLine({
-				type: 'control_request',
-				request_id: `ctrl-${crypto.randomUUID()}`,
-				request: { subtype: 'set_model', model: value },
+			await this.sendOutboundControlRequest(requestId, {
+				subtype: 'set_model',
+				model: value,
 			});
 			this.emitSessionReady();
 		} else if (key === 'mode') {
@@ -208,11 +213,18 @@ export class ClaudeStreamJsonAdapter implements IHarnessAdapter {
 			turnId,
 		});
 
+		const contentBlocks: Array<{ type: 'text'; text: string }> = input.historyTransfer
+			? [
+					{ type: 'text', text: input.historyTransfer.xmlEnvelope },
+					{ type: 'text', text: textPayload },
+				]
+			: [{ type: 'text', text: textPayload }];
+
 		this.writeJsonLine({
 			type: 'user',
 			message: {
 				role: 'user',
-				content: [{ type: 'text', text: textPayload }],
+				content: contentBlocks,
 			},
 		});
 
@@ -267,8 +279,38 @@ export class ClaudeStreamJsonAdapter implements IHarnessAdapter {
 	/** Closes `stdin` and terminates the Claude Code child process cleanly. */
 	public async dispose(): Promise<void> {
 		this.pendingControlRequests.clear();
+		for (const pending of this.pendingOutboundControlRequests.values()) {
+			clearTimeout(pending.timer);
+			pending.resolve();
+		}
+		this.pendingOutboundControlRequests.clear();
 		await this.killChild();
 		this.eventEmitter.dispose();
+	}
+
+	/**
+	 * Sends an outbound `control_request` (e.g. `set_model`) and waits up to 3 seconds for a
+	 * `control_response` so CLI rejections can trigger a clean respawn fallback.
+	 */
+	private sendOutboundControlRequest(
+		requestId: string,
+		request: Record<string, unknown>
+	): Promise<void> {
+		if (!this.child || this.child.killed || !this.child.stdin || this.child.stdin.destroyed) {
+			return Promise.resolve();
+		}
+		return new Promise<void>((resolve, reject) => {
+			const timer = setTimeout(() => {
+				this.pendingOutboundControlRequests.delete(requestId);
+				resolve();
+			}, 3_000);
+			this.pendingOutboundControlRequests.set(requestId, { resolve, reject, timer });
+			this.writeJsonLine({
+				type: 'control_request',
+				request_id: requestId,
+				request,
+			});
+		});
 	}
 
 	/** Spawns the `claude` CLI process with stream-json flags and attaches line listeners. */
@@ -481,6 +523,51 @@ export class ClaudeStreamJsonAdapter implements IHarnessAdapter {
 						title: toolName,
 						status: 'running',
 						input: block.input,
+					});
+				}
+			}
+			return;
+		}
+
+		if (type === 'control_response') {
+			const response = frame.response as Record<string, unknown> | undefined;
+			const reqId =
+				(typeof response?.request_id === 'string' && response.request_id) ||
+				(typeof frame.request_id === 'string' && frame.request_id) ||
+				'';
+			const pending = reqId ? this.pendingOutboundControlRequests.get(reqId) : undefined;
+			if (pending) {
+				clearTimeout(pending.timer);
+				this.pendingOutboundControlRequests.delete(reqId);
+				if (response?.subtype === 'error') {
+					const errMsg =
+						typeof response.error === 'string'
+							? response.error
+							: 'Claude CLI rejected control_request.';
+					pending.reject(new Error(errMsg));
+				} else {
+					pending.resolve();
+				}
+			}
+			return;
+		}
+
+		if (type === 'user') {
+			const msg = frame.message as Record<string, unknown> | undefined;
+			const content = Array.isArray(msg?.content)
+				? (msg.content as Array<Record<string, unknown>>)
+				: [];
+			for (const block of content) {
+				if (block.type === 'tool_result' && typeof block.tool_use_id === 'string') {
+					const isError = block.is_error === true;
+					this.eventEmitter.fire({
+						type: 'tool.completed',
+						harnessId: this.id,
+						sessionId,
+						turnId,
+						toolCallId: block.tool_use_id,
+						status: isError ? 'failed' : 'completed',
+						output: block.content,
 					});
 				}
 			}

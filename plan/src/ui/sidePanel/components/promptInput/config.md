@@ -22,6 +22,7 @@ exports:
   - ToolApprovalViewModel
   - AgentQuestionViewModel
   - TurnUsageSnapshot
+  - QueuedSwitchView
   - HarnessStateSnapshot
   - PromptOptionItem
   - PromptHeaderHint
@@ -47,7 +48,7 @@ used_by:
   - src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts
   - src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/slashPicker/slashPickerController.ts
-doc_hash: 7d4a2d6805cd
+doc_hash: 9b39a9a578e5
 ---
 
 # `src/ui/sidePanel/components/promptInput/config.ts`
@@ -77,6 +78,7 @@ Defines the shared TypeScript contract between the extension host and the `promp
 | `ToolApprovalViewModel` | interface | `src/stateStore/conversationRuntimeRegistry.ts`, `src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
 | `AgentQuestionViewModel` | interface | `src/stateStore/conversationRuntimeRegistry.ts`, `src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
 | `TurnUsageSnapshot` | interface | `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` |
+| `QueuedSwitchView` | interface | _local / re-exported_ |
 | `HarnessStateSnapshot` | interface | `src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts`, `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`, `src/ui/sidePanel/components/promptInput/client/state/composerState.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
 | `PromptOptionItem` | interface | `src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts`, `src/ui/sidePanel/components/promptInput/markup.ts` |
 | `PromptHeaderHint` | interface | _local / re-exported_ |

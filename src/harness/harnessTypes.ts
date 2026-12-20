@@ -9,6 +9,11 @@ import type {
 	ToolCallLocation,
 	ToolCallStatus,
 } from '../stateStore/messageStore';
+import type {
+	ConversationHistoryPayload,
+	HistoryCompactionTier,
+	HistoryCompactionTierIndex,
+} from './conversationHistoryTransfer';
 
 /** Canonical identifier for a built-in or user-defined custom agent harness. */
 export type HarnessId =
@@ -49,6 +54,8 @@ export interface HarnessCapabilities {
 	sessionRollback: boolean;
 	sessionList: boolean;
 	dynamicModels: boolean;
+	/** True when switching `model` takes effect on the live session without respawning. */
+	liveModelSwitch: boolean;
 	dynamicModes: boolean;
 	dynamicEffortLevels: boolean;
 	dynamicSlashCommands: boolean;
@@ -83,6 +90,7 @@ export function createDefaultHarnessCapabilities(
 		sessionRollback: false,
 		sessionList: false,
 		dynamicModels: false,
+		liveModelSwitch: false,
 		dynamicModes: false,
 		dynamicEffortLevels: false,
 		dynamicSlashCommands: false,
@@ -105,6 +113,8 @@ export interface HarnessOptionChoice {
 	id: string;
 	label: string;
 	description?: string;
+	/** Optional input context window size in tokens when advertised by the adapter. */
+	maxInputTokens?: number;
 }
 
 /** Slash command or skill advertised dynamically by a connected harness. */
@@ -252,6 +262,8 @@ export interface NormalizedTurnInput {
 	attachedContext?: readonly ContextReference[];
 	inlineMentions?: readonly InlineMentionSpan[];
 	selectedOptions?: Record<string, PromptOptionValue>;
+	/** Structured prior conversation history attached on the wire turn without mutating UI history. */
+	historyTransfer?: ConversationHistoryPayload;
 	metadata?: Record<string, unknown>;
 }
 
@@ -386,6 +398,17 @@ export type NormalizedHarnessEvent =
 			sessionId: string;
 			turnId?: string;
 			usage: NormalizedUsageSnapshot;
+	  }
+	| {
+			type: 'history.transferred';
+			harnessId: HarnessId;
+			sessionId: string;
+			turnId: string;
+			mode: 'delta' | 'full';
+			turnCount: number;
+			compactionTier: HistoryCompactionTier;
+			compactionTierIndex: HistoryCompactionTierIndex;
+			targetBudgetTokens: number;
 	  }
 	| {
 			type: 'turn.completed';

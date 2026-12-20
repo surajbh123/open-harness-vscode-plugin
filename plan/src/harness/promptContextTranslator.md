@@ -13,7 +13,8 @@ exports:
   - translateToAcpContentBlocks
   - translateToXmlEnvelope
   - extractAdditionalDirectories
-depends_on: []
+depends_on:
+  - src/harness/conversationHistoryTransfer.ts
 type_depends_on:
   - src/harness/harnessTypes.ts
   - src/stateStore/context/index.ts
@@ -28,7 +29,7 @@ used_by:
   - src/harness/adapters/vscodeLmAdapter.ts
   - src/harness/harnessSessionManager.ts
   - src/harness/index.ts
-doc_hash: c80b5ddc07a2
+doc_hash: e61a68121d96
 ---
 
 # `src/harness/promptContextTranslator.ts`
@@ -62,7 +63,8 @@ Translates Zolari's `NormalizedTurnInput` (prompt text plus `file`, `folder`, an
 
 ## Dependencies & Boundaries
 <!-- AUTO:DEPS:START -->
-- **Internal runtime dependencies:** None.
+- **Internal runtime dependencies:**
+  - `src/harness/conversationHistoryTransfer.ts` — `generateCollisionSafeNonce`
 - **Internal type-only dependencies:**
   - `src/harness/harnessTypes.ts` — `NormalizedTurnInput`
   - `src/stateStore/context/index.ts` — `ContextReference`, `FileContextReference`, `FolderContextReference`, `LinesContextReference`

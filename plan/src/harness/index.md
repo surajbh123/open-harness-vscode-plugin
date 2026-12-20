@@ -34,6 +34,7 @@ exports:
   - HarnessRegistry
   - HarnessSessionManager
   - ActiveSessionSnapshot
+  - EnsureSessionOptions
   - createDefaultHarnessCapabilities
   - AgentQuestionItem
   - ApprovalDecision
@@ -71,6 +72,28 @@ exports:
   - ArenaRunResult
   - ArenaSide
   - ArenaSideResult
+  - buildConversationHistoryPayload
+  - compactionTierToIndex
+  - computeHistoryBudgetTokens
+  - computeHistorySyncPlan
+  - estimateTextTokens
+  - extractSubstantiveMessages
+  - generateCollisionSafeNonce
+  - resolveModelContextWindowTokens
+  - verifyPrefixIntegrity
+  - BuildConversationHistoryInput
+  - ConversationHistoryPayload
+  - HistoryAttachedImageRef
+  - HistoryAttachedLineSnippet
+  - HistoryCompactionTier
+  - HistoryCompactionTierIndex
+  - HistorySyncMode
+  - HistorySyncPlan
+  - HistorySyncPlanInput
+  - HistoryToolSummary
+  - HistoryTurnEntry
+  - ModelContextWindowCandidate
+  - SessionWatermarkState
   - MAX_HANDOFF_DIGEST_BYTES
   - buildCrossHarnessHandoffDigest
   - HandoffSynthesisInput
@@ -89,6 +112,7 @@ depends_on:
   - src/harness/adapters/gooseStreamJsonAdapter.ts
   - src/harness/adapters/vscodeLmAdapter.ts
   - src/harness/arenaRunner.ts
+  - src/harness/conversationHistoryTransfer.ts
   - src/harness/crossHarnessHandoff.ts
   - src/harness/executableResolver.ts
   - src/harness/harnessDiagnosticsChannel.ts
@@ -105,7 +129,7 @@ used_by:
   - src/ui/sidePanel/harnessMessageHandler.ts
   - src/ui/sidePanel/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: c51d2545e340
+doc_hash: b6cea90bb3e7
 ---
 
 # `src/harness/index.ts`
@@ -131,13 +155,15 @@ Provides the public barrel export for the Universal Agent Harness extension-host
 - From `src/harness/harnessDiagnosticsChannel.ts`: `HarnessDiagnosticsChannel`, `redactSecrets`
 - From `src/harness/harnessRegistry.ts`: `HarnessRegistry`
 - From `src/harness/harnessSessionManager.ts`: `HarnessSessionManager`
-- From `src/harness/harnessSessionManager.ts` *(type-only)*: `ActiveSessionSnapshot`
+- From `src/harness/harnessSessionManager.ts` *(type-only)*: `ActiveSessionSnapshot`, `EnsureSessionOptions`
 - From `src/harness/harnessTypes.ts`: `createDefaultHarnessCapabilities`
 - From `src/harness/harnessTypes.ts` *(type-only)*: `AgentQuestionItem`, `ApprovalDecision`, `ApprovalPromptOption`, `ApprovalResolution`, `ConversationHarnessEvent`, `HarnessAuthMethod`, `HarnessCapabilities`, `HarnessConfigEntry`, `HarnessConnectOptions`, `HarnessId`, `HarnessMcpServerConfig`, `HarnessOptionChoice`, `HarnessProbeResult`, `HarnessProbeStatus`, `HarnessProtocol`, `HarnessSessionConfig`, `HarnessSessionInfo`, `HarnessSlashCommand`, `IHarnessAdapter`, `NormalizedHarnessEvent`, `NormalizedTurnInput`, `NormalizedUsageSnapshot`, `ResolvedHarnessConfig`, `UserQuestionResolution`
 - From `src/harness/jsonRpcStdioTransport.ts`: `JsonRpcRemoteError`, `JsonRpcStdioTransport`
 - From `src/harness/jsonRpcStdioTransport.ts` *(type-only)*: `JsonRpcErrorObject`, `JsonRpcIncomingRequest`, `JsonRpcNotification`, `JsonRpcStdioTransportOptions`
 - From `src/harness/arenaRunner.ts`: `ArenaRunner`
 - From `src/harness/arenaRunner.ts` *(type-only)*: `ArenaProgressEvent`, `ArenaRunOptions`, `ArenaRunResult`, `ArenaSide`, `ArenaSideResult`
+- From `src/harness/conversationHistoryTransfer.ts`: `buildConversationHistoryPayload`, `compactionTierToIndex`, `computeHistoryBudgetTokens`, `computeHistorySyncPlan`, `estimateTextTokens`, `extractSubstantiveMessages`, `generateCollisionSafeNonce`, `resolveModelContextWindowTokens`, `verifyPrefixIntegrity`
+- From `src/harness/conversationHistoryTransfer.ts` *(type-only)*: `BuildConversationHistoryInput`, `ConversationHistoryPayload`, `HistoryAttachedImageRef`, `HistoryAttachedLineSnippet`, `HistoryCompactionTier`, `HistoryCompactionTierIndex`, `HistorySyncMode`, `HistorySyncPlan`, `HistorySyncPlanInput`, `HistoryToolSummary`, `HistoryTurnEntry`, `ModelContextWindowCandidate`, `SessionWatermarkState`
 - From `src/harness/crossHarnessHandoff.ts`: `MAX_HANDOFF_DIGEST_BYTES`, `buildCrossHarnessHandoffDigest`
 - From `src/harness/crossHarnessHandoff.ts` *(type-only)*: `HandoffSynthesisInput`
 - From `src/harness/mcp/zolariIdeMcpServer.ts`: `ZolariIdeMcpServer`
@@ -157,11 +183,12 @@ Provides the public barrel export for the Universal Agent Harness extension-host
   - `src/harness/adapters/gooseStreamJsonAdapter.ts` — `GooseStreamJsonAdapter`
   - `src/harness/adapters/vscodeLmAdapter.ts` — `VsCodeLmAdapter`
   - `src/harness/arenaRunner.ts` — `ArenaProgressEvent`, `ArenaRunner`, `ArenaRunOptions`, `ArenaRunResult`, `ArenaSide`, `ArenaSideResult`
+  - `src/harness/conversationHistoryTransfer.ts` — `BuildConversationHistoryInput`, `buildConversationHistoryPayload`, `compactionTierToIndex`, `computeHistoryBudgetTokens`, `computeHistorySyncPlan`, `ConversationHistoryPayload`, `estimateTextTokens`, `extractSubstantiveMessages` *(+14 more)*
   - `src/harness/crossHarnessHandoff.ts` — `buildCrossHarnessHandoffDigest`, `HandoffSynthesisInput`, `MAX_HANDOFF_DIGEST_BYTES`
   - `src/harness/executableResolver.ts` — `buildSpawnEnv`, `buildSpawnSpec`, `CommandVersionProbeResult`, `ExecutableLaunchKind`, `probeCommandVersion`, `ResolvedExecutable`, `resolveExecutable`, `SpawnSpec`
   - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`, `redactSecrets`
   - `src/harness/harnessRegistry.ts` — `HarnessRegistry`
-  - `src/harness/harnessSessionManager.ts` — `ActiveSessionSnapshot`, `HarnessSessionManager`
+  - `src/harness/harnessSessionManager.ts` — `ActiveSessionSnapshot`, `EnsureSessionOptions`, `HarnessSessionManager`
   - `src/harness/harnessTypes.ts` — `AgentQuestionItem`, `ApprovalDecision`, `ApprovalPromptOption`, `ApprovalResolution`, `ConversationHarnessEvent`, `createDefaultHarnessCapabilities`, `HarnessAuthMethod`, `HarnessCapabilities` *(+17 more)*
   - `src/harness/jsonRpcStdioTransport.ts` — `JsonRpcErrorObject`, `JsonRpcIncomingRequest`, `JsonRpcNotification`, `JsonRpcRemoteError`, `JsonRpcStdioTransport`, `JsonRpcStdioTransportOptions`
   - `src/harness/mcp/zolariIdeMcpServer.ts` — `ZolariIdeMcpServer`, `ZolariIdeMcpServerDeps`

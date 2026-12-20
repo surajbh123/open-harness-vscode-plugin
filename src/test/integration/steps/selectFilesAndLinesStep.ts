@@ -195,17 +195,17 @@ export async function runSelectRandomFilesAndAddStep(
 		const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(filePath));
 		const editor = await vscode.window.showTextDocument(doc, { preview: false });
 
-		const { startLineIndex, endLineIndex } = pickRandomLineRange(doc);
-		const endLineText = doc.lineAt(endLineIndex).text;
-		// Ensure the selection is non-empty even if a single blank line was picked.
+		const { startLineIndex: rawStart, endLineIndex } = pickRandomLineRange(doc);
+		let startLineIndex = rawStart;
 		let selectionEndLine = endLineIndex;
-		let selectionEndChar = endLineText.length;
+		let selectionEndChar = doc.lineAt(selectionEndLine).text.length;
+		// Ensure the selection is non-empty even when random range lands on blank line(s).
 		if (startLineIndex === selectionEndLine && selectionEndChar === 0 && doc.lineCount > 1) {
 			if (selectionEndLine + 1 < doc.lineCount) {
 				selectionEndLine += 1;
-				selectionEndChar = Math.max(1, doc.lineAt(selectionEndLine).text.length);
-			} else if (startLineIndex > 0) {
 				selectionEndChar = doc.lineAt(selectionEndLine).text.length;
+			} else if (startLineIndex > 0) {
+				startLineIndex -= 1;
 			}
 		}
 		if (startLineIndex === selectionEndLine && selectionEndChar === 0) {
@@ -222,7 +222,10 @@ export async function runSelectRandomFilesAndAddStep(
 		editor.revealRange(new vscode.Range(startPos, endPos));
 
 		const expectedStartLine = startLineIndex + 1;
-		const expectedEndLine = selectionEndLine + 1;
+		const expectedEndLine =
+			selectionEndLine > startLineIndex && selectionEndChar === 0
+				? selectionEndLine
+				: selectionEndLine + 1;
 
 		ctx.logger.info('Step 3', `Iteration ${i + 1}/${iterations}: Opened file and selected lines`, {
 			filePath: doc.fileName,

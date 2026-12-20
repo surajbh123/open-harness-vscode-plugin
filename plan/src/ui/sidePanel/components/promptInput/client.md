@@ -26,7 +26,7 @@ type_depends_on:
   - src/ui/sidePanel/components/topBar/config.ts
 used_by_count: 0
 used_by: []
-doc_hash: 9a903e65b57a
+doc_hash: 41722fc0267d
 ---
 
 # `src/ui/sidePanel/components/promptInput/client.ts`

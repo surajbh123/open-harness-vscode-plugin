@@ -9,6 +9,7 @@ import type {
 	LinesContextReference,
 } from '../stateStore/context';
 import type { NormalizedTurnInput } from './harnessTypes';
+import { generateCollisionSafeNonce } from './conversationHistoryTransfer';
 
 const MAX_INLINE_FILE_BYTES = 32 * 1024;
 const MAX_FOLDER_DEPTH = 3;
@@ -227,30 +228,43 @@ export async function translateToXmlEnvelope(input: NormalizedTurnInput): Promis
 		return input.text;
 	}
 
-	const sections: string[] = [];
+	const rawParts: string[] = [];
+	const entriesToRender: Array<
+		| { kind: 'folder'; path: string; fileCount: number; listing: string }
+		| { kind: 'file'; path: string; langAttr: string; linesAttr: string; dirtyText?: string }
+		| { kind: 'lines'; path: string; lineRange: string; langAttr: string; noteAttr: string; body: string }
+	> = [];
+
 	for (const item of contextItems) {
 		if (item.kind === 'folder') {
 			const entries = await collectBoundedFolderListing(item.path);
 			const listing = entries.join(', ');
-			sections.push(
-				`  <folder path="${escapeXmlAttr(item.relativePath || item.path)}" files="${item.fileCount}">\n    ${listing}\n  </folder>`
-			);
+			rawParts.push(listing);
+			entriesToRender.push({
+				kind: 'folder',
+				path: item.relativePath || item.path,
+				fileCount: item.fileCount,
+				listing,
+			});
 		} else if (item.kind === 'file') {
 			const openDoc = findOpenDocument(item.path);
 			const langAttr = item.languageId ? ` language="${escapeXmlAttr(item.languageId)}"` : '';
 			const linesAttr = item.lineCount >= 0 ? ` lines="${item.lineCount}"` : '';
+			let dirtyText: string | undefined;
 			if (openDoc?.isDirty) {
 				const text = openDoc.getText();
 				if (Buffer.byteLength(text, 'utf8') <= MAX_INLINE_FILE_BYTES) {
-					sections.push(
-						`  <file path="${escapeXmlAttr(item.relativePath || item.path)}"${linesAttr}${langAttr} dirty="true">\n${text}\n  </file>`
-					);
-					continue;
+					dirtyText = text;
+					rawParts.push(text);
 				}
 			}
-			sections.push(
-				`  <file path="${escapeXmlAttr(item.relativePath || item.path)}"${linesAttr}${langAttr} />`
-			);
+			entriesToRender.push({
+				kind: 'file',
+				path: item.relativePath || item.path,
+				langAttr,
+				linesAttr,
+				dirtyText,
+			});
 		} else if (item.kind === 'lines') {
 			const langAttr = item.languageId ? ` language="${escapeXmlAttr(item.languageId)}"` : '';
 			const noteAttr = item.note?.trim() ? ` note="${escapeXmlAttr(item.note.trim())}"` : '';
@@ -258,13 +272,44 @@ export async function translateToXmlEnvelope(input: NormalizedTurnInput): Promis
 				item.startLine === item.endLine
 					? `${item.startLine}`
 					: `${item.startLine}-${item.endLine}`;
+			const body = item.lines.join('\n');
+			rawParts.push(body);
+			entriesToRender.push({
+				kind: 'lines',
+				path: item.relativePath || item.path,
+				lineRange,
+				langAttr,
+				noteAttr,
+				body,
+			});
+		}
+	}
+
+	const nonce = generateCollisionSafeNonce(rawParts.join('\n'));
+	const sections: string[] = [];
+	for (const entry of entriesToRender) {
+		if (entry.kind === 'folder') {
 			sections.push(
-				`  <selection path="${escapeXmlAttr(item.relativePath || item.path)}" lines="${lineRange}"${langAttr}${noteAttr}>\n${item.lines.join('\n')}\n  </selection>`
+				`  <folder_${nonce} path="${escapeXmlAttr(entry.path)}" files="${entry.fileCount}">\n    ${entry.listing}\n  </folder_${nonce}>`
+			);
+		} else if (entry.kind === 'file') {
+			if (entry.dirtyText !== undefined) {
+				sections.push(
+					`  <file_${nonce} path="${escapeXmlAttr(entry.path)}"${entry.linesAttr}${entry.langAttr} dirty="true">\n${entry.dirtyText}\n  </file_${nonce}>`
+				);
+			} else {
+				sections.push(
+					`  <file_${nonce} path="${escapeXmlAttr(entry.path)}"${entry.linesAttr}${entry.langAttr} />`
+				);
+			}
+		} else {
+			sections.push(
+				`  <selection_${nonce} path="${escapeXmlAttr(entry.path)}" lines="${entry.lineRange}"${entry.langAttr}${entry.noteAttr}>\n${entry.body}\n  </selection_${nonce}>`
 			);
 		}
 	}
 
-	return `<attached_context>\n${sections.join('\n')}\n</attached_context>\n\n${input.text}`;
+	return `<attached_context boundary="${escapeXmlAttr(nonce)}">\n${sections.join('\n')}\n</attached_context>\n\n${input.text}`;
 }
 
 /**

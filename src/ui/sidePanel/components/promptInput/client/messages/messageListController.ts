@@ -21,6 +21,7 @@ import {
 	finalizeAssistantTurnElement,
 	renderAssistantTurnElement,
 	renderHarnessAuthBanner,
+	updateAssistantTurnHeader,
 	updateAssistantTurnPlan,
 	updateAssistantTurnUsage,
 } from './assistantTurnRenderer';
@@ -34,6 +35,8 @@ import { upsertToolCallCard } from './toolCallCardRenderer';
 /** Public interface for rendering, streaming, and syncing chat messages in `#message-list`. */
 export interface MessageListController {
 	appendMessage(message: UserMessage): void;
+	updateMessage(message: UserMessage): void;
+	removeMessage(messageId: string): void;
 	syncMessages(messages: readonly UserMessage[] | undefined): void;
 	clearForConversationSwitch(): void;
 	isPinnedToBottom(): boolean;
@@ -138,22 +141,47 @@ export function createMessageListController(
 		});
 	}
 
+	/** Builds the DOM element for a `role: 'system'` switch or compaction divider. */
+	function buildSystemDividerElement(message: UserMessage): HTMLDivElement {
+		const divider = document.createElement('div');
+		divider.className = 'hk-message-item hk-message-item--system';
+		divider.dataset.messageId = message.id;
+		divider.setAttribute('role', 'note');
+
+		const label = document.createElement('span');
+		label.className = 'hk-system-divider-label';
+		label.textContent = message.text || 'Session updated';
+		divider.appendChild(label);
+
+		const tier = message.systemEvent?.compactionTier;
+		if (tier && tier > 0) {
+			const pill = document.createElement('span');
+			pill.className =
+				tier >= 3
+					? 'hk-system-compaction-pill hk-system-compaction-pill--warn'
+					: 'hk-system-compaction-pill';
+			pill.textContent =
+				tier >= 3 ? '⚠ Compacted for context window' : 'Tool outputs condensed';
+			pill.title =
+				tier >= 3
+					? 'Older middle turns were summarized to fit the target model context window; Turn 1 and newest turns were preserved verbatim.'
+					: 'Verbose historical tool outputs were condensed to fit the target model context window while preserving 100% of user and assistant prose verbatim.';
+			divider.appendChild(pill);
+		}
+		return divider;
+	}
+
 	/** Builds the DOM element for a single user, assistant, or system-divider message. */
 	function buildMessageElement(message: UserMessage): HTMLDivElement {
 		const role = message.role ?? 'user';
 		if (role === 'assistant') {
-			return renderAssistantTurnElement(message, state, vscode);
+			const el = renderAssistantTurnElement(message, state, vscode);
+			el.dataset.harnessId = message.harnessId ?? '';
+			el.dataset.modelId = message.modelId ?? '';
+			return el;
 		}
 		if (role === 'system') {
-			const divider = document.createElement('div');
-			divider.className = 'hk-message-item hk-message-item--system';
-			divider.dataset.messageId = message.id;
-			divider.setAttribute('role', 'note');
-			const label = document.createElement('span');
-			label.className = 'hk-system-divider-label';
-			label.textContent = message.text || 'Session updated';
-			divider.appendChild(label);
-			return divider;
+			return buildSystemDividerElement(message);
 		}
 
 		const item = document.createElement('div');
@@ -214,6 +242,35 @@ export function createMessageListController(
 		return item;
 	}
 
+	/** Marks an assistant bubble header with `.hk-assistant-header--switched` when attribution differs from the previous assistant bubble. */
+	function applySwitchedHeaderAccent(item: HTMLElement): void {
+		if (!item.classList.contains('hk-message-item--assistant')) {
+			return;
+		}
+		const prevAssistants = messageListEl.querySelectorAll<HTMLElement>(
+			'.hk-message-item--assistant'
+		);
+		let previous: HTMLElement | undefined;
+		for (const node of prevAssistants) {
+			if (node === item) {
+				break;
+			}
+			previous = node;
+		}
+		if (!previous) {
+			return;
+		}
+		const switched =
+			(previous.dataset.harnessId ?? '') !== (item.dataset.harnessId ?? '') ||
+			((item.dataset.modelId ?? '') !== '' &&
+				(previous.dataset.modelId ?? '') !== '' &&
+				previous.dataset.modelId !== item.dataset.modelId);
+		item.querySelector('.hk-assistant-header')?.classList.toggle(
+			'hk-assistant-header--switched',
+			switched
+		);
+	}
+
 	/** Appends a single message bubble (user, assistant, or system divider) safely to `#message-list` and scrolls down. */
 	function appendMessage(message: UserMessage): void {
 		if (emptyState) {
@@ -222,6 +279,7 @@ export function createMessageListController(
 
 		const existing = findMessageElement(message.id);
 		if (existing) {
+			updateMessage(message);
 			return;
 		}
 
@@ -233,7 +291,36 @@ export function createMessageListController(
 		} else {
 			messageListEl.insertBefore(item, jumpBottomBtn);
 		}
+		applySwitchedHeaderAccent(item);
 		scrollToBottom(role === 'user');
+	}
+
+	/** Updates an existing rendered message in place (system switch divider or assistant header attribution). */
+	function updateMessage(message: UserMessage): void {
+		const existing = findMessageElement(message.id);
+		if (!existing) {
+			return;
+		}
+		const role = message.role ?? 'user';
+		if (role === 'system') {
+			const replacement = buildSystemDividerElement(message);
+			existing.replaceWith(replacement);
+			return;
+		}
+		if (role === 'assistant') {
+			existing.dataset.harnessId = message.harnessId ?? '';
+			existing.dataset.modelId = message.modelId ?? '';
+			updateAssistantTurnHeader(existing, message, state);
+			applySwitchedHeaderAccent(existing);
+		}
+	}
+
+	/** Removes a rendered message bubble by ID (e.g. when a no-op switch divider is cleaned up). */
+	function removeMessage(messageId: string): void {
+		const existing = findMessageElement(messageId);
+		if (existing) {
+			existing.remove();
+		}
 	}
 
 	/** Replaces all rendered message bubbles in a single-pass `DocumentFragment` insertion. */
@@ -441,6 +528,8 @@ export function createMessageListController(
 
 	return {
 		appendMessage,
+		updateMessage,
+		removeMessage,
 		syncMessages,
 		clearForConversationSwitch,
 		isPinnedToBottom: getIsPinnedToBottom,

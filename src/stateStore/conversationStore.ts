@@ -445,6 +445,65 @@ export class ConversationStore {
 		return this.buildThreadSnapshot(meta, this.loadedMessages.get(threadId) ?? []);
 	}
 
+	/**
+	 * Atomically upserts a per-harness session binding and history synchronization watermark
+	 * on a thread, keeping top-level `externalSessionId` aligned when the harness is active.
+	 */
+	public async updateHarnessSessionWatermark(
+		threadId: string,
+		record: PersistedHarnessSession
+	): Promise<void> {
+		await this.initialize();
+		const meta = this.threadMeta.get(threadId);
+		if (!meta || this.tombstonedThreadIds.has(threadId)) {
+			return;
+		}
+		const sessions: Record<string, PersistedHarnessSession> = {
+			...(meta.harnessSessions ?? {}),
+			[record.harnessId]: { ...record },
+		};
+		meta.harnessSessions = sessions;
+		this.recordDistinctValue(meta, 'distinctHarnessIds', record.harnessId);
+		if (record.lastModelId) {
+			this.recordDistinctValue(meta, 'distinctModelIds', record.lastModelId);
+		}
+		if (meta.harnessId === record.harnessId && record.externalSessionId) {
+			meta.externalSessionId = record.externalSessionId;
+		}
+		meta.updatedAt = Date.now();
+		await this.scheduleIndexPersist();
+		this.changeEmitter.fire({ kind: 'metadataUpdated', conversationId: threadId });
+	}
+
+	/**
+	 * Removes a single message by ID from a thread's transcript and persists the updated state.
+	 * Used when cleaning up no-op trailing system switch dividers.
+	 */
+	public async removeMessage(threadId: string, messageId: string): Promise<boolean> {
+		await this.initialize();
+		const meta = this.threadMeta.get(threadId);
+		if (!meta || this.tombstonedThreadIds.has(threadId)) {
+			return false;
+		}
+		if (!this.loadedMessages.has(threadId)) {
+			await this.loadThread(threadId);
+		}
+		const messages = this.loadedMessages.get(threadId);
+		if (!messages) {
+			return false;
+		}
+		const idx = messages.findIndex((entry) => entry.id === messageId);
+		if (idx < 0) {
+			return false;
+		}
+		messages.splice(idx, 1);
+		this.updateMetadataFromMessages(meta, messages);
+		await this.scheduleThreadPersist(threadId);
+		await this.scheduleIndexPersist();
+		this.changeEmitter.fire({ kind: 'messagesUpdated', conversationId: threadId });
+		return true;
+	}
+
 	/** Replaces all messages on a thread and flushes the updated transcript and index to storage. */
 	public async saveMessages(
 		threadId: string,

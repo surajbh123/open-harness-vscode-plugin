@@ -358,7 +358,19 @@ export class HarnessMessageHandler implements vscode.Disposable {
 	public handleWebviewMessage(message: WebviewToExtensionMessage): boolean {
 		switch (message.type) {
 			case 'selectHarness': {
-				void this.handleSelectHarness(message.harnessId as HarnessId, message.conversationId);
+				void this.handleSelectHarness(
+					message.harnessId as HarnessId,
+					message.conversationId,
+					message.forceCancelActiveTurn
+				);
+				return true;
+			}
+			case 'cancelQueuedSwitch': {
+				void this.handleCancelQueuedSwitch(message.conversationId);
+				return true;
+			}
+			case 'revertFailedHarnessSwitch': {
+				void this.handleRevertFailedHarnessSwitch(message.conversationId);
 				return true;
 			}
 			case 'testHarnessConnection': {
@@ -370,7 +382,12 @@ export class HarnessMessageHandler implements vscode.Disposable {
 				return true;
 			}
 			case 'setHarnessOption': {
-				void this.handleSetHarnessOption(message.key, message.value, message.conversationId);
+				void this.handleSetHarnessOption(
+					message.key,
+					message.value,
+					message.conversationId,
+					message.forceCancelActiveTurn
+				);
 				return true;
 			}
 			case 'cancelActiveTurn': {
@@ -492,10 +509,12 @@ export class HarnessMessageHandler implements vscode.Disposable {
 				{
 					harnessId: targetHarnessId,
 					messageStore: runtime.messageStore,
+					userMessageId: storedMessage.id,
 				}
 			);
 
 			runtime.selectedHarnessId = targetHarnessId;
+			runtime.previousHarnessId = undefined;
 			this.lastSelectedHarnessId = targetHarnessId;
 			runtime.connectionState = 'ready';
 			runtime.lastErrorMessage = undefined;
@@ -630,59 +649,158 @@ export class HarnessMessageHandler implements vscode.Disposable {
 	/** Switches a conversation to a different agent harness and connects its session. */
 	private async handleSelectHarness(
 		harnessId: HarnessId,
-		requestedConversationId?: string
+		requestedConversationId?: string,
+		forceCancelActiveTurn = false
 	): Promise<void> {
 		if (!harnessId) {
 			return;
 		}
 		const conversationId = await this.ensureConversationHydrated(requestedConversationId);
-		const runtime = this.runtimeRegistry.getOrCreate(conversationId);
-		runtime.selectedHarnessId = harnessId;
-		this.lastSelectedHarnessId = harnessId;
-		runtime.connectionState = 'connecting';
-		runtime.lastErrorMessage = undefined;
-		runtime.authMethods = undefined;
-		this.postHarnessStateSyncIfActive(conversationId);
-		this.deps.onConversationStatusChanged?.(conversationId);
+		await this.runtimeRegistry.enqueueLifecycle(conversationId, async () => {
+			const runtime = this.runtimeRegistry.getOrCreate(conversationId);
+			const activeSession = this.deps.harnessSessionManager.getActiveSession(conversationId);
+			const prevHarnessId = runtime.selectedHarnessId ?? activeSession?.harnessId;
+			const prevModelId = activeSession?.sessionInfo.currentModelId ?? runtime.selectedModelId;
+			const prevModelLabel =
+				activeSession?.sessionInfo.models?.find((m) => m.id === prevModelId)?.label ??
+				prevModelId;
 
-		try {
-			await this.deps.harnessSessionManager.ensureSession(conversationId, harnessId);
-			runtime.connectionState = 'ready';
+			if (runtime.activeTurn) {
+				if (!forceCancelActiveTurn) {
+					runtime.queuedSwitch = { harnessId };
+					this.postHarnessStateSyncIfActive(conversationId);
+					return;
+				}
+				runtime.queuedSwitch = undefined;
+				await this.cancelActiveTurnForImmediateSwitch(conversationId, runtime);
+			}
+
+			runtime.queuedSwitch = undefined;
+			runtime.selectedHarnessId = harnessId;
+			this.lastSelectedHarnessId = harnessId;
+			runtime.connectionState = 'connecting';
 			runtime.lastErrorMessage = undefined;
 			runtime.authMethods = undefined;
-			this.harnessConnectionStatuses.set(harnessId, { status: 'ready' });
-		} catch (error) {
-			const errMsg = error instanceof Error ? error.message : String(error);
-			logger.warn(LOG_SCOPES.SIDE_PANEL, 'Failed to connect selected agent harness', () => ({
-				conversationId,
-				harnessId,
-				error: errMsg,
-			}));
-			if (isAuthErrorMessage(errMsg)) {
-				runtime.connectionState = 'auth_required';
-				this.harnessConnectionStatuses.set(harnessId, {
-					status: 'auth_required',
-					error: errMsg,
-				});
-				runtime.authMethods = [
-					{
-						id: 'terminal-login',
-						name: `Sign in to ${this.getHarnessDisplayName(harnessId)}`,
-						description: 'Opens an integrated terminal to authenticate this CLI.',
-					},
-				];
-			} else {
-				runtime.connectionState = 'error';
-				this.harnessConnectionStatuses.set(harnessId, {
-					status: 'error',
-					error: errMsg,
-				});
+			if (prevHarnessId && prevHarnessId !== harnessId) {
+				runtime.lastContextWindow = undefined;
 			}
-			runtime.lastErrorMessage = errMsg;
-		}
+			this.postHarnessStateSyncIfActive(conversationId);
+			this.deps.onConversationStatusChanged?.(conversationId);
 
+			try {
+				const snapshot = await this.deps.harnessSessionManager.ensureSession(
+					conversationId,
+					harnessId
+				);
+				runtime.connectionState = 'ready';
+				runtime.lastErrorMessage = undefined;
+				runtime.authMethods = undefined;
+				runtime.previousHarnessId = undefined;
+				runtime.selectedModelId = snapshot.sessionInfo.currentModelId;
+				runtime.selectedModeId = snapshot.sessionInfo.currentModeId;
+				runtime.selectedEffortId = snapshot.sessionInfo.currentEffortId;
+				this.harnessConnectionStatuses.set(harnessId, { status: 'ready' });
+
+				if (prevHarnessId && prevHarnessId !== harnessId) {
+					const toModelId = snapshot.sessionInfo.currentModelId;
+					const toModelLabel =
+						snapshot.sessionInfo.models?.find((m) => m.id === toModelId)?.label ??
+						toModelId;
+					this.emitOrCollapseSwitchDivider(conversationId, runtime, {
+						kind: 'harness_switch',
+						fromHarnessId: prevHarnessId,
+						fromHarnessLabel: this.getHarnessDisplayName(prevHarnessId),
+						fromModelId: prevModelId,
+						fromModelLabel: prevModelLabel,
+						toHarnessId: harnessId,
+						toHarnessLabel: this.getHarnessDisplayName(harnessId),
+						toModelId,
+						toModelLabel,
+					});
+				}
+			} catch (error) {
+				const errMsg = error instanceof Error ? error.message : String(error);
+				logger.warn(LOG_SCOPES.SIDE_PANEL, 'Failed to connect selected agent harness', () => ({
+					conversationId,
+					harnessId,
+					error: errMsg,
+				}));
+
+				// Workspace Trust or approval decline rolls back cleanly without polluting the thread.
+				if (/\b(declined|not trusted|approval)\b/i.test(errMsg) && prevHarnessId) {
+					runtime.selectedHarnessId = prevHarnessId;
+					runtime.connectionState = this.deps.harnessSessionManager.getActiveSession(
+						conversationId
+					)
+						? 'ready'
+						: 'disconnected';
+					runtime.lastErrorMessage = errMsg;
+					this.postHarnessStateSyncIfActive(conversationId);
+					this.deps.onConversationStatusChanged?.(conversationId);
+					return;
+				}
+
+				if (prevHarnessId && prevHarnessId !== harnessId) {
+					runtime.previousHarnessId = prevHarnessId;
+				}
+
+				if (isAuthErrorMessage(errMsg)) {
+					runtime.connectionState = 'auth_required';
+					this.harnessConnectionStatuses.set(harnessId, {
+						status: 'auth_required',
+						error: errMsg,
+					});
+					runtime.authMethods = [
+						{
+							id: 'terminal-login',
+							name: `Sign in to ${this.getHarnessDisplayName(harnessId)}`,
+							description: 'Opens an integrated terminal to authenticate this CLI.',
+						},
+					];
+				} else {
+					runtime.connectionState = 'error';
+					this.harnessConnectionStatuses.set(harnessId, {
+						status: 'error',
+						error: errMsg,
+					});
+				}
+				runtime.lastErrorMessage = errMsg;
+			}
+
+			this.postHarnessStateSyncIfActive(conversationId);
+			this.deps.onConversationStatusChanged?.(conversationId);
+		});
+	}
+
+	/** Cancels a queued mid-turn harness or model switch without interrupting the active turn. */
+	private async handleCancelQueuedSwitch(requestedConversationId?: string): Promise<void> {
+		const conversationId = requestedConversationId ?? this.activeConversationId;
+		if (!conversationId) {
+			return;
+		}
+		const runtime = this.runtimeRegistry.get(conversationId);
+		if (!runtime || !runtime.queuedSwitch) {
+			return;
+		}
+		runtime.queuedSwitch = undefined;
 		this.postHarnessStateSyncIfActive(conversationId);
-		this.deps.onConversationStatusChanged?.(conversationId);
+	}
+
+	/** Reverts a failed or unauthenticated mid-conversation harness switch back to the previous harness. */
+	private async handleRevertFailedHarnessSwitch(requestedConversationId?: string): Promise<void> {
+		const conversationId = requestedConversationId ?? this.activeConversationId;
+		if (!conversationId) {
+			return;
+		}
+		const runtime = this.runtimeRegistry.get(conversationId);
+		const prevHarnessId = runtime?.previousHarnessId;
+		if (!runtime || !prevHarnessId) {
+			return;
+		}
+		runtime.previousHarnessId = undefined;
+		runtime.lastErrorMessage = undefined;
+		runtime.authMethods = undefined;
+		await this.handleSelectHarness(prevHarnessId, conversationId);
 	}
 
 	/**
@@ -804,55 +922,99 @@ export class HarnessMessageHandler implements vscode.Disposable {
 	private async handleSetHarnessOption(
 		key: 'model' | 'mode' | 'effort' | string,
 		value: string | boolean,
-		requestedConversationId?: string
+		requestedConversationId?: string,
+		forceCancelActiveTurn = false
 	): Promise<void> {
 		const conversationId = await this.ensureConversationHydrated(requestedConversationId);
-		const runtime = this.runtimeRegistry.getOrCreate(conversationId);
-		const targetHarnessId = this.resolveTargetHarnessId(conversationId);
-		if (!targetHarnessId) {
-			return;
-		}
-
-		try {
-			const session = this.deps.harnessSessionManager.getActiveSession(conversationId);
-			if (!session) {
-				runtime.connectionState = 'connecting';
-				this.postHarnessStateSyncIfActive(conversationId);
-				await this.deps.harnessSessionManager.ensureSession(conversationId, targetHarnessId);
-				runtime.connectionState = 'ready';
+		await this.runtimeRegistry.enqueueLifecycle(conversationId, async () => {
+			const runtime = this.runtimeRegistry.getOrCreate(conversationId);
+			const targetHarnessId = this.resolveTargetHarnessId(conversationId);
+			if (!targetHarnessId) {
+				return;
 			}
-			await this.deps.harnessSessionManager.setSessionOption(conversationId, key, value);
-			if (typeof value === 'string') {
-				if (key === 'model') {
-					runtime.selectedModelId = value;
-					void this.deps.conversationStore.updateThreadMetadata(conversationId, {
-						lastModelId: value,
-					});
-				} else if (key === 'mode') {
-					runtime.selectedModeId = value;
-					void this.deps.conversationStore.updateThreadMetadata(conversationId, {
-						lastModeId: value,
-					});
-				} else if (key === 'effort') {
-					runtime.selectedEffortId = value;
-					void this.deps.conversationStore.updateThreadMetadata(conversationId, {
-						lastEffortId: value,
-					});
+
+			if (runtime.activeTurn && key === 'model' && typeof value === 'string') {
+				if (!forceCancelActiveTurn) {
+					runtime.queuedSwitch = {
+						...(runtime.queuedSwitch ?? {}),
+						modelId: value,
+					};
+					this.postHarnessStateSyncIfActive(conversationId);
+					return;
 				}
+				runtime.queuedSwitch = undefined;
+				await this.cancelActiveTurnForImmediateSwitch(conversationId, runtime);
 			}
-		} catch (error) {
-			const errMsg = error instanceof Error ? error.message : String(error);
-			logger.warn(LOG_SCOPES.SIDE_PANEL, 'Failed to update harness session option', () => ({
-				conversationId,
-				key,
-				value,
-				error: errMsg,
-			}));
-			runtime.lastErrorMessage = errMsg;
-		}
 
-		this.postHarnessStateSyncIfActive(conversationId);
-		this.deps.onConversationStatusChanged?.(conversationId);
+			const prevSession = this.deps.harnessSessionManager.getActiveSession(conversationId);
+			const prevModelId = prevSession?.sessionInfo.currentModelId ?? runtime.selectedModelId;
+			const prevModelLabel =
+				prevSession?.sessionInfo.models?.find((m) => m.id === prevModelId)?.label ??
+				prevModelId;
+
+			try {
+				let session = prevSession;
+				if (!session) {
+					runtime.connectionState = 'connecting';
+					this.postHarnessStateSyncIfActive(conversationId);
+					session = await this.deps.harnessSessionManager.ensureSession(
+						conversationId,
+						targetHarnessId
+					);
+					runtime.connectionState = 'ready';
+				}
+				await this.deps.harnessSessionManager.setSessionOption(conversationId, key, value);
+				if (typeof value === 'string') {
+					if (key === 'model') {
+						runtime.selectedModelId = value;
+						void this.deps.conversationStore.updateThreadMetadata(conversationId, {
+							lastModelId: value,
+						});
+						if (value !== prevModelId) {
+							const updatedSession =
+								this.deps.harnessSessionManager.getActiveSession(conversationId) ??
+								session;
+							const toModelLabel =
+								updatedSession?.sessionInfo.models?.find((m) => m.id === value)
+									?.label ?? value;
+							this.emitOrCollapseSwitchDivider(conversationId, runtime, {
+								kind: 'model_switch',
+								fromHarnessId: targetHarnessId,
+								fromHarnessLabel: this.getHarnessDisplayName(targetHarnessId),
+								fromModelId: prevModelId,
+								fromModelLabel: prevModelLabel,
+								toHarnessId: targetHarnessId,
+								toHarnessLabel: this.getHarnessDisplayName(targetHarnessId),
+								toModelId: value,
+								toModelLabel,
+							});
+						}
+					} else if (key === 'mode') {
+						runtime.selectedModeId = value;
+						void this.deps.conversationStore.updateThreadMetadata(conversationId, {
+							lastModeId: value,
+						});
+					} else if (key === 'effort') {
+						runtime.selectedEffortId = value;
+						void this.deps.conversationStore.updateThreadMetadata(conversationId, {
+							lastEffortId: value,
+						});
+					}
+				}
+			} catch (error) {
+				const errMsg = error instanceof Error ? error.message : String(error);
+				logger.warn(LOG_SCOPES.SIDE_PANEL, 'Failed to update harness session option', () => ({
+					conversationId,
+					key,
+					value,
+					error: errMsg,
+				}));
+				runtime.lastErrorMessage = errMsg;
+			}
+
+			this.postHarnessStateSyncIfActive(conversationId);
+			this.deps.onConversationStatusChanged?.(conversationId);
+		});
 	}
 
 	/** Cancels the active in-flight turn for the target conversation. */
@@ -1144,10 +1306,76 @@ export class HarnessMessageHandler implements vscode.Disposable {
 					runtime.selectedEffortId = event.session.currentEffortId;
 				}
 				this.harnessConnectionStatuses.set(event.harnessId, { status: 'ready' });
+				if (isActive && runtime.activeTurn?.messageId) {
+					const activeMsg = runtime.messageStore.getMessageById(
+						runtime.activeTurn.messageId
+					);
+					if (activeMsg) {
+						this.deps.postToWebview({
+							type: 'messageUpdated',
+							conversationId,
+							switchGeneration: this.switchGeneration,
+							message: activeMsg,
+						});
+					}
+				}
 				if (isActive) {
 					this.postHarnessStateSync(conversationId);
 				}
 				forceStatusNotify = true;
+				break;
+			}
+			case 'history.transferred': {
+				const msgs = runtime.messageStore.getMessages();
+				let targetDivider: ChatMessage | undefined;
+				for (let i = msgs.length - 1; i >= Math.max(0, msgs.length - 4); i -= 1) {
+					const candidate = msgs[i];
+					if (
+						candidate?.role === 'system' &&
+						(candidate.systemEvent?.kind === 'harness_switch' ||
+							candidate.systemEvent?.kind === 'model_switch')
+					) {
+						targetDivider = candidate;
+						break;
+					}
+				}
+				if (targetDivider && targetDivider.systemEvent) {
+					targetDivider.systemEvent = {
+						...targetDivider.systemEvent,
+						syncedTurnCount: event.turnCount,
+						compactionTier: event.compactionTierIndex,
+					};
+					targetDivider.text = this.formatSwitchDividerText(targetDivider.systemEvent);
+					void this.persistMessageAsync(conversationId, cloneChatMessage(targetDivider));
+					if (isActive) {
+						this.deps.postToWebview({
+							type: 'messageUpdated',
+							conversationId,
+							switchGeneration: this.switchGeneration,
+							message: cloneChatMessage(targetDivider),
+						});
+					}
+				} else if (event.compactionTierIndex > 0) {
+					const compactionEvent: NonNullable<ChatMessage['systemEvent']> = {
+						kind: 'history_compacted',
+						toHarnessId: event.harnessId,
+						toHarnessLabel: this.getHarnessDisplayName(event.harnessId),
+						syncedTurnCount: event.turnCount,
+						compactionTier: event.compactionTierIndex,
+					};
+					const added = runtime.messageStore.addSystemMessage(
+						this.formatSwitchDividerText(compactionEvent),
+						compactionEvent
+					);
+					if (isActive) {
+						this.deps.postToWebview({
+							type: 'messageAdded',
+							conversationId,
+							switchGeneration: this.switchGeneration,
+							message: added,
+						});
+					}
+				}
 				break;
 			}
 			case 'assistant.text.delta': {
@@ -1505,6 +1733,15 @@ export class HarnessMessageHandler implements vscode.Disposable {
 				if (isActive) {
 					this.postHarnessStateSync(conversationId);
 				}
+				if (runtime.queuedSwitch) {
+					const queued = runtime.queuedSwitch;
+					runtime.queuedSwitch = undefined;
+					if (queued.harnessId) {
+						void this.handleSelectHarness(queued.harnessId, conversationId);
+					} else if (queued.modelId) {
+						void this.handleSetHarnessOption('model', queued.modelId, conversationId);
+					}
+				}
 				forceStatusNotify = true;
 				break;
 			}
@@ -1617,6 +1854,107 @@ export class HarnessMessageHandler implements vscode.Disposable {
 		return this.deps.harnessRegistry.getConfigs().find((cfg) => cfg.enabled)?.id;
 	}
 
+	/** Cancels pending approvals/questions and stops an active turn before an immediate switch. */
+	private async cancelActiveTurnForImmediateSwitch(
+		conversationId: string,
+		runtime: ConversationRuntime
+	): Promise<void> {
+		for (const requestId of [...runtime.pendingApprovals.keys()]) {
+			runtime.pendingApprovals.delete(requestId);
+			await this.deps.harnessSessionManager
+				.resolveInteraction(conversationId, requestId, {
+					kind: 'approval',
+					decision: 'cancel_turn',
+				})
+				.catch(() => undefined);
+		}
+		for (const requestId of [...runtime.pendingQuestions.keys()]) {
+			runtime.pendingQuestions.delete(requestId);
+			await this.deps.harnessSessionManager
+				.resolveInteraction(conversationId, requestId, {
+					kind: 'question',
+					answers: {},
+				})
+				.catch(() => undefined);
+		}
+		await this.deps.harnessSessionManager.cancelActiveTurn(conversationId).catch(() => undefined);
+		const deadline = Date.now() + 1_200;
+		while (runtime.activeTurn && Date.now() < deadline) {
+			await new Promise<void>((resolve) => setTimeout(resolve, 60));
+		}
+		if (runtime.activeTurn) {
+			runtime.activeTurn = undefined;
+		}
+	}
+
+	/**
+	 * Emits, collapses, or removes a trailing `role: 'system'` switch divider.
+	 * Never emits on an empty conversation, collapses rapid consecutive switches in place,
+	 * and removes the trailing divider if switching `A -> B -> A` returns to the last
+	 * assistant turn's exact `(harnessId, modelId)` before sending.
+	 */
+	private emitOrCollapseSwitchDivider(
+		conversationId: string,
+		runtime: ConversationRuntime,
+		systemEvent: NonNullable<ChatMessage['systemEvent']>
+	): void {
+		const messages = runtime.messageStore.getMessages();
+		const substantive = messages.filter(isSubstantiveMessage);
+		if (substantive.length === 0) {
+			return;
+		}
+
+		const lastAssistant = [...substantive].reverse().find((msg) => msg.role === 'assistant');
+		if (
+			lastAssistant &&
+			lastAssistant.harnessId === systemEvent.toHarnessId &&
+			(!systemEvent.toModelId || lastAssistant.modelId === systemEvent.toModelId)
+		) {
+			const removed = runtime.messageStore.removeTrailingSystemEvent();
+			if (removed) {
+				void this.deps.conversationStore.removeMessage(conversationId, removed.id);
+				if (this.isConversationActive(conversationId)) {
+					this.deps.postToWebview({
+						type: 'messageRemoved',
+						conversationId,
+						switchGeneration: this.switchGeneration,
+						messageId: removed.id,
+					});
+				}
+			}
+			return;
+		}
+
+		const text = this.formatSwitchDividerText(systemEvent);
+		const { message, replaced } = runtime.messageStore.replaceTrailingSystemEvent(
+			text,
+			systemEvent
+		);
+		if (this.isConversationActive(conversationId)) {
+			this.deps.postToWebview({
+				type: replaced ? 'messageUpdated' : 'messageAdded',
+				conversationId,
+				switchGeneration: this.switchGeneration,
+				message: cloneChatMessage(message),
+			});
+		}
+	}
+
+	/** Formats human-readable summary text for a `role: 'system'` switch or compaction divider. */
+	private formatSwitchDividerText(systemEvent: NonNullable<ChatMessage['systemEvent']>): string {
+		const targetHarness = systemEvent.toHarnessLabel ?? systemEvent.toHarnessId ?? 'agent';
+		const targetModel = systemEvent.toModelLabel ?? systemEvent.toModelId;
+		const target = targetModel ? `${targetHarness} · ${targetModel}` : targetHarness;
+		const syncSuffix =
+			systemEvent.syncedTurnCount && systemEvent.syncedTurnCount > 0
+				? ` (${systemEvent.syncedTurnCount} ${systemEvent.syncedTurnCount === 1 ? 'message' : 'messages'} synced)`
+				: '';
+		if (systemEvent.kind === 'history_compacted') {
+			return `History compacted for ${target}${syncSuffix}`;
+		}
+		return `Switched to ${target}${syncSuffix}`;
+	}
+
 	/** Resolves a human-friendly display name for a harness ID. */
 	private getHarnessDisplayName(harnessId: HarnessId): string {
 		return this.deps.harnessRegistry.getConfig(harnessId)?.displayName ?? harnessId;
@@ -1689,6 +2027,21 @@ export class HarnessMessageHandler implements vscode.Disposable {
 			})
 		);
 
+		const queuedSwitch = runtime.queuedSwitch
+			? {
+					harnessId: runtime.queuedSwitch.harnessId,
+					harnessDisplayName: runtime.queuedSwitch.harnessId
+						? this.getHarnessDisplayName(runtime.queuedSwitch.harnessId)
+						: undefined,
+					modelId: runtime.queuedSwitch.modelId,
+					modelLabel: runtime.queuedSwitch.modelId
+						? activeSession?.sessionInfo.models?.find(
+								(m) => m.id === runtime.queuedSwitch?.modelId
+							)?.label ?? runtime.queuedSwitch.modelId
+						: undefined,
+				}
+			: undefined;
+
 		const snapshot: HarnessStateSnapshot = {
 			conversationId,
 			switchGeneration,
@@ -1699,6 +2052,7 @@ export class HarnessMessageHandler implements vscode.Disposable {
 				id: item.id,
 				label: item.label,
 				description: item.description,
+				...(item.maxInputTokens ? { maxInputTokens: item.maxInputTokens } : {}),
 			})),
 			currentModelId: activeSession?.sessionInfo.currentModelId ?? runtime.selectedModelId,
 			modes: (activeSession?.sessionInfo.modes ?? []).map((item) => ({
@@ -1721,6 +2075,11 @@ export class HarnessMessageHandler implements vscode.Disposable {
 			authMethods: authMethodsView,
 			errorMessage: runtime.lastErrorMessage,
 			activeTurn: runtime.activeTurn ? { ...runtime.activeTurn } : undefined,
+			queuedSwitch,
+			previousHarnessId: runtime.previousHarnessId,
+			previousHarnessDisplayName: runtime.previousHarnessId
+				? this.getHarnessDisplayName(runtime.previousHarnessId)
+				: undefined,
 			contextWindow: runtime.lastContextWindow,
 			isRefreshingHarnesses: this.isRefreshingHarnesses,
 		};

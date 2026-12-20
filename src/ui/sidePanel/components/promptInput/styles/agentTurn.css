@@ -590,3 +590,135 @@
 	flex-shrink: 0;
 }
 
+/* Mid-Conversation Switch Dividers & Compaction Pills */
+.hk-message-item--system {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 6px 0;
+	padding: 2px 8px;
+	font-size: 11px;
+	color: var(--vscode-descriptionForeground);
+	text-align: center;
+}
+
+.hk-message-item--system::before,
+.hk-message-item--system::after {
+	content: '';
+	flex: 1 1 20px;
+	height: 1px;
+	background-color: var(--vscode-panel-border, rgba(255, 255, 255, 0.12));
+}
+
+.hk-system-divider-label {
+	padding: 1px 8px;
+	border-radius: 999px;
+	background-color: var(--vscode-badge-background, rgba(128, 128, 128, 0.16));
+	color: var(--vscode-descriptionForeground);
+	white-space: nowrap;
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.hk-system-compaction-pill {
+	padding: 1px 7px;
+	border-radius: 999px;
+	font-size: 10.5px;
+	background-color: rgba(100, 150, 220, 0.14);
+	color: var(--vscode-textLink-foreground, #4daafc);
+	white-space: nowrap;
+}
+
+.hk-system-compaction-pill--warn {
+	background-color: rgba(204, 167, 0, 0.16);
+	color: var(--vscode-editorWarning-foreground, #cca700);
+}
+
+/* Visual accent when an assistant turn switches harness or model */
+.hk-assistant-header--switched .hk-assistant-badge {
+	border-left: 2px solid var(--vscode-textLink-foreground, #4daafc);
+	padding-left: 6px;
+}
+
+/* Queued mid-turn switch chip in hint bar */
+.hk-queued-switch-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	margin-left: auto;
+	padding: 1px 6px;
+	border-radius: 999px;
+	background-color: var(--vscode-badge-background, rgba(128, 128, 128, 0.2));
+	color: var(--vscode-foreground);
+	font-size: 10.5px;
+	max-width: 100%;
+	min-width: 0;
+}
+
+.hk-queued-switch-label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.hk-queued-switch-now-btn {
+	padding: 1px 5px;
+	border-radius: 4px;
+	border: 1px solid var(--vscode-button-background, #0e639c);
+	background-color: transparent;
+	color: var(--vscode-textLink-foreground, #4daafc);
+	font-family: inherit;
+	font-size: 10px;
+	font-weight: 600;
+	cursor: pointer;
+	white-space: nowrap;
+}
+
+.hk-queued-switch-now-btn:hover {
+	background-color: var(--vscode-button-background, #0e639c);
+	color: var(--vscode-button-foreground, #ffffff);
+}
+
+.hk-queued-switch-cancel-btn {
+	padding: 0 3px;
+	border: none;
+	background: transparent;
+	color: var(--vscode-descriptionForeground);
+	font-size: 12px;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.hk-queued-switch-cancel-btn:hover {
+	color: var(--vscode-foreground);
+}
+
+/* Mid-turn notice inside option dropdown */
+.hk-option-dropdown-notice {
+	padding: 5px 10px;
+	font-size: 11px;
+	line-height: 1.35;
+	color: var(--vscode-descriptionForeground);
+	background-color: var(--vscode-editorWidget-background);
+	border-bottom: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.1));
+}
+
+/* Secondary revert button on auth banner after failed switch */
+.hk-auth-revert-btn {
+	padding: 4px 10px;
+	border-radius: 4px;
+	border: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.2));
+	background-color: transparent;
+	color: var(--vscode-foreground);
+	font-family: inherit;
+	font-size: 11.5px;
+	cursor: pointer;
+}
+
+.hk-auth-revert-btn:hover {
+	background-color: var(--vscode-list-hoverBackground);
+}
+

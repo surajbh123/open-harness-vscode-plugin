@@ -194,6 +194,7 @@ export class CodexAppServerAdapter implements IHarnessAdapter {
 			sessionFork: true,
 			sessionRollback: true,
 			dynamicModels: true,
+			liveModelSwitch: true,
 			dynamicModes: true,
 			dynamicEffortLevels: true,
 			imageInput: true,
@@ -243,10 +244,18 @@ export class CodexAppServerAdapter implements IHarnessAdapter {
 			cwd: config.cwd,
 		})) as Record<string, unknown> | undefined;
 
-		const resolvedId = this.extractThreadId(result) || sessionId;
+		const resolvedId = this.extractThreadId(result);
+		if (resolvedId && resolvedId !== sessionId) {
+			throw new Error(
+				`Codex thread/resume returned unexpected threadId "${resolvedId}" (expected "${sessionId}").`
+			);
+		}
 		this.sessionInfo = {
 			...this.sessionInfo,
-			sessionId: resolvedId,
+			sessionId: resolvedId || sessionId,
+			...(config.modelId ? { currentModelId: config.modelId } : {}),
+			...(config.modeId ? { currentModeId: config.modeId } : {}),
+			...(config.effortId ? { currentEffortId: config.effortId } : {}),
 		};
 		this.emitSessionReady();
 		return this.sessionInfo;
@@ -309,7 +318,10 @@ export class CodexAppServerAdapter implements IHarnessAdapter {
 		input: NormalizedTurnInput
 	): Promise<{ turnId: string }> {
 		const transport = this.requireTransport();
-		const textPayload = await translateToXmlEnvelope(input);
+		const currentTurnXml = await translateToXmlEnvelope(input);
+		const textPayload = input.historyTransfer
+			? `${input.historyTransfer.xmlEnvelope}\n\n${currentTurnXml}`
+			: currentTurnXml;
 
 		const result = (await transport.sendRequest(
 			'turn/start',
@@ -428,11 +440,20 @@ export class CodexAppServerAdapter implements IHarnessAdapter {
 				if (!id) {
 					continue;
 				}
+				const rawMaxTokens =
+					typeof entry.maxInputTokens === 'number'
+						? entry.maxInputTokens
+						: typeof entry.contextWindow === 'number'
+							? entry.contextWindow
+							: typeof entry.context_window === 'number'
+								? entry.context_window
+								: undefined;
 				models.push({
 					id,
 					label: typeof entry.displayName === 'string' ? entry.displayName : id,
 					description:
 						typeof entry.description === 'string' ? entry.description : undefined,
+					...(rawMaxTokens && rawMaxTokens > 0 ? { maxInputTokens: rawMaxTokens } : {}),
 				});
 			}
 			if (models.length > 0) {
@@ -561,6 +582,18 @@ export class CodexAppServerAdapter implements IHarnessAdapter {
 			const tokenUsage = payload.tokenUsage as Record<string, unknown> | undefined;
 			const last = (tokenUsage?.last ?? tokenUsage) as Record<string, unknown> | undefined;
 			if (last) {
+				const inputTokens = Number(last.inputTokens ?? last.input_tokens ?? 0);
+				const outputTokens = Number(last.outputTokens ?? last.output_tokens ?? 0);
+				const totalTokens = Number(
+					last.totalTokens ?? last.total_tokens ?? inputTokens + outputTokens
+				);
+				const modelContextWindow = Number(
+					tokenUsage?.modelContextWindow ??
+						tokenUsage?.model_context_window ??
+						last.modelContextWindow ??
+						last.contextWindow ??
+						0
+				);
 				this.eventEmitter.fire({
 					type: 'usage.updated',
 					harnessId: this.id,
@@ -568,16 +601,24 @@ export class CodexAppServerAdapter implements IHarnessAdapter {
 					turnId,
 					usage: {
 						turnUsage: {
-							inputTokens: Number(last.inputTokens ?? last.input_tokens ?? 0),
+							inputTokens,
 							cachedInputTokens: Number(
 								last.cachedInputTokens ?? last.cached_input_tokens ?? 0
 							),
-							outputTokens: Number(last.outputTokens ?? last.output_tokens ?? 0),
+							outputTokens,
 							reasoningTokens:
 								last.reasoningOutputTokens !== undefined
 									? Number(last.reasoningOutputTokens)
 									: undefined,
 						},
+						...(Number.isFinite(modelContextWindow) && modelContextWindow > 0
+							? {
+									contextWindow: {
+										used: Math.min(modelContextWindow, Math.max(0, totalTokens)),
+										size: modelContextWindow,
+									},
+								}
+							: {}),
 					},
 				});
 			}

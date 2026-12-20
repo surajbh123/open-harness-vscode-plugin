@@ -55,6 +55,18 @@ interface DropdownMenuEntry {
 	onSelect: () => void;
 }
 
+/** Formats an optional token count into a compact badge string (e.g. `200k`, `1M`). */
+function formatContextWindowBadge(maxInputTokens?: number): string | undefined {
+	if (!maxInputTokens || maxInputTokens <= 0) {
+		return undefined;
+	}
+	if (maxInputTokens >= 1_000_000) {
+		const m = maxInputTokens / 1_000_000;
+		return Number.isInteger(m) ? `${m}M` : `${m.toFixed(1)}M`;
+	}
+	return `${Math.round(maxInputTokens / 1000)}k`;
+}
+
 /** Formats a discovered harness CLI version without duplicating a leading `v` or product prefix. */
 function formatHarnessVersion(version?: string): string {
 	if (!version) {
@@ -404,6 +416,7 @@ export function createOptionsController(
 					id: `model:${model.id}`,
 					label: model.label,
 					description: model.description,
+					badge: formatContextWindowBadge(model.maxInputTokens),
 					selected: model.id === state.harness.currentModelId,
 					onSelect: () => {
 						state.optionValues.efficiency = model.id;
@@ -514,6 +527,14 @@ export function createOptionsController(
 			header.appendChild(refreshBtn);
 		}
 		container.appendChild(header);
+
+		if (state.harness.activeTurn && (option.id === 'agent' || option.id === 'efficiency')) {
+			const notice = document.createElement('div');
+			notice.className = 'hk-option-dropdown-notice';
+			notice.textContent =
+				'Turn in progress — selecting a new harness or model will apply after this response.';
+			container.appendChild(notice);
+		}
 
 		const body = document.createElement('div');
 		body.className = 'hk-option-dropdown-body';
@@ -739,6 +760,7 @@ export function createOptionsController(
 		if (elements.hintBar && elements.hintTextEl) {
 			elements.hintBar.classList.remove('is-hidden');
 			elements.hintTextEl.textContent = formatConnectionStatus(snapshot);
+			renderQueuedSwitchChip(snapshot);
 		}
 		if (elements.contextMeterEl && elements.contextMeterFillEl && elements.contextMeterLabelEl) {
 			if (snapshot.contextWindow && snapshot.contextWindow.size > 0) {
@@ -793,6 +815,77 @@ export function createOptionsController(
 				openDropdown(openOption);
 			}
 		}
+	}
+
+	/** Renders or removes the inline queued mid-turn switch chip inside `#hint-bar`. */
+	function renderQueuedSwitchChip(snapshot: HarnessStateSnapshot): void {
+		const hintBar = elements.hintBar;
+		if (!hintBar) {
+			return;
+		}
+		hintBar.querySelector('.hk-queued-switch-chip')?.remove();
+		const queued = snapshot.queuedSwitch;
+		if (!queued || (!queued.harnessId && !queued.modelId)) {
+			return;
+		}
+
+		const chip = document.createElement('div');
+		chip.className = 'hk-queued-switch-chip';
+
+		const label = document.createElement('span');
+		label.className = 'hk-queued-switch-label';
+		const targetText =
+			queued.harnessDisplayName ??
+			queued.harnessId ??
+			queued.modelLabel ??
+			queued.modelId ??
+			'Next';
+		label.textContent = `Next: ${targetText}`;
+		label.title = `Queued switch to ${targetText} after this turn finishes`;
+		chip.appendChild(label);
+
+		const nowBtn = document.createElement('button');
+		nowBtn.type = 'button';
+		nowBtn.className = 'hk-queued-switch-now-btn';
+		nowBtn.textContent = 'Switch Now';
+		nowBtn.title = 'Stop current response and switch immediately';
+		nowBtn.addEventListener('click', (event) => {
+			event.stopPropagation();
+			if (queued.harnessId) {
+				vscode.postMessage({
+					type: 'selectHarness',
+					conversationId: state.activeConversationId ?? undefined,
+					harnessId: queued.harnessId,
+					forceCancelActiveTurn: true,
+				});
+			} else if (queued.modelId) {
+				vscode.postMessage({
+					type: 'setHarnessOption',
+					conversationId: state.activeConversationId ?? undefined,
+					key: 'model',
+					value: queued.modelId,
+					forceCancelActiveTurn: true,
+				});
+			}
+		});
+		chip.appendChild(nowBtn);
+
+		const cancelBtn = document.createElement('button');
+		cancelBtn.type = 'button';
+		cancelBtn.className = 'hk-queued-switch-cancel-btn';
+		cancelBtn.textContent = '×';
+		cancelBtn.title = 'Cancel queued switch';
+		cancelBtn.setAttribute('aria-label', 'Cancel queued switch');
+		cancelBtn.addEventListener('click', (event) => {
+			event.stopPropagation();
+			vscode.postMessage({
+				type: 'cancelQueuedSwitch',
+				conversationId: state.activeConversationId ?? undefined,
+			});
+		});
+		chip.appendChild(cancelBtn);
+
+		hintBar.appendChild(chip);
 	}
 
 	/** Handles delegated clicks on composer option buttons, opening floating dropdowns or toggling pills. */

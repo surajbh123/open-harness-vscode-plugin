@@ -146,7 +146,7 @@ export class AgyStreamJsonAdapter implements IHarnessAdapter {
 		return this.sessionInfo;
 	}
 
-	/** Updates selected model, mode, or effort and restarts the stream process on next turn if needed. */
+	/** Updates selected model, mode, or effort and terminates the idle child so updated CLI flags apply on next turn. */
 	public async setSessionOption(
 		_sessionId: string,
 		key: 'model' | 'mode' | 'effort' | string,
@@ -155,12 +155,20 @@ export class AgyStreamJsonAdapter implements IHarnessAdapter {
 		if (typeof value !== 'string') {
 			return;
 		}
-		if (key === 'model') {
+		let changed = false;
+		if (key === 'model' && this.sessionInfo.currentModelId !== value) {
 			this.sessionInfo = { ...this.sessionInfo, currentModelId: value };
-		} else if (key === 'mode') {
+			changed = true;
+		} else if (key === 'mode' && this.sessionInfo.currentModeId !== value) {
 			this.sessionInfo = { ...this.sessionInfo, currentModeId: value };
-		} else if (key === 'effort') {
+			changed = true;
+		} else if (key === 'effort' && this.sessionInfo.currentEffortId !== value) {
 			this.sessionInfo = { ...this.sessionInfo, currentEffortId: value };
+			changed = true;
+		}
+		// agy stream-json reads --model/--mode/--effort only at process spawn time.
+		if (changed && this.child && !this.activeTurnId) {
+			await this.killChild();
 		}
 		this.emitSessionReady();
 	}
@@ -171,11 +179,23 @@ export class AgyStreamJsonAdapter implements IHarnessAdapter {
 		input: NormalizedTurnInput
 	): Promise<{ turnId: string }> {
 		if (!this.child || this.child.killed) {
-			await this.spawnProcess({ cwd: this.cwd }, sessionId || undefined);
+			const resumeId = input.historyTransfer?.mode === 'full' ? undefined : sessionId || undefined;
+			await this.spawnProcess(
+				{
+					cwd: this.cwd,
+					modelId: this.sessionInfo.currentModelId,
+					modeId: this.sessionInfo.currentModeId,
+					effortId: this.sessionInfo.currentEffortId,
+				},
+				resumeId
+			);
 		}
 		const turnId = `agy-stream-turn-${crypto.randomUUID()}`;
 		this.activeTurnId = turnId;
-		const textPayload = await translateToXmlEnvelope(input);
+		const currentTurnXml = await translateToXmlEnvelope(input);
+		const textPayload = input.historyTransfer
+			? `${input.historyTransfer.xmlEnvelope}\n\n${currentTurnXml}`
+			: currentTurnXml;
 
 		this.eventEmitter.fire({
 			type: 'turn.started',

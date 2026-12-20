@@ -463,7 +463,22 @@ export class AcpHarnessAdapter implements IHarnessAdapter {
 				harnessId: this.id,
 				session: sessionInfo,
 			});
-			return sessionInfo;
+			if (config.modelId && sessionInfo.currentModelId !== config.modelId) {
+				await this.setSessionOption(sessionInfo.sessionId, 'model', config.modelId).catch(
+					() => undefined
+				);
+			}
+			if (config.modeId && sessionInfo.currentModeId !== config.modeId) {
+				await this.setSessionOption(sessionInfo.sessionId, 'mode', config.modeId).catch(
+					() => undefined
+				);
+			}
+			if (config.effortId && sessionInfo.currentEffortId !== config.effortId) {
+				await this.setSessionOption(sessionInfo.sessionId, 'effort', config.effortId).catch(
+					() => undefined
+				);
+			}
+			return this.sessions.get(sessionInfo.sessionId) ?? sessionInfo;
 		} catch (error) {
 			this.maybeEmitAuthRequired(error);
 			throw error;
@@ -525,11 +540,18 @@ export class AcpHarnessAdapter implements IHarnessAdapter {
 		}
 
 		if (key === 'model') {
-			await transport.sendRequest('session/set_model', {
-				sessionId,
-				modelId: stringValue,
-			});
-			this.applyLocalSessionOptionUpdate(sessionId, 'model', stringValue);
+			try {
+				await transport.sendRequest('session/set_model', {
+					sessionId,
+					modelId: stringValue,
+				});
+				this.applyLocalSessionOptionUpdate(sessionId, 'model', stringValue);
+			} catch (error) {
+				if (error instanceof JsonRpcRemoteError && error.code === -32601) {
+					this.capabilities = { ...this.capabilities, liveModelSwitch: false };
+				}
+				throw error;
+			}
 		}
 	}
 
@@ -545,9 +567,19 @@ export class AcpHarnessAdapter implements IHarnessAdapter {
 		const turnId = crypto.randomUUID();
 		this.activeTurns.set(sessionId, turnId);
 
-		const promptBlocks: ContentBlock[] = this.capabilities.embeddedContextBlocks
-			? await translateToAcpContentBlocks(input)
-			: [{ type: 'text', text: await translateToXmlEnvelope(input) }];
+		let promptBlocks: ContentBlock[];
+		if (this.capabilities.embeddedContextBlocks) {
+			const currentBlocks = await translateToAcpContentBlocks(input);
+			promptBlocks = input.historyTransfer
+				? [{ type: 'text', text: input.historyTransfer.xmlEnvelope }, ...currentBlocks]
+				: currentBlocks;
+		} else {
+			const currentXml = await translateToXmlEnvelope(input);
+			const combined = input.historyTransfer
+				? `${input.historyTransfer.xmlEnvelope}\n\n${currentXml}`
+				: currentXml;
+			promptBlocks = [{ type: 'text', text: combined }];
+		}
 
 		this.eventEmitter.fire({
 			type: 'turn.started',
@@ -696,6 +728,7 @@ export class AcpHarnessAdapter implements IHarnessAdapter {
 			midTurnCancel: true,
 			ideFileSystemCallbacks: true,
 			dynamicModels: true,
+			liveModelSwitch: true,
 			dynamicModes: true,
 			dynamicEffortLevels: true,
 			dynamicSlashCommands: true,

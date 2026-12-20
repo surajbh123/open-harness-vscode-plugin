@@ -357,6 +357,24 @@ declare global {
 				}
 				break;
 			}
+			case 'messageUpdated': {
+				if (!isForActiveConversation(data.conversationId, data.switchGeneration)) {
+					return;
+				}
+				if (data.message) {
+					messageListController.updateMessage(data.message);
+				}
+				break;
+			}
+			case 'messageRemoved': {
+				if (!isForActiveConversation(data.conversationId, data.switchGeneration)) {
+					return;
+				}
+				if (data.messageId) {
+					messageListController.removeMessage(data.messageId);
+				}
+				break;
+			}
 			case 'updateConfig': {
 				if (data.config) {
 					optionsController.applyConfig(data.config);
@@ -397,7 +415,11 @@ declare global {
 				if (!isForActiveConversation(data.conversationId, data.switchGeneration)) {
 					return;
 				}
+				const prevHarnessId = state.harness.activeHarnessId;
 				optionsController.applyHarnessState(data);
+				if (prevHarnessId && data.activeHarnessId && prevHarnessId !== data.activeHarnessId) {
+					slashPickerController.closePicker();
+				}
 				messageListController.syncAuthBanner(data);
 				textareaControllerRef?.updateSendButtonState();
 				threadStreamingDotEl?.classList.toggle('is-hidden', !data.activeTurn);
