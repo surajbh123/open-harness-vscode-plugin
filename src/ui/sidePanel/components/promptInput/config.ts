@@ -604,7 +604,7 @@ export const DEFAULT_PROMPT_INPUT_CONFIG: PromptInputConfig = {
 			icon: 'sliders',
 			variant: 'icon',
 			tooltip: 'Composer settings',
-			enabled: true,
+			enabled: false,
 		},
 	],
 	footerRightActions: [

@@ -1,15 +1,19 @@
 import { getFileBaseName } from '../../../../../../stateStore/context/contextTypes';
 import {
 	copyTextToClipboard,
+	createCommandGroup,
 	createReadFilesGroup,
+	isGroupableCommandToolCall,
 	isGroupableReadToolCall,
 	stripAnsiCodes,
+	type CommandGroupController,
 	type ReadFilesGroupController,
 } from '../../../harnessOutput/client';
 import type { ToolCallViewModel } from '../../config';
 import type { ComposerState, VsCodeWebviewApi } from '../state/composerState';
 
 const readGroupControllers = new WeakMap<HTMLElement, ReadFilesGroupController>();
+const commandGroupControllers = new WeakMap<HTMLElement, CommandGroupController>();
 
 /** Finds the Read Files group controller inside `.hk-tool-list` that owns a given `toolCallId`. */
 function findReadGroupForToolCall(
@@ -33,6 +37,28 @@ function createTrackedReadGroup(
 ): ReadFilesGroupController {
 	const controller = createReadFilesGroup(state, vscode);
 	readGroupControllers.set(controller.element, controller);
+	return controller;
+}
+
+/** Finds the Commands group controller inside `.hk-tool-list` that owns a given `toolCallId`. */
+function findCommandGroupForToolCall(
+	listEl: HTMLElement,
+	toolCallId: string
+): CommandGroupController | undefined {
+	const groups = listEl.querySelectorAll<HTMLElement>('.hk-cmd-group');
+	for (const groupEl of groups) {
+		const controller = commandGroupControllers.get(groupEl);
+		if (controller?.hasToolCall(toolCallId)) {
+			return controller;
+		}
+	}
+	return undefined;
+}
+
+/** Creates and registers a new Commands group controller tracked via WeakMap. */
+function createTrackedCommandGroup(): CommandGroupController {
+	const controller = createCommandGroup();
+	commandGroupControllers.set(controller.element, controller);
 	return controller;
 }
 
@@ -226,10 +252,18 @@ export function upsertToolCallCard(
 		}
 	}
 
-	const existingGroup = findReadGroupForToolCall(listEl, toolCall.toolCallId);
+	const existingReadGroup = findReadGroupForToolCall(listEl, toolCall.toolCallId);
+	const existingCommandGroup = findCommandGroupForToolCall(listEl, toolCall.toolCallId);
+
 	if (isGroupableReadToolCall(toolCall)) {
-		if (existingGroup) {
-			existingGroup.upsertToolCall(toolCall);
+		if (existingCommandGroup) {
+			const isEmpty = existingCommandGroup.removeToolCall(toolCall.toolCallId);
+			if (isEmpty) {
+				existingCommandGroup.element.remove();
+			}
+		}
+		if (existingReadGroup) {
+			existingReadGroup.upsertToolCall(toolCall);
 			return;
 		}
 
@@ -271,16 +305,72 @@ export function upsertToolCallCard(
 		return;
 	}
 
-	if (existingGroup) {
-		const isEmpty = existingGroup.removeToolCall(toolCall.toolCallId);
+	if (isGroupableCommandToolCall(toolCall)) {
+		if (existingReadGroup) {
+			const isEmpty = existingReadGroup.removeToolCall(toolCall.toolCallId);
+			if (isEmpty) {
+				existingReadGroup.element.remove();
+			}
+		}
+		if (existingCommandGroup) {
+			existingCommandGroup.upsertToolCall(toolCall);
+			return;
+		}
+
+		const existingCard = listEl.querySelector<HTMLElement>(
+			`.hk-tool-card[data-tool-call-id="${CSS.escape(toolCall.toolCallId)}"]`
+		);
+		if (existingCard) {
+			const prevGroup =
+				existingCard.previousElementSibling instanceof HTMLElement
+					? commandGroupControllers.get(existingCard.previousElementSibling)
+					: undefined;
+			const nextGroup =
+				existingCard.nextElementSibling instanceof HTMLElement
+					? commandGroupControllers.get(existingCard.nextElementSibling)
+					: undefined;
+			const adjacentGroup = prevGroup ?? nextGroup;
+			if (adjacentGroup) {
+				existingCard.remove();
+				adjacentGroup.upsertToolCall(toolCall);
+				return;
+			}
+			const replacementGroup = createTrackedCommandGroup();
+			replacementGroup.upsertToolCall(toolCall);
+			existingCard.replaceWith(replacementGroup.element);
+			return;
+		}
+
+		const lastChild = listEl.lastElementChild;
+		const trailingGroup =
+			lastChild instanceof HTMLElement ? commandGroupControllers.get(lastChild) : undefined;
+		if (trailingGroup) {
+			trailingGroup.upsertToolCall(toolCall);
+			return;
+		}
+
+		const group = createTrackedCommandGroup();
+		group.upsertToolCall(toolCall);
+		listEl.appendChild(group.element);
+		return;
+	}
+
+	if (existingReadGroup) {
+		const isEmpty = existingReadGroup.removeToolCall(toolCall.toolCallId);
 		if (isEmpty) {
-			existingGroup.element.remove();
+			existingReadGroup.element.remove();
+		}
+	}
+	if (existingCommandGroup) {
+		const isEmpty = existingCommandGroup.removeToolCall(toolCall.toolCallId);
+		if (isEmpty) {
+			existingCommandGroup.element.remove();
 		}
 	}
 
 	const newCard = renderToolCallCard(toolCall, state, vscode);
 	const existing = listEl.querySelector<HTMLElement>(
-		`[data-tool-call-id="${CSS.escape(toolCall.toolCallId)}"]`
+		`.hk-tool-card[data-tool-call-id="${CSS.escape(toolCall.toolCallId)}"]`
 	);
 	if (existing) {
 		const wasOpen = existing.querySelector<HTMLDetailsElement>('.hk-tool-output')?.open ?? false;

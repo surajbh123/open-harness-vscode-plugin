@@ -1,3 +1,105 @@
+/* Zolari Pure Black & Indigo design tokens (with light & high-contrast theme variants) */
+:root {
+	--zk-bg: #000000;
+	--zk-surface-card: #070709;
+	--zk-surface-popover: #0b0b0f;
+	--zk-surface-pill: #0e0e13;
+	--zk-surface-row-hover: #0d0d12;
+	--zk-surface-hover: #121218;
+	--zk-surface-code: #14141c;
+	--zk-surface-active: #16161f;
+	--zk-user-bg: #111322;
+	--zk-user-border: #272b45;
+	--zk-user-divider: #1d2036;
+	--zk-border-subtle: #141418;
+	--zk-border-row: #111116;
+	--zk-border-card: #18181f;
+	--zk-border: #1e1e24;
+	--zk-border-strong: #23232d;
+	--zk-accent: #6366f1;
+	--zk-accent-bright: #818cf8;
+	--zk-accent-soft: #a5b4fc;
+	--zk-accent-pale: #c7d2fe;
+	--zk-accent-tint: rgba(99, 102, 241, 0.18);
+	--zk-text-primary: #f4f4f5;
+	--zk-text-body: #e4e4e7;
+	--zk-text-code: #d4d4d8;
+	--zk-text-secondary: #a1a1aa;
+	--zk-text-muted: #71717a;
+	--zk-text-faint: #52525b;
+	--zk-green: #34d399;
+	--zk-track: #18181b;
+}
+
+body.vscode-light {
+	--zk-bg: #ffffff;
+	--zk-surface-card: #f8f8fb;
+	--zk-surface-popover: #ffffff;
+	--zk-surface-pill: #ffffff;
+	--zk-surface-row-hover: #f1f2f7;
+	--zk-surface-hover: #eceef6;
+	--zk-surface-code: #eef0f8;
+	--zk-surface-active: #e6e8f8;
+	--zk-user-bg: #eef2ff;
+	--zk-user-border: #c7d2fe;
+	--zk-user-divider: #dce2fc;
+	--zk-border-subtle: #e4e4ec;
+	--zk-border-row: #ebebf2;
+	--zk-border-card: #dcdce6;
+	--zk-border: #d4d4e0;
+	--zk-border-strong: #c4c4d4;
+	--zk-accent: #4f46e5;
+	--zk-accent-bright: #6366f1;
+	--zk-accent-soft: #4338ca;
+	--zk-accent-pale: #3730a3;
+	--zk-accent-tint: rgba(79, 70, 229, 0.12);
+	--zk-text-primary: #18181b;
+	--zk-text-body: #27272a;
+	--zk-text-code: #3f3f46;
+	--zk-text-secondary: #52525b;
+	--zk-text-muted: #71717a;
+	--zk-text-faint: #a1a1aa;
+	--zk-green: #059669;
+	--zk-track: #e4e4e7;
+}
+
+body.vscode-high-contrast,
+body.vscode-high-contrast-light {
+	--zk-bg: var(--vscode-sideBar-background);
+	--zk-surface-card: var(--vscode-editorWidget-background);
+	--zk-surface-popover: var(--vscode-editorWidget-background);
+	--zk-surface-pill: var(--vscode-editorWidget-background);
+	--zk-surface-row-hover: var(--vscode-list-hoverBackground);
+	--zk-surface-hover: var(--vscode-list-hoverBackground);
+	--zk-surface-code: var(--vscode-textCodeBlock-background);
+	--zk-surface-active: var(--vscode-list-activeSelectionBackground);
+	--zk-user-bg: var(--vscode-editorWidget-background);
+	--zk-user-border: var(--vscode-contrastBorder, var(--vscode-focusBorder));
+	--zk-user-divider: var(--vscode-contrastBorder, var(--vscode-panel-border));
+	--zk-border-subtle: var(--vscode-contrastBorder, var(--vscode-panel-border));
+	--zk-border-row: var(--vscode-contrastBorder, var(--vscode-panel-border));
+	--zk-border-card: var(--vscode-contrastBorder, var(--vscode-panel-border));
+	--zk-border: var(--vscode-contrastBorder, var(--vscode-panel-border));
+	--zk-border-strong: var(--vscode-contrastBorder, var(--vscode-focusBorder));
+	--zk-accent: var(--vscode-button-background);
+	--zk-accent-bright: var(--vscode-textLink-foreground);
+	--zk-accent-soft: var(--vscode-textLink-foreground);
+	--zk-accent-pale: var(--vscode-textLink-foreground);
+	--zk-accent-tint: var(--vscode-badge-background);
+	--zk-text-primary: var(--vscode-foreground);
+	--zk-text-body: var(--vscode-foreground);
+	--zk-text-code: var(--vscode-foreground);
+	--zk-text-secondary: var(--vscode-foreground);
+	--zk-text-muted: var(--vscode-descriptionForeground);
+	--zk-text-faint: var(--vscode-descriptionForeground);
+	--zk-green: var(--vscode-testing-iconPassed);
+	--zk-track: var(--vscode-panel-border);
+}
+
+body {
+	background-color: var(--zk-bg) !important;
+}
+
 .hk-panel-view {
 	flex: 1;
 	min-height: 0;
@@ -18,8 +120,8 @@
 	height: 28px;
 	min-height: 28px;
 	padding: 0 10px 0 12px;
-	border-bottom: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.08));
-	background-color: var(--vscode-sideBar-background);
+	border-bottom: 1px solid var(--zk-border-subtle);
+	background-color: var(--zk-bg);
 	box-sizing: border-box;
 	flex-shrink: 0;
 }
@@ -35,16 +137,17 @@
 	border: none;
 	border-radius: 5px;
 	background: transparent;
-	color: var(--vscode-foreground);
+	color: var(--zk-text-secondary);
 	font-family: inherit;
-	font-size: 12px;
+	font-size: 11.5px;
 	font-weight: 500;
 	text-align: left;
 	cursor: pointer;
 }
 
 .hk-thread-header-title:hover {
-	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.07));
+	color: var(--zk-text-body);
+	background-color: var(--zk-surface-hover);
 }
 
 .hk-thread-header-title:focus-visible,
@@ -192,7 +295,10 @@
 .hk-message-item--assistant {
 	align-self: stretch;
 	max-width: 100%;
-	background-color: var(--vscode-sideBarSectionHeader-background, rgba(128, 128, 128, 0.08));
+	padding: 4px 2px;
+	border: none;
+	border-radius: 0;
+	background-color: transparent;
 }
 
 .hk-composer-wrapper {
@@ -208,13 +314,17 @@
 .hk-composer-outer {
 	position: relative;
 	border-radius: 14px;
-	border: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.1));
-	background-color: var(--vscode-sideBarSectionHeader-background, rgba(255, 255, 255, 0.03));
-	padding: 8px;
+	border: 1px solid var(--zk-border);
+	background-color: var(--zk-surface-card);
+	padding: 10px 12px 9px;
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
 	transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.hk-composer-outer:focus-within {
+	border-color: var(--zk-border-strong);
 }
 
 .hk-composer-banner {
@@ -310,9 +420,9 @@ body.vscode-high-contrast-light .hk-composer-banner {
 	align-items: center;
 	justify-content: space-between;
 	gap: 8px;
-	padding: 2px 6px 0;
-	font-size: 12px;
-	color: var(--vscode-descriptionForeground);
+	padding: 0 2px;
+	font-size: 11px;
+	color: var(--zk-text-muted);
 }
 
 .hk-hint-bar.is-hidden {
@@ -322,11 +432,12 @@ body.vscode-high-contrast-light .hk-composer-banner {
 .hk-hint-left {
 	display: flex;
 	align-items: center;
-	gap: 7px;
+	gap: 6px;
 	min-width: 0;
 }
 
 .hk-hint-text {
+	color: var(--zk-text-secondary);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -336,7 +447,7 @@ body.vscode-high-contrast-light .hk-composer-banner {
 	width: 6px;
 	height: 6px;
 	border-radius: 50%;
-	background-color: var(--vscode-testing-iconPassed, #3fb998);
+	background-color: var(--zk-green);
 	flex-shrink: 0;
 }
 
@@ -348,66 +459,82 @@ body.vscode-high-contrast-light .hk-composer-banner {
 }
 
 .hk-composer-card {
-	border-radius: 10px;
-	border: 1px solid var(--vscode-input-border, rgba(255, 255, 255, 0.12));
-	background-color: var(--vscode-input-background, rgba(255, 255, 255, 0.04));
-	padding: 10px;
+	border-radius: 0;
+	border: none;
+	background-color: transparent;
+	padding: 0;
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
-}
-
-.hk-composer-card:focus-within {
-	border-color: var(--vscode-focusBorder, rgba(255, 255, 255, 0.28));
 }
 
 .hk-top-options {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 6px;
+	gap: 2px;
 }
 
 .hk-top-options:empty {
 	display: none;
 }
 
+.hk-top-options > button + button,
+.hk-footer-left > button + button {
+	position: relative;
+	margin-left: 8px;
+}
+
+.hk-top-options > button + button::before,
+.hk-footer-left > button + button::before {
+	content: '';
+	position: absolute;
+	left: -5px;
+	top: 50%;
+	transform: translateY(-50%);
+	width: 1px;
+	height: 12px;
+	background-color: var(--zk-border);
+	pointer-events: none;
+}
+
 .hk-pill {
 	display: inline-flex;
 	align-items: center;
 	gap: 5px;
-	height: 26px;
-	padding: 0 9px;
-	border-radius: 7px;
-	border: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.12));
-	background-color: var(--vscode-editorWidget-background, rgba(255, 255, 255, 0.05));
-	color: var(--vscode-foreground);
+	height: 24px;
+	padding: 0 6px;
+	border-radius: 6px;
+	border: none;
+	background-color: transparent;
+	color: var(--zk-text-secondary);
 	font-family: inherit;
-	font-size: 12px;
+	font-size: 11.5px;
 	cursor: pointer;
-	transition: background-color 120ms ease, border-color 120ms ease, opacity 120ms ease;
+	transition: background-color 120ms ease, color 120ms ease, opacity 120ms ease;
 }
 
 .hk-pill:hover {
-	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.09));
+	color: var(--zk-text-primary);
+	background-color: var(--zk-surface-hover);
 }
 
 .hk-pill.is-active {
-	border-color: var(--vscode-focusBorder, rgba(255, 255, 255, 0.25));
+	color: var(--zk-text-primary);
 }
 
 .hk-pill:not(.is-active):not(.hk-pill-dashed) {
-	opacity: 0.6;
+	opacity: 0.72;
 }
 
 .hk-pill-dashed {
-	border-style: dashed;
+	border: none;
 	background-color: transparent;
-	color: var(--vscode-descriptionForeground);
+	color: var(--zk-text-secondary);
 }
 
 .hk-pill-dashed:hover {
-	color: var(--vscode-foreground);
+	color: var(--zk-text-primary);
 }
 
 .hk-textarea {
@@ -419,7 +546,7 @@ body.vscode-high-contrast-light .hk-composer-banner {
 	outline: none;
 	resize: none;
 	background: transparent;
-	color: var(--vscode-input-foreground, var(--vscode-foreground));
+	color: var(--zk-text-primary);
 	font-family: inherit;
 	font-size: 13px;
 	line-height: 1.45;
@@ -427,7 +554,7 @@ body.vscode-high-contrast-light .hk-composer-banner {
 }
 
 .hk-textarea::placeholder {
-	color: var(--vscode-input-placeholderForeground, var(--vscode-descriptionForeground));
+	color: var(--zk-text-faint);
 }
 
 .hk-footer-row {
@@ -435,13 +562,15 @@ body.vscode-high-contrast-light .hk-composer-banner {
 	align-items: center;
 	justify-content: space-between;
 	gap: 8px;
+	padding-top: 8px;
+	border-top: 1px solid var(--zk-border-subtle);
 }
 
 .hk-footer-left,
 .hk-footer-right {
 	display: flex;
 	align-items: center;
-	gap: 6px;
+	gap: 4px;
 }
 
 .hk-footer-left {
@@ -458,17 +587,22 @@ body.vscode-high-contrast-light .hk-composer-banner {
 	display: inline-flex;
 	align-items: center;
 	gap: 5px;
-	height: 26px;
+	height: 24px;
 	min-width: 0;
-	max-width: 110px;
+	max-width: 120px;
 	padding: 0 6px;
 	border: none;
 	border-radius: 6px;
 	background: transparent;
-	color: var(--vscode-descriptionForeground);
+	color: var(--zk-text-secondary);
 	font-family: inherit;
-	font-size: 12px;
+	font-size: 11.5px;
 	cursor: pointer;
+	transition: background-color 120ms ease, color 120ms ease;
+}
+
+.hk-dropdown-btn .hk-icon:not(.hk-chevron) {
+	color: var(--zk-accent-bright);
 }
 
 .hk-dropdown-btn .hk-option-label {
@@ -479,8 +613,8 @@ body.vscode-high-contrast-light .hk-composer-banner {
 }
 
 .hk-dropdown-btn:hover {
-	color: var(--vscode-foreground);
-	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.08));
+	color: var(--zk-text-primary);
+	background-color: var(--zk-surface-hover);
 }
 
 .hk-icon-btn {
@@ -493,42 +627,43 @@ body.vscode-high-contrast-light .hk-composer-banner {
 	border: none;
 	border-radius: 6px;
 	background: transparent;
-	color: var(--vscode-descriptionForeground);
+	color: var(--zk-text-muted);
 	cursor: pointer;
+	transition: background-color 120ms ease, color 120ms ease;
 }
 
 .hk-icon-btn:hover {
-	color: var(--vscode-foreground);
-	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.08));
+	color: var(--zk-text-body);
+	background-color: var(--zk-border-subtle);
 }
 
 .hk-icon-btn.is-active {
-	color: var(--vscode-textLink-foreground, #3fb998);
-	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.1));
+	color: var(--zk-accent-bright);
+	background-color: var(--zk-surface-active);
 }
 
 .hk-send-btn {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	width: 30px;
-	height: 30px;
+	width: 28px;
+	height: 28px;
 	padding: 0;
 	border: none;
-	border-radius: 50%;
-	background-color: var(--vscode-button-secondaryBackground, rgba(255, 255, 255, 0.12));
-	color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+	border-radius: 8px;
+	background-color: var(--zk-accent);
+	color: #ffffff;
 	cursor: pointer;
 	transition: background-color 120ms ease, opacity 120ms ease;
 }
 
 .hk-send-btn:hover:not(:disabled) {
-	background-color: var(--vscode-button-background);
-	color: var(--vscode-button-foreground);
+	background-color: var(--zk-accent-bright);
+	color: #ffffff;
 }
 
 .hk-send-btn:disabled {
-	opacity: 0.45;
+	opacity: 0.55;
 	cursor: default;
 }
 
@@ -547,4 +682,5 @@ body.vscode-high-contrast-light .hk-composer-banner {
 	width: 12px;
 	height: 12px;
 	opacity: 0.8;
+	transition: transform 140ms ease;
 }

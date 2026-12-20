@@ -372,8 +372,60 @@ export function createReadFilesGroup(
 		const groupStatus = computeAggregateStatus(allCalls);
 		const commonDir = extractCommonDirectory(files.map((f) => f.displayPath));
 
-		root.className = `hk-read-group hk-read-group--${groupStatus}${isCollapsed ? ' is-collapsed' : ''}`;
+		root.className = `hk-read-group hk-read-group--${groupStatus}${uniqueCount > 1 ? ' hk-read-group--multi' : ''}${isCollapsed ? ' is-collapsed' : ''}`;
 		root.replaceChildren();
+
+		// Compact single-line row when exactly 1 unique file was read: 📖 Read FileName.java   Done
+		if (uniqueCount === 1) {
+			const file = files[0];
+			const row = document.createElement('div');
+			row.className = 'hk-read-single-row';
+
+			const left = document.createElement('div');
+			left.className = 'hk-read-single-left';
+
+			const bookIcon = document.createElement('span');
+			bookIcon.className = 'hk-read-group-icon hk-read-group-icon--accent';
+			bookIcon.insertAdjacentHTML('beforeend', BOOK_OPEN_ICON_SVG);
+			left.appendChild(bookIcon);
+
+			const verbEl = document.createElement('span');
+			verbEl.className = 'hk-read-single-verb';
+			verbEl.textContent = 'Read';
+			left.appendChild(verbEl);
+
+			const nameBtn = document.createElement('button');
+			nameBtn.type = 'button';
+			nameBtn.className = 'hk-read-single-name';
+			nameBtn.textContent = formatFileRowLabel(file.displayPath);
+			const baseTooltip =
+				file.calls.length === 1 && file.line ? `${file.path}:${file.line}` : file.path;
+			nameBtn.title =
+				file.verified === false ? `${baseTooltip} (not found on disk)` : baseTooltip;
+			nameBtn.disabled = !file.navigable;
+			nameBtn.addEventListener('click', () => {
+				openFileInEditor(file);
+			});
+			left.appendChild(nameBtn);
+
+			if (file.calls.length > 1) {
+				const repeatEl = document.createElement('span');
+				repeatEl.className = 'hk-read-file-repeat';
+				repeatEl.textContent = `(${file.calls.length}×)`;
+				repeatEl.title = `Read ${file.calls.length} times`;
+				left.appendChild(repeatEl);
+			}
+
+			row.appendChild(left);
+
+			const statusEl = document.createElement('span');
+			statusEl.className = `hk-read-group-status hk-read-group-status--${groupStatus}`;
+			statusEl.textContent = formatStatusLabel(groupStatus);
+			row.appendChild(statusEl);
+
+			root.appendChild(row);
+			return;
+		}
 
 		// Minimalistic single-line header (click to collapse/expand)
 		const header = document.createElement('button');
@@ -386,15 +438,18 @@ export function createReadFilesGroup(
 			render();
 		});
 
+		const headerLeft = document.createElement('span');
+		headerLeft.className = 'hk-read-group-header-left';
+
 		const bookIcon = document.createElement('span');
-		bookIcon.className = 'hk-read-group-icon';
+		bookIcon.className = 'hk-read-group-icon hk-read-group-icon--accent';
 		bookIcon.insertAdjacentHTML('beforeend', BOOK_OPEN_ICON_SVG);
-		header.appendChild(bookIcon);
+		headerLeft.appendChild(bookIcon);
 
 		const titleEl = document.createElement('span');
 		titleEl.className = 'hk-read-group-title';
 		titleEl.textContent = `Read ${uniqueCount} ${uniqueCount === 1 ? 'file' : 'files'}`;
-		header.appendChild(titleEl);
+		headerLeft.appendChild(titleEl);
 
 		const metaText = formatHeaderMeta(uniqueCount, totalReads, commonDir);
 		if (metaText) {
@@ -402,13 +457,10 @@ export function createReadFilesGroup(
 			metaEl.className = 'hk-read-group-meta';
 			metaEl.textContent = metaText;
 			metaEl.title = commonDir || metaText;
-			header.appendChild(metaEl);
+			headerLeft.appendChild(metaEl);
 		}
 
-		const sepEl = document.createElement('span');
-		sepEl.className = 'hk-read-group-sep';
-		sepEl.textContent = '·';
-		header.appendChild(sepEl);
+		header.appendChild(headerLeft);
 
 		const statusEl = document.createElement('span');
 		statusEl.className = `hk-read-group-status hk-read-group-status--${groupStatus}`;

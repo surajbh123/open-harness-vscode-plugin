@@ -1,0 +1,251 @@
+/* Grouped collapsible Commands accordion for consecutive command tool calls */
+.hk-cmd-group {
+	display: flex;
+	flex-direction: column;
+	border-radius: 8px;
+	border: 1px solid var(--zk-border-card);
+	background-color: var(--zk-surface-card);
+	overflow: hidden;
+	font-size: 11.5px;
+}
+
+.hk-cmd-group-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	width: 100%;
+	padding: 8px 10px;
+	border: none;
+	background: transparent;
+	color: var(--zk-text-body);
+	font-family: inherit;
+	font-size: 12px;
+	text-align: left;
+	cursor: pointer;
+	user-select: none;
+	transition: background-color 110ms ease;
+}
+
+.hk-cmd-group-header:hover {
+	background-color: var(--zk-surface-row-hover);
+}
+
+.hk-cmd-group-left {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	min-width: 0;
+}
+
+.hk-cmd-group-icon {
+	display: inline-flex;
+	align-items: center;
+	flex-shrink: 0;
+	color: var(--zk-accent-bright);
+}
+
+.hk-cmd-group-icon .hk-icon {
+	width: 14px;
+	height: 14px;
+}
+
+.hk-cmd-group-title {
+	font-weight: 600;
+	color: var(--zk-text-primary);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.hk-cmd-group-right {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	flex-shrink: 0;
+}
+
+.hk-cmd-group-status {
+	font-size: 11px;
+	font-weight: 500;
+	color: var(--zk-text-muted);
+	white-space: nowrap;
+}
+
+.hk-cmd-group-status--completed {
+	color: var(--zk-green);
+}
+
+.hk-cmd-group-status--running {
+	color: var(--zk-accent-bright);
+}
+
+.hk-cmd-group-status--failed {
+	color: var(--vscode-errorForeground, #f14c4c);
+}
+
+.hk-cmd-group-chevron {
+	display: inline-flex;
+	align-items: center;
+	color: var(--vscode-descriptionForeground);
+	transition: transform 140ms ease;
+}
+
+.hk-cmd-group-chevron .hk-icon {
+	width: 12px;
+	height: 12px;
+}
+
+.hk-cmd-group.is-collapsed .hk-cmd-group-chevron {
+	transform: rotate(180deg);
+}
+
+.hk-cmd-group-list {
+	display: flex;
+	flex-direction: column;
+}
+
+.hk-cmd-row {
+	display: flex;
+	flex-direction: column;
+	border-top: 1px solid var(--zk-border-row);
+}
+
+.hk-cmd-row-main {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 6px 10px;
+	transition: background-color 110ms ease;
+}
+
+.hk-cmd-row-main:hover {
+	background-color: var(--zk-surface-row-hover);
+}
+
+.hk-cmd-row-left {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	min-width: 0;
+	flex: 1;
+}
+
+.hk-cmd-row-prompt {
+	flex-shrink: 0;
+	font-family: var(--vscode-editor-font-family, monospace);
+	font-size: 11.5px;
+	font-weight: 600;
+	color: var(--zk-accent-bright);
+	user-select: none;
+}
+
+.hk-cmd-row-command {
+	font-family: var(--vscode-editor-font-family, monospace);
+	font-size: 11.5px;
+	color: var(--zk-text-code);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	min-width: 0;
+}
+
+.hk-cmd-row-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	flex-shrink: 0;
+}
+
+.hk-cmd-row-status {
+	font-size: 10.5px;
+	color: var(--vscode-descriptionForeground);
+	white-space: nowrap;
+}
+
+.hk-cmd-row-status--running {
+	color: var(--vscode-textLink-foreground, #3794ff);
+}
+
+.hk-cmd-row-status--failed {
+	color: var(--vscode-errorForeground, #f14c4c);
+}
+
+.hk-cmd-row-output-btn {
+	padding: 1px 5px;
+	border: none;
+	border-radius: 4px;
+	background: transparent;
+	color: var(--zk-text-muted);
+	font-family: inherit;
+	font-size: 11px;
+	cursor: pointer;
+	transition: background-color 110ms ease, color 110ms ease;
+}
+
+.hk-cmd-row-output-btn:hover,
+.hk-cmd-row-output-btn.is-open {
+	color: var(--zk-text-body);
+	background-color: var(--zk-surface-hover);
+}
+
+.hk-cmd-row-copy-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 20px;
+	height: 20px;
+	padding: 0;
+	border: none;
+	border-radius: 4px;
+	background: transparent;
+	color: var(--zk-text-muted);
+	cursor: pointer;
+	transition: background-color 110ms ease, color 110ms ease;
+}
+
+.hk-cmd-row-copy-btn:hover {
+	color: var(--zk-text-body);
+	background-color: var(--zk-surface-hover);
+}
+
+.hk-cmd-row-copy-btn.is-copied {
+	color: var(--zk-green);
+}
+
+.hk-cmd-row-copy-btn .hk-icon {
+	width: 12px;
+	height: 12px;
+}
+
+.hk-cmd-row-drawer {
+	padding: 6px 10px 8px;
+	border-top: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.06));
+	background-color: var(--vscode-editor-background, rgba(0, 0, 0, 0.2));
+}
+
+.hk-cmd-row-drawer-label {
+	font-size: 10px;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--vscode-descriptionForeground);
+	margin: 4px 0 2px;
+}
+
+.hk-cmd-row-drawer-label:first-child {
+	margin-top: 0;
+}
+
+.hk-cmd-row-drawer-pre {
+	margin: 0;
+	font-family: var(--vscode-editor-font-family, monospace);
+	font-size: 11px;
+	line-height: 1.45;
+	color: var(--vscode-editor-foreground, var(--vscode-foreground));
+	white-space: pre-wrap;
+	word-break: break-word;
+	max-height: 220px;
+	overflow-y: auto;
+}

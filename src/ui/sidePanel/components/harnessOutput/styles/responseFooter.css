@@ -11,11 +11,17 @@
 .hk-user-message-footer {
 	display: flex;
 	align-items: center;
-	justify-content: flex-start;
-	margin-top: 6px;
-	padding-top: 5px;
-	border-top: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.08));
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 6px 10px;
+	margin-top: 2px;
+	padding-top: 7px;
+	border-top: 1px solid var(--zk-user-divider);
 	white-space: normal;
+}
+
+.hk-user-message-footer .hk-response-footer-actions {
+	margin-left: auto;
 }
 
 .hk-response-footer-bar {
@@ -37,13 +43,13 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;
-	padding: 2px 7px;
+	padding: 2px 6px;
 	border: 1px solid transparent;
 	border-radius: 5px;
 	background: transparent;
-	color: var(--vscode-descriptionForeground);
+	color: var(--zk-text-muted);
 	font-family: inherit;
-	font-size: 11px;
+	font-size: 10.5px;
 	line-height: 1.4;
 	cursor: pointer;
 	white-space: nowrap;
@@ -51,8 +57,8 @@
 }
 
 .hk-response-action-btn:hover:not(:disabled) {
-	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.08));
-	color: var(--vscode-foreground);
+	background-color: var(--zk-surface-hover);
+	color: var(--zk-text-body);
 }
 
 .hk-response-action-btn:disabled {
@@ -176,23 +182,23 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 5px;
-	padding: 4px 10px;
+	padding: 4px 12px;
 	margin-top: -28px;
 	border-radius: 999px;
-	border: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.18));
-	background-color: var(--vscode-editorWidget-background, #252526);
-	color: var(--vscode-foreground);
+	border: 1px solid var(--zk-border-strong);
+	background-color: var(--zk-surface-pill);
+	color: var(--zk-text-body);
 	font-family: inherit;
 	font-size: 11px;
 	font-weight: 500;
-	box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+	box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
 	cursor: pointer;
 	z-index: 15;
 	transition: background-color 120ms ease, opacity 120ms ease;
 }
 
 .hk-scroll-bottom-btn:hover {
-	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.14));
+	background-color: var(--zk-surface-active);
 }
 
 .hk-scroll-bottom-btn.is-hidden {

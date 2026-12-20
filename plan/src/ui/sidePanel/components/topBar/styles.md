@@ -18,13 +18,13 @@ used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/topBar/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: 977090913a6c
+doc_hash: e6568f847c4b
 ---
 
 # `src/ui/sidePanel/components/topBar/styles.ts`
 
 ## Purpose
-Resolves and emits the `<link rel="stylesheet">` tag for `dist/webview/topBar/styles.css` in `styles.ts`, and defines scoped theme-aware styling in companion `styles.css` (bundled by `esbuild`) for `.hk-topbar`, `.hk-topbar-title`, `.hk-topbar-actions`, `.hk-topbar-btn` (`:hover`, `:focus-visible`, `.is-active`), `.hk-topbar-divider`, and `.hk-topbar-icon`.
+Resolves and emits the `<link rel="stylesheet">` tag for `dist/webview/topBar/styles.css` in `styles.ts`, and defines scoped theme-aware styling in companion `styles.css` (bundled by `esbuild`) using the `--zk-*` Pure Black & Indigo tokens (with VS Code fallbacks) for `.hk-topbar`, `.hk-topbar-title`, `.hk-topbar-actions`, `.hk-topbar-btn` (`:hover`, `:focus-visible`, `.is-active`), `.hk-topbar-divider`, and `.hk-topbar-icon`.
 - **Out of scope:** Top bar HTML structure (`src/ui/sidePanel/components/topBar/markup.ts`), interactive state toggles (`src/ui/sidePanel/components/topBar/client.ts`), and bundle entry configuration (`esbuild.js`).
 
 ## Public Contract & References

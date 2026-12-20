@@ -23,13 +23,13 @@ used_by:
   - src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/messages/index.ts
   - src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts
-doc_hash: 75b209ea0627
+doc_hash: e0f625f8edda
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts`
 
 ## Purpose
-Renders and updates live tool execution cards inside assistant turn bubbles, consolidating consecutive `read` tool calls into a shared **Read Files** group card (`createReadFilesGroup`) while rendering other tool kinds as standalone cards with kind badges, titles, live status pills, clickable workspace file locations, collapsible output/input drawers, and 1-click `View Diff` triggers.
+Renders and updates live tool execution cards inside assistant turn bubbles, consolidating consecutive `read` tool calls into a shared **Read Files** group (`createReadFilesGroup`) and consecutive `command` tool calls into a collapsible **Commands** accordion (`createCommandGroup`), while rendering other tool kinds as standalone cards with kind badges, titles, live status pills, clickable workspace file locations, collapsible output/input drawers, and 1-click `View Diff` triggers.
 - **Out of scope:** Read Files group rendering and deduplication (`src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts`), assistant bubble layout and streaming text (`src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts`), cooperative tool-approval cards (`src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts`), and host-side diff document opening (`src/ui/sidePanel/sidePanelProvider.ts` / diff preview service).
 
 ## State Machine & Lifecycle
@@ -39,7 +39,7 @@ Renders and updates live tool execution cards inside assistant turn bubbles, con
 ## Public Contract & References
 ### Behaviour & Side Effects
 - `renderToolCallCard(toolCall, state, vscode)`: Builds `.hk-tool-card.hk-tool-card--${toolCall.status}` (`dataset.toolCallId = toolCall.toolCallId`) with kind badge, truncated title + full tooltip, optional `View Diff` button (when `toolCall.hasDiff` is true, posting `openDiffPreview`), formatted status label, optional clickable `.hk-tool-loc-pill` buttons (posting `openContextItem`), and an optional collapsible `.hk-tool-output` drawer displaying ANSI-stripped `inputPreview` / `outputPreview` with a 1-click Copy button.
-- `upsertToolCallCard(bubbleEl, toolCall, state, vscode)`: Lazily creates `.hk-tool-list` inside `bubbleEl` (inserted before `.hk-assistant-body` when present). Routes groupable `read` tool calls into their owning or trailing `ReadFilesGroupController` (promoting an existing standalone card if its kind updates to `read`), and for non-read tool calls either replaces the existing `[data-tool-call-id]` card in place (preserving any open `.hk-tool-output` drawer state) or appends a new standalone card (removing the ID from a read group first if it was reclassified).
+- `upsertToolCallCard(bubbleEl, toolCall, state, vscode)`: Lazily creates `.hk-tool-list` inside `bubbleEl` (inserted before `.hk-assistant-body` when present). Routes groupable `read` tool calls into their owning or trailing `ReadFilesGroupController` and groupable `command` tool calls into their owning or trailing `CommandGroupController` (promoting/reclassifying standalone cards as needed), and for other tool kinds either replaces the existing `.hk-tool-card[data-tool-call-id]` card in place (preserving any open `.hk-tool-output` drawer state) or appends a new standalone card.
 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
@@ -52,7 +52,7 @@ Renders and updates live tool execution cards inside assistant turn bubbles, con
 <!-- AUTO:DEPS:START -->
 - **Internal runtime dependencies:**
   - `src/stateStore/context/contextTypes.ts` — `getFileBaseName`
-  - `src/ui/sidePanel/components/harnessOutput/client/index.ts` — `copyTextToClipboard`, `createReadFilesGroup`, `isGroupableReadToolCall`, `ReadFilesGroupController`, `stripAnsiCodes`
+  - `src/ui/sidePanel/components/harnessOutput/client/index.ts` — `CommandGroupController`, `copyTextToClipboard`, `createCommandGroup`, `createReadFilesGroup`, `isGroupableCommandToolCall`, `isGroupableReadToolCall`, `ReadFilesGroupController`, `stripAnsiCodes`
 - **Internal type-only dependencies:**
   - `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` — `ComposerState`, `VsCodeWebviewApi`
   - `src/ui/sidePanel/components/promptInput/config.ts` — `ToolCallViewModel`

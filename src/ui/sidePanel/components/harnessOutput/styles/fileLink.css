@@ -1,34 +1,34 @@
-/* Inline clickable file link pills & safe external link anchors */
+/* Inline clickable file links & safe external link anchors */
 .hk-md-file-pill {
 	display: inline-flex;
 	align-items: center;
-	gap: 4px;
+	gap: 5px;
 	max-width: 100%;
 	vertical-align: baseline;
-	padding: 1px 6px;
-	margin: 1px 1px;
-	border-radius: 5px;
-	border: 1px solid var(--vscode-panel-border, rgba(55, 148, 255, 0.35));
-	background-color: var(--vscode-editorWidget-background, rgba(55, 148, 255, 0.12));
-	color: var(--vscode-textLink-foreground, #3794ff);
-	font-family: inherit;
-	font-size: 12px;
+	padding: 0 2px;
+	margin: 0;
+	border-radius: 4px;
+	border: none;
+	background-color: transparent;
+	color: var(--zk-accent-soft);
+	font-family: var(--vscode-editor-font-family, monospace);
+	font-size: 11.5px;
 	font-weight: 500;
-	line-height: 1.35;
+	line-height: 1.4;
 	cursor: pointer;
-	transition: background-color 120ms ease, border-color 120ms ease;
+	transition: color 120ms ease;
 }
 
 .hk-md-file-pill:hover {
-	border-color: var(--vscode-focusBorder, rgba(55, 148, 255, 0.65));
-	background-color: var(--vscode-list-hoverBackground, rgba(55, 148, 255, 0.2));
+	color: var(--zk-accent-pale);
+	text-decoration: underline;
 }
 
 .hk-md-file-pill-icon {
 	display: inline-flex;
 	align-items: center;
 	flex-shrink: 0;
-	opacity: 0.9;
+	color: var(--zk-accent-bright);
 }
 
 .hk-md-file-pill-icon .hk-icon {
@@ -44,26 +44,26 @@
 
 .hk-md-file-pill-range {
 	flex-shrink: 0;
-	padding: 0 4px;
-	border-radius: 3px;
-	background-color: var(--vscode-badge-background, rgba(255, 255, 255, 0.08));
-	color: var(--vscode-descriptionForeground);
+	padding: 1px 4px;
+	border-radius: 4px;
+	background-color: var(--zk-surface-code);
+	color: var(--zk-accent-pale);
 	font-family: var(--vscode-editor-font-family, monospace);
-	font-size: 10px;
-	line-height: 1.4;
+	font-size: 10.5px;
+	line-height: 1.35;
 }
 
 .hk-md-link {
 	display: inline-flex;
 	align-items: center;
 	gap: 2px;
-	color: var(--vscode-textLink-foreground, #3794ff);
+	color: var(--zk-accent-soft);
 	text-decoration: none;
 	cursor: pointer;
 }
 
 .hk-md-link:hover {
-	color: var(--vscode-textLink-activeForeground, #4daafc);
+	color: var(--zk-accent-pale);
 	text-decoration: underline;
 }
 

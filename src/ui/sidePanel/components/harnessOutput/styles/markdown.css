@@ -3,9 +3,15 @@
 	white-space: normal;
 	word-break: break-word;
 	overflow-wrap: anywhere;
-	font-size: 13px;
-	line-height: 1.55;
-	color: var(--vscode-foreground);
+	font-size: 12.5px;
+	line-height: 1.6;
+	color: var(--zk-text-secondary);
+}
+
+.hk-md-root strong,
+.hk-md-root b {
+	color: var(--zk-text-primary);
+	font-weight: 500;
 }
 
 .hk-md-root > :first-child {
@@ -24,7 +30,7 @@
 	margin: 14px 0 6px;
 	font-weight: 600;
 	line-height: 1.35;
-	color: var(--vscode-foreground);
+	color: var(--zk-text-primary);
 }
 
 .hk-md-h1 {
@@ -34,32 +40,37 @@
 }
 
 .hk-md-h2 {
-	font-size: 14.5px;
-	padding-bottom: 3px;
-	border-bottom: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.08));
+	font-size: 14px;
 }
 
 .hk-md-h3 {
 	font-size: 13.5px;
 }
 
+.hk-md-root > .hk-md-h2:not(:first-child),
+.hk-md-root > .hk-md-h3:not(:first-child) {
+	margin-top: 14px;
+	padding-top: 10px;
+	border-top: 1px solid var(--zk-border-card);
+}
+
 .hk-md-h4,
 .hk-md-h5,
 .hk-md-h6 {
-	font-size: 12.5px;
-	color: var(--vscode-descriptionForeground);
+	font-size: 13px;
+	color: var(--zk-text-primary);
 }
 
 .hk-md-inline-code {
 	display: inline;
-	padding: 1px 5px;
+	padding: 1px 4px;
 	border-radius: 4px;
-	border: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.1));
-	background-color: var(--vscode-textCodeBlock-background, rgba(128, 128, 128, 0.18));
-	color: var(--vscode-textPreformat-foreground, var(--vscode-foreground));
+	border: none;
+	background-color: var(--zk-surface-code);
+	color: var(--zk-text-body);
 	font-family: var(--vscode-editor-font-family, monospace);
-	font-size: 11.5px;
-	line-height: 1.35;
+	font-size: 11px;
+	line-height: 1.4;
 	word-break: break-word;
 }
 
@@ -89,8 +100,14 @@
 	margin: 3px 0;
 }
 
+.hk-md-root > .hk-md-list > .hk-md-li + .hk-md-li {
+	margin-top: 6px;
+	padding-top: 6px;
+	border-top: 1px solid var(--zk-border-row);
+}
+
 .hk-md-li::marker {
-	color: var(--vscode-descriptionForeground);
+	color: var(--zk-accent);
 }
 
 .hk-md-li-text {

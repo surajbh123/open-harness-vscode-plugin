@@ -5,6 +5,11 @@ export {
 	type BlockRendererRegistry,
 } from './blockRegistry';
 export {
+	createCommandGroup,
+	isGroupableCommandToolCall,
+	type CommandGroupController,
+} from './commandGroupComponent';
+export {
 	copyTextToClipboard,
 	renderCodeBlockComponent,
 } from './codeBlockComponent';

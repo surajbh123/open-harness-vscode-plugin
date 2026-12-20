@@ -1,24 +1,34 @@
-/* Minimalistic consolidated Read Files section for consecutive read tool calls */
+/* Consolidated Read Files section for consecutive read tool calls */
 .hk-read-group {
 	display: flex;
 	flex-direction: column;
 	gap: 3px;
-	padding: 4px 2px;
+	padding: 2px 0;
 	font-size: 11.5px;
+}
+
+.hk-read-group--multi {
+	gap: 0;
+	padding: 0;
+	border-radius: 8px;
+	border: 1px solid var(--zk-border-card);
+	background-color: var(--zk-surface-card);
+	overflow: hidden;
 }
 
 .hk-read-group-header {
 	display: flex;
 	align-items: center;
-	gap: 6px;
+	justify-content: space-between;
+	gap: 8px;
 	width: 100%;
-	padding: 2px 4px;
+	padding: 7px 10px;
 	border: none;
-	border-radius: 4px;
+	border-radius: 0;
 	background: transparent;
-	color: var(--vscode-foreground);
+	color: var(--zk-text-body);
 	font-family: inherit;
-	font-size: 12px;
+	font-size: 11px;
 	text-align: left;
 	cursor: pointer;
 	user-select: none;
@@ -26,16 +36,80 @@
 	transition: background-color 110ms ease;
 }
 
+.hk-read-group-header-left {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	flex: 1;
+}
+
 .hk-read-group-header:hover {
-	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.04));
+	background-color: var(--zk-surface-row-hover);
 }
 
 .hk-read-group-icon {
 	display: inline-flex;
 	align-items: center;
 	flex-shrink: 0;
-	color: var(--vscode-foreground);
-	opacity: 0.9;
+	color: var(--zk-accent-bright);
+}
+
+.hk-read-group-icon--accent {
+	color: var(--zk-accent-bright);
+}
+
+.hk-read-single-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 3px 4px;
+	border-radius: 5px;
+	transition: background-color 110ms ease;
+}
+
+.hk-read-single-row:hover {
+	background-color: var(--zk-surface-row-hover);
+}
+
+.hk-read-single-left {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	flex: 1;
+}
+
+.hk-read-single-verb {
+	font-size: 12px;
+	color: var(--zk-text-secondary);
+	flex-shrink: 0;
+}
+
+.hk-read-single-name {
+	padding: 0;
+	border: none;
+	background: transparent;
+	color: var(--zk-text-body);
+	font-family: var(--vscode-editor-font-family, monospace);
+	font-size: 12px;
+	text-align: left;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	cursor: pointer;
+	min-width: 0;
+}
+
+.hk-read-single-name:hover:not(:disabled) {
+	color: var(--zk-accent-soft);
+	text-decoration: underline;
+}
+
+.hk-read-single-name:disabled {
+	cursor: default;
+	opacity: 0.65;
 }
 
 .hk-read-group-icon .hk-icon {
@@ -44,15 +118,15 @@
 }
 
 .hk-read-group-title {
-	font-weight: 600;
-	color: var(--vscode-foreground);
+	font-weight: 500;
+	color: var(--zk-text-body);
 	white-space: nowrap;
 	flex-shrink: 0;
 }
 
 .hk-read-group-meta {
-	color: var(--vscode-descriptionForeground);
-	font-size: 11.5px;
+	color: var(--zk-text-faint);
+	font-size: 11px;
 	font-weight: 400;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -61,37 +135,36 @@
 }
 
 .hk-read-group-sep {
-	color: var(--vscode-descriptionForeground);
-	opacity: 0.6;
+	color: var(--zk-text-faint);
 	flex-shrink: 0;
 }
 
 .hk-read-group-status {
-	font-size: 11.5px;
+	font-size: 10.5px;
 	font-weight: 500;
-	color: var(--vscode-descriptionForeground);
+	color: var(--zk-text-muted);
 	white-space: nowrap;
 	flex-shrink: 0;
 }
 
 .hk-read-group-status--completed {
-	color: var(--vscode-testing-iconPassed, #3fb998);
+	color: var(--zk-green);
 }
 
 .hk-read-group-status--running {
-	color: var(--vscode-textLink-foreground, #3794ff);
+	color: var(--zk-accent-bright);
 }
 
 .hk-read-group-status--failed {
 	color: var(--vscode-errorForeground, #f14c4c);
 }
 
-/* Minimalistic bulleted file rows */
+/* Clean hairline-divided file rows inside unified Read N files container */
 .hk-read-group-list {
 	display: flex;
 	flex-direction: column;
-	gap: 1px;
-	padding-left: 4px;
+	gap: 0;
+	padding-left: 0;
 }
 
 .hk-read-file-row {
@@ -99,13 +172,14 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: 8px;
-	padding: 2.5px 4px;
-	border-radius: 4px;
+	padding: 5px 10px;
+	border-top: 1px solid var(--zk-border-row);
+	border-radius: 0;
 	transition: background-color 110ms ease;
 }
 
 .hk-read-file-row:hover {
-	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.04));
+	background-color: var(--zk-surface-row-hover);
 }
 
 .hk-read-file-left {
@@ -117,34 +191,20 @@
 }
 
 .hk-read-file-bullet {
-	color: var(--vscode-descriptionForeground);
-	opacity: 0.6;
-	font-size: 11px;
-	line-height: 1;
-	flex-shrink: 0;
+	display: none;
 }
 
 .hk-read-file-icon {
-	display: inline-flex;
-	align-items: center;
-	flex-shrink: 0;
-	color: var(--vscode-descriptionForeground);
-	opacity: 0.78;
-}
-
-.hk-read-file-icon .hk-icon {
-	width: 12px;
-	height: 12px;
+	display: none;
 }
 
 .hk-read-file-name {
 	padding: 0;
 	border: none;
 	background: transparent;
-	color: var(--vscode-foreground);
-	opacity: 0.9;
-	font-family: inherit;
-	font-size: 11.5px;
+	color: var(--zk-text-code);
+	font-family: var(--vscode-editor-font-family, monospace);
+	font-size: 11px;
 	font-weight: 400;
 	text-align: left;
 	overflow: hidden;
@@ -155,8 +215,7 @@
 }
 
 .hk-read-file-name:hover:not(:disabled) {
-	opacity: 1;
-	color: var(--vscode-textLink-foreground, #3794ff);
+	color: var(--zk-accent-soft);
 	text-decoration: underline;
 }
 
@@ -200,18 +259,16 @@
 	border: none;
 	border-radius: 3px;
 	background: transparent;
-	color: var(--vscode-descriptionForeground);
-	opacity: 0.78;
+	color: var(--zk-text-muted);
 	font-family: inherit;
 	font-size: 10.5px;
 	cursor: pointer;
-	transition: opacity 110ms ease, color 110ms ease, background-color 110ms ease;
+	transition: color 110ms ease, background-color 110ms ease;
 }
 
 .hk-read-file-view-btn:hover {
-	opacity: 1;
-	color: var(--vscode-foreground);
-	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.08));
+	color: var(--zk-text-body);
+	background-color: var(--zk-surface-hover);
 }
 
 .hk-read-file-view-icon {

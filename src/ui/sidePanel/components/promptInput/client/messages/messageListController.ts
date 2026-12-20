@@ -11,7 +11,7 @@ import type {
 	TurnUsageSnapshot,
 } from '../../config';
 import type { ComposerState, VsCodeWebviewApi } from '../state/composerState';
-import { renderResponseExportActions } from '../../../harnessOutput/client';
+import { formatShortTime, renderResponseExportActions } from '../../../harnessOutput/client';
 import {
 	renderAgentQuestionCard,
 	renderToolApprovalCard,
@@ -190,6 +190,28 @@ export function createMessageListController(
 		item.className = `hk-message-item hk-message-item--${role}`;
 		item.dataset.messageId = message.id;
 
+		// Compact header row: ● You ... timestamp
+		const userHeader = document.createElement('div');
+		userHeader.className = 'hk-user-msg-header';
+
+		const authorEl = document.createElement('span');
+		authorEl.className = 'hk-user-msg-author';
+		const dotEl = document.createElement('span');
+		dotEl.className = 'hk-user-msg-dot';
+		dotEl.setAttribute('aria-hidden', 'true');
+		authorEl.appendChild(dotEl);
+		const authorLabel = document.createElement('span');
+		authorLabel.textContent = 'You';
+		authorEl.appendChild(authorLabel);
+		userHeader.appendChild(authorEl);
+
+		const timeEl = document.createElement('span');
+		timeEl.className = 'hk-user-msg-time';
+		timeEl.textContent = formatShortTime(message.timestamp);
+		userHeader.appendChild(timeEl);
+
+		item.appendChild(userHeader);
+
 		// Legacy fallback: render line-only chips if message predates `attachedContext`.
 		if (
 			(!message.attachedContext || message.attachedContext.length === 0) &&
@@ -220,12 +242,6 @@ export function createMessageListController(
 		const promptRow = document.createElement('div');
 		promptRow.className = 'hk-message-prompt';
 
-		const promptIcon = document.createElement('span');
-		promptIcon.className = 'hk-message-prompt-icon';
-		promptIcon.setAttribute('aria-hidden', 'true');
-		promptIcon.innerHTML = state.icons.chat ?? '';
-		promptRow.appendChild(promptIcon);
-
 		const textNode = document.createElement('div');
 		textNode.className = 'hk-message-text';
 		renderMessageTextWithInlineRefs(textNode, message, state.icons, vscode);
@@ -233,8 +249,15 @@ export function createMessageListController(
 
 		item.appendChild(promptRow);
 
-		if (message.attachedContext && message.attachedContext.length > 0) {
-			item.appendChild(renderUserContextRows(message.attachedContext, state.icons, vscode));
+		const attachedCount = message.attachedContext?.length ?? 0;
+		let contextDrawer: HTMLDivElement | null = null;
+		if (attachedCount > 0 && message.attachedContext) {
+			contextDrawer = document.createElement('div');
+			contextDrawer.className = 'hk-user-context-drawer is-hidden';
+			contextDrawer.appendChild(
+				renderUserContextRows(message.attachedContext, state.icons, vscode)
+			);
+			item.appendChild(contextDrawer);
 		}
 
 		if (message.references && message.references.length > 0) {
@@ -249,6 +272,42 @@ export function createMessageListController(
 		}
 		const userFooter = document.createElement('div');
 		userFooter.className = 'hk-user-message-footer';
+
+		if (attachedCount > 0 && contextDrawer) {
+			const toggleBtn = document.createElement('button');
+			toggleBtn.type = 'button';
+			toggleBtn.className = 'hk-user-context-toggle';
+			toggleBtn.setAttribute('aria-expanded', 'false');
+			toggleBtn.title = 'Toggle attached context files';
+
+			if (state.icons.paperclip) {
+				const clipIcon = document.createElement('span');
+				clipIcon.className = 'hk-user-context-toggle-icon';
+				clipIcon.innerHTML = state.icons.paperclip;
+				toggleBtn.appendChild(clipIcon);
+			}
+
+			const toggleLabel = document.createElement('span');
+			toggleLabel.textContent = `${attachedCount} context ${attachedCount === 1 ? 'file' : 'files'}`;
+			toggleBtn.appendChild(toggleLabel);
+
+			if (state.icons.chevron) {
+				const chevIcon = document.createElement('span');
+				chevIcon.className = 'hk-user-context-toggle-chevron';
+				chevIcon.innerHTML = state.icons.chevron;
+				toggleBtn.appendChild(chevIcon);
+			}
+
+			const drawerRef = contextDrawer;
+			toggleBtn.addEventListener('click', () => {
+				const willOpen = drawerRef.classList.contains('is-hidden');
+				drawerRef.classList.toggle('is-hidden', !willOpen);
+				toggleBtn.classList.toggle('is-open', willOpen);
+				toggleBtn.setAttribute('aria-expanded', String(willOpen));
+			});
+			userFooter.appendChild(toggleBtn);
+		}
+
 		userFooter.appendChild(
 			renderResponseExportActions({
 				messageId: message.id,

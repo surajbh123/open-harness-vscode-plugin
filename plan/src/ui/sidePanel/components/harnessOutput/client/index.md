@@ -14,6 +14,9 @@ exports:
   - BlockRendererFn
   - BlockRendererHelpers
   - BlockRendererRegistry
+  - createCommandGroup
+  - isGroupableCommandToolCall
+  - CommandGroupController
   - copyTextToClipboard
   - renderCodeBlockComponent
   - isSafeExternalHref
@@ -59,6 +62,7 @@ exports:
 depends_on:
   - src/ui/sidePanel/components/harnessOutput/client/blockRegistry.ts
   - src/ui/sidePanel/components/harnessOutput/client/codeBlockComponent.ts
+  - src/ui/sidePanel/components/harnessOutput/client/commandGroupComponent.ts
   - src/ui/sidePanel/components/harnessOutput/client/fileLinkComponent.ts
   - src/ui/sidePanel/components/harnessOutput/client/markdownParser.ts
   - src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts
@@ -73,7 +77,7 @@ used_by:
   - src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts
   - src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts
-doc_hash: 241f32a81872
+doc_hash: 8676b2ca3297
 ---
 
 # `src/ui/sidePanel/components/harnessOutput/client/index.ts`
@@ -85,6 +89,7 @@ Central browser-bundle barrel exposing all `harnessOutput` webview UI components
 <!-- AUTO:REFS:START -->
 **Re-exports:**
 - From `src/ui/sidePanel/components/harnessOutput/client/blockRegistry.ts`: `createDefaultBlockRendererRegistry`, `BlockRendererFn`, `BlockRendererHelpers`, `BlockRendererRegistry`
+- From `src/ui/sidePanel/components/harnessOutput/client/commandGroupComponent.ts`: `createCommandGroup`, `isGroupableCommandToolCall`, `CommandGroupController`
 - From `src/ui/sidePanel/components/harnessOutput/client/codeBlockComponent.ts`: `copyTextToClipboard`, `renderCodeBlockComponent`
 - From `src/ui/sidePanel/components/harnessOutput/client/fileLinkComponent.ts`: `isSafeExternalHref`, `parseFileLinkTarget`, `parseInlineCodeFileRef`, `renderExternalLinkAnchor`, `renderFileLinkPill`, `ParsedFileLinkTarget`
 - From `src/ui/sidePanel/components/harnessOutput/client/markdownParser.ts`: `parseInlineMarkdown`, `parseMarkdownBlocks`, `MarkdownBlock`, `MarkdownCalloutKind`, `MarkdownInlineNode`, `MarkdownListItem`, `MarkdownTableAlignment`
@@ -102,6 +107,7 @@ Central browser-bundle barrel exposing all `harnessOutput` webview UI components
 - **Internal runtime dependencies:**
   - `src/ui/sidePanel/components/harnessOutput/client/blockRegistry.ts` — `BlockRendererFn`, `BlockRendererHelpers`, `BlockRendererRegistry`, `createDefaultBlockRendererRegistry`
   - `src/ui/sidePanel/components/harnessOutput/client/codeBlockComponent.ts` — `copyTextToClipboard`, `renderCodeBlockComponent`
+  - `src/ui/sidePanel/components/harnessOutput/client/commandGroupComponent.ts` — `CommandGroupController`, `createCommandGroup`, `isGroupableCommandToolCall`
   - `src/ui/sidePanel/components/harnessOutput/client/fileLinkComponent.ts` — `isSafeExternalHref`, `ParsedFileLinkTarget`, `parseFileLinkTarget`, `parseInlineCodeFileRef`, `renderExternalLinkAnchor`, `renderFileLinkPill`
   - `src/ui/sidePanel/components/harnessOutput/client/markdownParser.ts` — `MarkdownBlock`, `MarkdownCalloutKind`, `MarkdownInlineNode`, `MarkdownListItem`, `MarkdownTableAlignment`, `parseInlineMarkdown`, `parseMarkdownBlocks`
   - `src/ui/sidePanel/components/harnessOutput/client/markdownRenderer.ts` — `createStreamingMarkdownController`, `MarkdownRenderContext`, `renderInlineNodes`, `renderMarkdownBlock`, `StreamingMarkdownController`

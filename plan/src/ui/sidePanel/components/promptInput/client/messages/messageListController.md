@@ -28,7 +28,7 @@ used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/promptInput/client.ts
   - src/ui/sidePanel/components/promptInput/client/messages/index.ts
-doc_hash: 6cce99d53061
+doc_hash: 6e973844389c
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`
@@ -68,7 +68,7 @@ Owns all `#message-list` DOM lifecycle operations in the side-panel webview — 
 <!-- AUTO:DEPS:START -->
 - **Internal runtime dependencies:**
   - `src/stateStore/context/contextTypes.ts` — `formatLineRange`, `getFileBaseName`
-  - `src/ui/sidePanel/components/harnessOutput/client/index.ts` — `renderResponseExportActions`
+  - `src/ui/sidePanel/components/harnessOutput/client/index.ts` — `formatShortTime`, `renderResponseExportActions`
   - `src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts` — `renderAgentQuestionCard`, `renderToolApprovalCard`
   - `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts` — `appendAssistantTurnTextDelta`, `appendAssistantTurnThoughtDelta`, `finalizeAssistantTurnElement`, `renderAssistantTurnElement`, `renderHarnessAuthBanner`, `updateAssistantTurnHeader`, `updateAssistantTurnPlan`, `updateAssistantTurnUsage`
   - `src/ui/sidePanel/components/promptInput/client/messages/inlineRefsRenderer.ts` — `renderMessageTextWithInlineRefs`

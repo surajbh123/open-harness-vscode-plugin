@@ -5,19 +5,19 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: 8px;
-	min-height: 40px;
-	padding: 6px 12px;
-	border-bottom: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.1));
-	background-color: var(--vscode-sideBar-background);
+	min-height: 36px;
+	padding: 5px 12px;
+	border-bottom: 1px solid var(--zk-border-subtle, var(--vscode-panel-border, rgba(255, 255, 255, 0.1)));
+	background-color: var(--zk-bg, var(--vscode-sideBar-background));
 	box-sizing: border-box;
 	flex-shrink: 0;
 }
 
 .hk-topbar-title {
 	margin: 0;
-	font-size: 13px;
+	font-size: 12.5px;
 	font-weight: 600;
-	color: var(--vscode-foreground);
+	color: var(--zk-text-primary, var(--vscode-foreground));
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -36,20 +36,20 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	width: 30px;
-	height: 28px;
+	width: 28px;
+	height: 26px;
 	padding: 0;
 	border: 1px solid transparent;
-	border-radius: 7px;
+	border-radius: 6px;
 	background: transparent;
-	color: var(--vscode-descriptionForeground);
+	color: var(--zk-text-muted, var(--vscode-descriptionForeground));
 	cursor: pointer;
 	transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
 }
 
 .hk-topbar-btn:hover {
-	color: var(--vscode-foreground);
-	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.08));
+	color: var(--zk-text-body, var(--vscode-foreground));
+	background-color: var(--zk-surface-hover, var(--vscode-list-hoverBackground));
 }
 
 .hk-topbar-btn:focus-visible {
@@ -58,16 +58,16 @@
 }
 
 .hk-topbar-btn.is-active {
-	color: var(--vscode-foreground);
-	background-color: var(--vscode-toolbar-activeBackground, rgba(255, 255, 255, 0.12));
-	border-color: var(--vscode-panel-border, rgba(255, 255, 255, 0.14));
+	color: var(--zk-text-body, var(--vscode-foreground));
+	background-color: var(--zk-surface-active, var(--vscode-toolbar-activeBackground));
+	border-color: transparent;
 }
 
 .hk-topbar-divider {
 	width: 1px;
-	height: 16px;
+	height: 14px;
 	margin: 0 4px;
-	background-color: var(--vscode-panel-border, rgba(255, 255, 255, 0.16));
+	background-color: var(--zk-border-subtle, var(--vscode-panel-border, rgba(255, 255, 255, 0.16)));
 	flex-shrink: 0;
 }
 

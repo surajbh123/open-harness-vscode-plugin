@@ -20,10 +20,11 @@ depends_on:
   - src/ui/sidePanel/components/harnessOutput/client/codeBlockComponent.ts
 type_depends_on:
   - src/stateStore/messageTypes.ts
-used_by_count: 2
+used_by_count: 3
 used_by:
   - src/ui/sidePanel/components/harnessOutput/client/index.ts
   - src/ui/sidePanel/components/harnessOutput/client/responseFooterComponent.ts
+  - src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts
 doc_hash: 22d4adcbd0ee
 ---
 
@@ -48,7 +49,7 @@ Modular telemetry sub-component of the completed assistant response footer. Disp
 | `ResponseMetricsElements` | interface | _local / re-exported_ |
 | `formatCompactTokens` | `(count: number) -> string` | _entry point / internal_ |
 | `formatDurationMs` | `(durationMs: number) -> string` | _entry point / internal_ |
-| `formatShortTime` | `(epochMs: number, includeSeconds?) -> string` | _entry point / internal_ |
+| `formatShortTime` | `(epochMs: number, includeSeconds?) -> string` | `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` (`buildMessageElement()`) |
 | `renderResponseMetrics` | `(data: ResponseMetricsData) -> ResponseMetricsElements` | `src/ui/sidePanel/components/harnessOutput/client/responseFooterComponent.ts` (`renderResponseFooter()`) |
 <!-- AUTO:REFS:END -->
 

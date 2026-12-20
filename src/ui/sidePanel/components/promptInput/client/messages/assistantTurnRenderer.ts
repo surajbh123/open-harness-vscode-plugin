@@ -197,7 +197,9 @@ function upsertResponseFooter(
 	const raw = getRawText();
 	const hasExportableContent =
 		raw.trim().length > 0 || Boolean(meta.hasThoughts) || Boolean(meta.errorMessage);
-	const domToolCount = bubbleEl.querySelectorAll('.hk-tool-card, .hk-read-file-row').length;
+	const domToolCount = bubbleEl.querySelectorAll(
+		'.hk-tool-card, .hk-read-file-row, .hk-read-single-row, .hk-cmd-row'
+	).length;
 	const resolvedToolCount =
 		meta.toolCallCount !== undefined && meta.toolCallCount > 0
 			? meta.toolCallCount

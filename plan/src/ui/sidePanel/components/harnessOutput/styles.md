@@ -8,6 +8,7 @@ companion_sources:
   - src/ui/sidePanel/components/harnessOutput/styles/reasoning.css
   - src/ui/sidePanel/components/harnessOutput/styles/responseFooter.css
   - src/ui/sidePanel/components/harnessOutput/styles/readFilesGroup.css
+  - src/ui/sidePanel/components/harnessOutput/styles/commandGroup.css
 runtime: extension-host
 layer: style
 domain: side-panel
@@ -24,7 +25,7 @@ used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/harnessOutput/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: f417d2ad25c9
+doc_hash: 4def8229fdeb
 ---
 
 # `src/ui/sidePanel/components/harnessOutput/styles.ts`
@@ -34,12 +35,13 @@ Generates the `<link rel="stylesheet">` tag loading the `esbuild`-bundled `dist/
 
 ## Companion Stylesheets (`styles.css` -> `styles/*`)
 - `styles.css`: Entry stylesheet importing the six modular partials below for bundling by `esbuild.js`.
-- `styles/markdown.css`: VS Code-themed Markdown typography (`.hk-md-root`, headings, paragraphs, inline code chips, nested lists, task checkboxes, horizontal rules, blockquotes, GitHub alert callouts, scrollable GFM tables, safe `<details>` accordions, and `.hk-md-fallback` blocks).
+- `styles/markdown.css`: Scannable VS Code-themed Markdown typography (`.hk-md-root`, section-divided `h2`/`h3` headings, paragraphs, borderless monospace inline code, hairline-separated top-level list rows, nested lists, task checkboxes, horizontal rules, blockquotes, GitHub alert callouts, scrollable GFM tables, safe `<details>` accordions, and `.hk-md-fallback` blocks).
 - `styles/codeBlock.css`: Fenced code block cards (`.hk-md-codeblock`, language header, streaming state, Wrap/Copy buttons, CSP-safe syntax token colors, and diff `+`/`-`/`@@` line highlighting).
-- `styles/fileLink.css`: Inline clickable file link pills (`.hk-md-file-pill` with file icon and line-range badge) and external HTTP(S) link anchors (`.hk-md-link`).
+- `styles/fileLink.css`: Borderless inline clickable monospace file links (`.hk-md-file-pill` with file icon, hover underline, and line-range badge) and external HTTP(S) link anchors (`.hk-md-link`).
 - `styles/reasoning.css`: Upgraded collapsible Reasoning/Thinking accordion (`.hk-reasoning`, rotating chevron, live thinking pulse, collapsed preview snippet, and Markdown body).
 - `styles/responseFooter.css`: Completed assistant turn footer bar (`.hk-response-footer`, `.hk-response-footer-bar`, export action buttons, clickable `.hk-response-metrics-toggle` telemetry pills, expandable `.hk-response-details` stats grid), user message export footer (`.hk-user-message-footer`), and sticky floating Jump-to-Bottom button (`.hk-scroll-bottom-btn`).
-- `styles/readFilesGroup.css`: Minimalistic borderless Read Files section (`.hk-read-group`, single-line header summary with inline status, bulleted `.hk-read-file-*` rows, and eye `View` links).
+- `styles/readFilesGroup.css`: Consolidated Read Files section (`.hk-read-group`, compact single-file `.hk-read-single-row`, unified rounded `.hk-read-group--multi` container with right-aligned status header, hairline-divided monospace `.hk-read-file-*` rows, and eye `View` links).
+- `styles/commandGroup.css`: Grouped collapsible Commands accordion (`.hk-cmd-group`, header with status & chevron, monospace `$` `.hk-cmd-row` rows, inline `Output` toggle & copy icon buttons, and expandable `.hk-cmd-row-drawer`).
 
 ## Public Contract & References
 <!-- AUTO:REFS:START -->

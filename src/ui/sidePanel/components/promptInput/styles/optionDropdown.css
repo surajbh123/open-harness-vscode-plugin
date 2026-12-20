@@ -2,16 +2,19 @@
 	box-sizing: border-box;
 	position: absolute;
 	left: 12px;
-	right: 12px;
-	bottom: calc(100% + 4px);
+	bottom: calc(100% + 6px);
 	z-index: 35;
 	display: flex;
 	flex-direction: column;
+	min-width: 210px;
+	width: max-content;
+	max-width: calc(100% - 24px);
 	max-height: 280px;
-	border-radius: 10px;
-	border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border, rgba(255, 255, 255, 0.16)));
-	background-color: var(--vscode-editorSuggestWidget-background, var(--vscode-editorWidget-background, #1f1f1f));
-	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+	padding: 6px;
+	border-radius: 12px;
+	border: 1px solid var(--zk-border-strong);
+	background-color: var(--zk-surface-popover);
+	box-shadow: 0 16px 40px rgba(0, 0, 0, 0.85);
 	overflow: hidden;
 }
 
@@ -24,12 +27,14 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: 8px;
-	padding: 6px 10px;
-	border-bottom: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.1));
-	background-color: var(--vscode-sideBarSectionHeader-background, rgba(255, 255, 255, 0.03));
-	font-size: 11px;
-	font-weight: 600;
-	color: var(--vscode-descriptionForeground);
+	padding: 4px 10px 6px;
+	border-bottom: none;
+	background-color: transparent;
+	font-size: 10px;
+	font-weight: 500;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--zk-text-faint);
 }
 
 .hk-option-dropdown-title {
@@ -87,18 +92,18 @@
 	overflow-x: hidden;
 	overflow-y: auto;
 	scrollbar-width: thin;
-	padding: 4px;
+	padding: 0;
 	display: flex;
 	flex-direction: column;
 	gap: 2px;
 }
 
 .hk-option-dropdown-section {
-	padding: 5px 8px 2px;
+	padding: 6px 10px 3px;
 	font-size: 10px;
-	font-weight: 600;
-	letter-spacing: 0.05em;
-	color: var(--vscode-descriptionForeground);
+	font-weight: 500;
+	letter-spacing: 0.06em;
+	color: var(--zk-text-faint);
 	text-transform: uppercase;
 }
 
@@ -109,21 +114,27 @@
 	justify-content: space-between;
 	gap: 8px;
 	width: 100%;
-	padding: 6px 8px;
+	padding: 6px 10px;
 	border: none;
-	border-radius: 6px;
+	border-radius: 8px;
 	background: transparent;
-	color: var(--vscode-foreground);
+	color: var(--zk-text-secondary);
 	font-family: inherit;
 	font-size: 12px;
 	text-align: left;
 	cursor: pointer;
+	transition: background-color 110ms ease, color 110ms ease;
 }
 
-.hk-option-dropdown-item:hover,
-.hk-option-dropdown-item.is-focused {
-	background-color: var(--vscode-list-activeSelectionBackground, rgba(55, 148, 255, 0.22));
-	color: var(--vscode-list-activeSelectionForeground, var(--vscode-foreground));
+.hk-option-dropdown-item:hover {
+	background-color: var(--zk-surface-hover);
+	color: var(--zk-text-body);
+}
+
+.hk-option-dropdown-item.is-focused,
+.hk-option-dropdown-item[aria-selected='true'] {
+	background-color: var(--zk-surface-active);
+	color: var(--zk-text-primary);
 }
 
 .hk-option-dropdown-item.is-disabled {
@@ -264,23 +275,28 @@
 .hk-option-dropdown-check {
 	display: inline-flex;
 	align-items: center;
-	color: var(--vscode-textLink-foreground, #3794ff);
+	color: var(--zk-accent-bright);
 }
 
 .hk-option-dropdown-item.is-focused .hk-option-dropdown-check {
-	color: inherit;
+	color: var(--zk-accent-bright);
 }
 
 .hk-option-dropdown-empty {
 	padding: 12px 10px;
 	text-align: center;
 	font-size: 11.5px;
-	color: var(--vscode-descriptionForeground);
+	color: var(--zk-text-muted);
 }
 
 .hk-dropdown-btn.is-open {
-	color: var(--vscode-foreground);
-	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.1));
+	color: var(--zk-text-primary);
+	background-color: var(--zk-surface-active);
+}
+
+.hk-dropdown-btn.is-open .hk-chevron {
+	color: var(--zk-accent-bright);
+	transform: rotate(180deg);
 }
 
 .hk-dropdown-btn:disabled,
@@ -291,16 +307,22 @@
 }
 
 .hk-top-options .hk-dropdown-btn {
-	border: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.12));
-	background-color: var(--vscode-editorWidget-background, rgba(255, 255, 255, 0.05));
-	color: var(--vscode-foreground);
-	padding: 0 8px;
-	border-radius: 7px;
+	border: none;
+	background-color: transparent;
+	color: var(--zk-text-body);
+	padding: 0 6px;
+	height: 24px;
+	border-radius: 6px;
 }
 
-.hk-top-options .hk-dropdown-btn:hover,
+.hk-top-options .hk-dropdown-btn:hover {
+	color: var(--zk-text-primary);
+	background-color: var(--zk-surface-hover);
+}
+
 .hk-top-options .hk-dropdown-btn.is-open {
-	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.09));
+	color: var(--zk-text-primary);
+	background-color: var(--zk-surface-active);
 }
 
 .hk-pill.is-disabled {
@@ -309,7 +331,7 @@
 }
 
 .hk-status-dot--ready {
-	background-color: var(--vscode-testing-iconPassed, #3fb998);
+	background-color: var(--zk-green);
 }
 
 .hk-status-dot--connecting {
@@ -325,8 +347,8 @@
 }
 
 .hk-status-dot--disconnected {
-	background-color: var(--vscode-descriptionForeground, #888888);
-	opacity: 0.6;
+	background-color: var(--zk-accent-bright);
+	opacity: 0.9;
 }
 
 .hk-send-btn.is-stop {

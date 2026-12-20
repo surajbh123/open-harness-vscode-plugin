@@ -37,9 +37,10 @@ type_depends_on:
   - src/stateStore/context/contextTypes.ts
   - src/stateStore/lineStore.ts
   - src/stateStore/messageTypes.ts
-used_by_count: 20
+used_by_count: 21
 used_by:
   - src/stateStore/conversationRuntimeRegistry.ts
+  - src/ui/sidePanel/components/harnessOutput/client/commandGroupComponent.ts
   - src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts
   - src/ui/sidePanel/components/promptInput/client.ts
   - src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts
@@ -48,8 +49,7 @@ used_by:
   - src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts
   - src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts
-  - src/ui/sidePanel/components/promptInput/client/slashPicker/slashPickerController.ts
-doc_hash: c67e3a941ee7
+doc_hash: 3998dce1219a
 ---
 
 # `src/ui/sidePanel/components/promptInput/config.ts`
@@ -75,7 +75,7 @@ Defines the shared TypeScript contract between the extension host and the `promp
 | `HarnessOptionChoiceView` | interface | _local / re-exported_ |
 | `HarnessAuthMethodView` | interface | `src/ui/sidePanel/harnessMessageHandler.ts` |
 | `HarnessCapabilitiesView` | interface | `src/ui/sidePanel/harnessMessageHandler.ts` |
-| `ToolCallViewModel` | interface | `src/stateStore/conversationRuntimeRegistry.ts`, `src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts`, `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`, `src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
+| `ToolCallViewModel` | interface | `src/stateStore/conversationRuntimeRegistry.ts`, `src/ui/sidePanel/components/harnessOutput/client/commandGroupComponent.ts`, `src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts`, `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`, `src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
 | `ToolApprovalViewModel` | interface | `src/stateStore/conversationRuntimeRegistry.ts`, `src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
 | `AgentQuestionViewModel` | interface | `src/stateStore/conversationRuntimeRegistry.ts`, `src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
 | `TurnUsageSnapshot` | interface | `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts` |

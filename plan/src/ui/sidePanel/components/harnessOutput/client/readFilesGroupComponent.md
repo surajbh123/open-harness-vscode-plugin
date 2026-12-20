@@ -23,7 +23,7 @@ used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/harnessOutput/client/index.ts
   - src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts
-doc_hash: fc77cf6da0ae
+doc_hash: becaa49cd5a5
 ---
 
 # `src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts`
@@ -42,7 +42,7 @@ Consolidates consecutive `read` tool calls inside an assistant turn bubble into 
 - `createReadFilesGroup(state, vscode)`: Builds `.hk-read-group` and returns a `ReadFilesGroupController` with:
   - `element`: Root `.hk-read-group` container.
   - `hasToolCall(toolCallId)`: Returns whether the group owns the given `toolCallId`.
-  - `upsertToolCall(toolCall)`: Inserts or updates a read tool call, deduplicates files by normalized full path while extracting targets from `locations` (preferring host-verified `displayPath`/`verified` and decoding `file:///` URIs via `parseFileLinkTarget`), falling back to JSON-parsed `inputPreview` path keys and stripped `title`. Renders a clickable single-line header (`Read N files (M operations in commonDir) · Status`) and bulleted filename-only rows (`getFileBaseName`) with file/image icons, repeat counts (`(2×)`), non-completed row status labels, and muted eye `View` buttons that open the target file directly in VS Code (disabling navigation when `verified === false`).
+  - `upsertToolCall(toolCall)`: Inserts or updates a read tool call, deduplicates files by normalized full path while extracting targets from `locations` (preferring host-verified `displayPath`/`verified` and decoding `file:///` URIs via `parseFileLinkTarget`), falling back to JSON-parsed `inputPreview` path keys and stripped `title`. Renders a compact single-line row (`📖 Read FileName ... Done`) when exactly 1 unique file is read, or a unified rounded `.hk-read-group--multi` container with a clickable header (`Read N files (in commonDir)` left, status right) and hairline-divided monospace filename rows (`getFileBaseName`) with repeat counts (`(2×)`), non-completed row status labels, and muted eye `View` buttons that open the target file directly in VS Code (disabling navigation when `verified === false`).
   - `removeToolCall(toolCallId)`: Removes a tool call from the group (e.g., if a live update reclassifies its kind) and returns `true` when the group becomes empty.
 
 <!-- AUTO:REFS:START -->

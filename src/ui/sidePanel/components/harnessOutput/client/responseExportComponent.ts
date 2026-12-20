@@ -81,7 +81,9 @@ export function renderResponseExportActions(options: ResponseExportOptions): HTM
 		? 'Download prompt sent to harness as .txt file'
 		: 'Download raw harness response as .txt file';
 	downloadBtn.disabled = !hasText;
-	setActionButtonContent(downloadBtn, options.icons.download, 'Download .txt');
+	const downloadLabel = isPrompt ? '.txt' : 'Download .txt';
+	const downloadIcon = isPrompt ? undefined : options.icons.download;
+	setActionButtonContent(downloadBtn, downloadIcon, downloadLabel);
 
 	let downloadResetTimer: number | undefined;
 	downloadBtn.addEventListener('click', () => {
@@ -100,7 +102,7 @@ export function renderResponseExportActions(options: ResponseExportOptions): HTM
 		}
 		downloadResetTimer = window.setTimeout(() => {
 			downloadBtn.classList.remove('is-triggered');
-			setActionButtonContent(downloadBtn, options.icons.download, 'Download .txt');
+			setActionButtonContent(downloadBtn, downloadIcon, downloadLabel);
 			downloadResetTimer = undefined;
 		}, 1200);
 	});
@@ -114,7 +116,11 @@ export function renderResponseExportActions(options: ResponseExportOptions): HTM
 		? 'Open raw prompt sent to harness in editor'
 		: 'Open raw harness response in editor';
 	openRawBtn.disabled = !hasText;
-	setActionButtonContent(openRawBtn, options.icons['file-text'] ?? options.icons.file, 'Raw');
+	setActionButtonContent(
+		openRawBtn,
+		isPrompt ? undefined : (options.icons['file-text'] ?? options.icons.file),
+		'Raw'
+	);
 	openRawBtn.addEventListener('click', () => {
 		const raw = options.getRawText();
 		options.vscode.postMessage({

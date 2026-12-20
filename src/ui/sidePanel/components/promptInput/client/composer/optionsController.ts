@@ -650,6 +650,25 @@ export function createOptionsController(
 
 		container.appendChild(body);
 		container.classList.remove('is-hidden');
+
+		// Anchor compact popover horizontally to the active trigger button within composer bounds.
+		const triggerBtn = elements.promptForm.querySelector<HTMLButtonElement>(
+			`button[data-option-id="${CSS.escape(option.id)}"]`
+		);
+		const wrapperEl = container.offsetParent as HTMLElement | null;
+		if (triggerBtn && wrapperEl) {
+			const wrapperRect = wrapperEl.getBoundingClientRect();
+			const triggerRect = triggerBtn.getBoundingClientRect();
+			const dropdownWidth = container.offsetWidth;
+			const minLeft = 12;
+			const maxLeft = Math.max(minLeft, wrapperRect.width - dropdownWidth - 12);
+			const desiredLeft = triggerRect.left - wrapperRect.left;
+			const clampedLeft = Math.min(maxLeft, Math.max(minLeft, desiredLeft));
+			container.style.left = `${Math.round(clampedLeft)}px`;
+		} else {
+			container.style.left = '12px';
+		}
+
 		syncDropdownButtonOpenClasses();
 		syncBodyHarnessClasses();
 	}
