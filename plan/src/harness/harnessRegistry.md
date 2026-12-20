@@ -6,7 +6,7 @@ domain: harness
 tier: full
 status: active
 stability: public-api
-summary: Manages 8 built-in harness presets, machine-scoped zolari.harnesses overrides, Workspace-Trust-gated .zolari/harnesses.json configs, parallel CLI discovery, and adapter instantiation.
+summary: Manages 9 built-in harness presets, machine-scoped zolari.harnesses overrides, Workspace-Trust-gated .zolari/harnesses.json configs, parallel CLI discovery, and adapter instantiation.
 keywords: [harness-registry, presets, workspace-trust, command-approval, discovery, adapter-factory, configuration]
 manifest_refs:
   - contributes.configuration: zolari.harnesses
@@ -21,6 +21,7 @@ depends_on:
   - src/harness/adapters/claudeStreamJsonAdapter.ts
   - src/harness/adapters/codexAppServerAdapter.ts
   - src/harness/adapters/cursorStreamJsonAdapter.ts
+  - src/harness/adapters/gooseStreamJsonAdapter.ts
   - src/harness/adapters/vscodeLmAdapter.ts
 type_depends_on:
   - src/harness/harnessDiagnosticsChannel.ts
@@ -35,7 +36,7 @@ used_by:
   - src/ui/sidePanel/harnessMessageHandler.ts
   - src/ui/sidePanel/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: b3ce6a0b2dfc
+doc_hash: 93053ca8262b
 ---
 
 # `src/harness/harnessRegistry.ts`
@@ -46,7 +47,7 @@ Manages Zolari's 3-layer agent harness configuration table (built-in presets, ma
 
 ## Data Flow
 ```text
-Layer 1: BUILTIN_HARNESS_PRESETS (8 presets)
+Layer 1: BUILTIN_HARNESS_PRESETS (9 presets)
   + Layer 2: vscode.workspace.getConfiguration('zolari').inspect('harnesses').globalValue
   + Layer 3: <workspaceRoot>/.zolari/harnesses.json (ONLY if vscode.workspace.isTrusted)
     --> reloadConfigs() [expands ${workspaceFolder}, strips forbidden workspace flags/modes]
@@ -58,7 +59,7 @@ Layer 1: BUILTIN_HARNESS_PRESETS (8 presets)
 
 ## Public Contract & References
 ### Behaviour & Side Effects
-- **Built-in presets (8):**
+- **Built-in presets (9):**
   - `antigravity` (`acp`: `agy acp --stdio`; login `agy acp --login`)
   - `copilot` (`acp`: `copilot --acp`; login `copilot login`)
   - `gemini` (`acp`: `gemini --acp`; login `gemini`)
@@ -66,10 +67,11 @@ Layer 1: BUILTIN_HARNESS_PRESETS (8 presets)
   - `claude` (`claude-stream-json`: `claude -p --input-format stream-json --output-format stream-json --verbose --include-partial-messages --permission-prompt-tool stdio`; login `claude login`)
   - `codex` (`codex-app-server`: `codex app-server`; login `codex login`)
   - `cursor` (`cursor-stream-json`: `cursor-agent -p --output-format stream-json`; login `cursor-agent login`)
+  - `goose` (`goose-stream-json`: `goose run --output-format stream-json`; login `goose configure`)
   - `vscode-lm` (`vscode-lm`: zero-CLI built-in fallback)
 - `HarnessRegistry.reloadConfigs()`: Rebuilds `resolvedConfigs` across all 3 layers, normalizing unknown keys to `custom:<key>`, substituting `${workspaceFolder}` in `command`, `args`/`extraArgs`, `env` values, and `cwd`, and stripping forbidden permission-bypass flags/modes from workspace entries.
 - `HarnessRegistry.discoverAll()`: Calls `reloadConfigs()`, instantiates a temporary adapter for every enabled config, runs `adapter.probe()` in parallel via `Promise.all` (always calling `adapter.dispose()` in `finally`), updates `cachedProbes`, and logs available/unavailable summaries to `"Zolari: Agent Harness"`.
-- `HarnessRegistry.createAdapter(harnessId)`: Lazily calls `reloadConfigs()` if empty, validates that the harness exists and is enabled, blocks spawning external CLI harnesses (`protocol !== 'vscode-lm'`) when `!vscode.workspace.isTrusted`, enforces `ensureWorkspaceCommandApproved(config)` when `config.source === 'workspace'`, and instantiates the matching adapter (`AcpHarnessAdapter`, `VsCodeLmAdapter`, `CodexAppServerAdapter`, `ClaudeStreamJsonAdapter`, `AgyStreamJsonAdapter`, or `CursorStreamJsonAdapter`).
+- `HarnessRegistry.createAdapter(harnessId)`: Lazily calls `reloadConfigs()` if empty, validates that the harness exists and is enabled, blocks spawning external CLI harnesses (`protocol !== 'vscode-lm'`) when `!vscode.workspace.isTrusted`, enforces `ensureWorkspaceCommandApproved(config)` when `config.source === 'workspace'`, and instantiates the matching adapter (`AcpHarnessAdapter`, `VsCodeLmAdapter`, `CodexAppServerAdapter`, `ClaudeStreamJsonAdapter`, `AgyStreamJsonAdapter`, `CursorStreamJsonAdapter`, or `GooseStreamJsonAdapter`).
 - `HarnessRegistry.openLoginTerminal(harnessId)`: Verifies `vscode.workspace.isTrusted` for external CLIs, safely quotes each command/arg token via `quoteShellToken()`, opens a VS Code terminal titled `"Zolari Login: <displayName>"`, and executes the quoted login command.
 
 <!-- AUTO:REFS:START -->
@@ -95,6 +97,7 @@ Layer 1: BUILTIN_HARNESS_PRESETS (8 presets)
   - `src/harness/adapters/claudeStreamJsonAdapter.ts` — `ClaudeStreamJsonAdapter`
   - `src/harness/adapters/codexAppServerAdapter.ts` — `CodexAppServerAdapter`
   - `src/harness/adapters/cursorStreamJsonAdapter.ts` — `CursorStreamJsonAdapter`
+  - `src/harness/adapters/gooseStreamJsonAdapter.ts` — `GooseStreamJsonAdapter`
   - `src/harness/adapters/vscodeLmAdapter.ts` — `VsCodeLmAdapter`
 - **Internal type-only dependencies:**
   - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`

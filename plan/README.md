@@ -26,7 +26,7 @@ flowchart TB
     end
 
     subgraph External["External Agent Subprocesses (shell: false)"]
-        CLI["ACP / Codex / Claude / Agy / Cursor CLIs\n(or vscode.lm fallback)"]
+        CLI["ACP / Codex / Claude / Agy / Cursor / Goose CLIs\n(or vscode.lm fallback)"]
     end
 
     PROV <-->|"Typed postMessage IPC\n(config.ts unions)"| Webview

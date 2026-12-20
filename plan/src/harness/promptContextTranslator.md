@@ -17,13 +17,14 @@ depends_on: []
 type_depends_on:
   - src/harness/harnessTypes.ts
   - src/stateStore/context/index.ts
-used_by_count: 8
+used_by_count: 9
 used_by:
   - src/harness/adapters/acpHarnessAdapter.ts
   - src/harness/adapters/agyStreamJsonAdapter.ts
   - src/harness/adapters/claudeStreamJsonAdapter.ts
   - src/harness/adapters/codexAppServerAdapter.ts
   - src/harness/adapters/cursorStreamJsonAdapter.ts
+  - src/harness/adapters/gooseStreamJsonAdapter.ts
   - src/harness/adapters/vscodeLmAdapter.ts
   - src/harness/harnessSessionManager.ts
   - src/harness/index.ts
@@ -55,7 +56,7 @@ Translates Zolari's `NormalizedTurnInput` (prompt text plus `file`, `folder`, an
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `translateToAcpContentBlocks` | `(input: NormalizedTurnInput) -> Promise<ContentBlock[]>` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.sendTurn()`) |
-| `translateToXmlEnvelope` | `(input: NormalizedTurnInput) -> Promise<string>` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.sendTurn()`); `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter.sendTurn()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.sendTurn()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter.sendTurn()`); `src/harness/adapters/cursorStreamJsonAdapter.ts` (`CursorStreamJsonAdapter.sendTurn()`); `src/harness/adapters/vscodeLmAdapter.ts` (`VsCodeLmAdapter.sendTurn()`) |
+| `translateToXmlEnvelope` | `(input: NormalizedTurnInput) -> Promise<string>` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.sendTurn()`); `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter.sendTurn()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.sendTurn()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter.sendTurn()`); `src/harness/adapters/cursorStreamJsonAdapter.ts` (`CursorStreamJsonAdapter.sendTurn()`); `src/harness/adapters/gooseStreamJsonAdapter.ts` (`GooseStreamJsonAdapter.sendTurn()`); *(+1 more files)* |
 | `extractAdditionalDirectories` | `(context: readonly ContextReference[], workspaceRoots: readonly string[]) -> string[]` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.sendPrompt()`) |
 <!-- AUTO:REFS:END -->
 

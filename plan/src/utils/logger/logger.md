@@ -21,18 +21,18 @@ exports:
   - logger
 depends_on:
   - src/constants.ts
-used_by_count: 28
+used_by_count: 29
 used_by:
   - src/chunkSelector/storeSelectedLines.ts
   - src/extension.ts
   - src/harness/adapters/agyStreamJsonAdapter.ts
   - src/harness/adapters/claudeStreamJsonAdapter.ts
   - src/harness/adapters/cursorStreamJsonAdapter.ts
+  - src/harness/adapters/gooseStreamJsonAdapter.ts
   - src/harness/adapters/vscodeLmAdapter.ts
   - src/harness/executableResolver.ts
   - src/harness/harnessDiagnosticsChannel.ts
   - src/harness/harnessSessionManager.ts
-  - src/harness/jsonRpcStdioTransport.ts
 doc_hash: e12be6e095df
 ---
 
@@ -62,7 +62,7 @@ Provides Zolari's single unified structured logger (`debug`, `info`, `warn`, `er
 | `getLogDirectoryPath` | `() -> string \| undefined` | `src/extension.ts` (`activate()`) |
 | `flushLogger` | `() -> Promise<void>` | `src/extension.ts` (`activate()`, `deactivate()`) |
 | `showLoggerOutput` | `(preserveFocus?) -> void` | `src/harness/harnessDiagnosticsChannel.ts` (`HarnessDiagnosticsChannel.show()`) |
-| `logger` | const | `src/chunkSelector/storeSelectedLines.ts`, `src/extension.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/executableResolver.ts`, `src/harness/harnessDiagnosticsChannel.ts`, *(+20 more)* |
+| `logger` | const | `src/chunkSelector/storeSelectedLines.ts`, `src/extension.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/gooseStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/executableResolver.ts`, *(+21 more)* |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries

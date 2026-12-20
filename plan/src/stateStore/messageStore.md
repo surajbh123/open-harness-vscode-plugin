@@ -38,9 +38,10 @@ type_depends_on:
   - src/stateStore/context/index.ts
   - src/stateStore/lineStore.ts
   - src/stateStore/messageTypes.ts
-used_by_count: 11
+used_by_count: 12
 used_by:
   - src/harness/adapters/acpHarnessAdapter.ts
+  - src/harness/adapters/gooseStreamJsonAdapter.ts
   - src/harness/arenaRunner.ts
   - src/harness/crossHarnessHandoff.ts
   - src/harness/harnessSessionManager.ts
@@ -49,7 +50,6 @@ used_by:
   - src/stateStore/conversationStore.ts
   - src/ui/sidePanel/conversationMessageHandler.ts
   - src/ui/sidePanel/harnessMessageHandler.ts
-  - src/ui/sidePanel/index.ts
 doc_hash: e59b40c4959b
 ---
 

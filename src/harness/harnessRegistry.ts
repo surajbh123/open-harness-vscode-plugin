@@ -8,6 +8,7 @@ import { AgyStreamJsonAdapter } from './adapters/agyStreamJsonAdapter';
 import { ClaudeStreamJsonAdapter } from './adapters/claudeStreamJsonAdapter';
 import { CodexAppServerAdapter } from './adapters/codexAppServerAdapter';
 import { CursorStreamJsonAdapter } from './adapters/cursorStreamJsonAdapter';
+import { GooseStreamJsonAdapter } from './adapters/gooseStreamJsonAdapter';
 import { VsCodeLmAdapter } from './adapters/vscodeLmAdapter';
 import type { HarnessDiagnosticsChannel } from './harnessDiagnosticsChannel';
 import type {
@@ -148,6 +149,21 @@ const BUILTIN_HARNESS_PRESETS: ReadonlyArray<ResolvedHarnessConfig> = [
 		source: 'builtin',
 	},
 	{
+		id: 'goose',
+		displayName: 'Goose',
+		enabled: true,
+		protocol: 'goose-stream-json',
+		command: 'goose',
+		args: ['run', '--output-format', 'stream-json'],
+		env: {},
+		connectTimeoutMs: HARNESS_CONFIG.DEFAULT_CONNECT_TIMEOUT_MS,
+		idleTimeoutMs: HARNESS_CONFIG.DEFAULT_IDLE_TIMEOUT_MS,
+		defaults: {},
+		loginCommand: 'goose',
+		loginArgs: ['configure'],
+		source: 'builtin',
+	},
+	{
 		id: 'vscode-lm',
 		displayName: 'VS Code LM (Built-in)',
 		enabled: true,
@@ -188,6 +204,7 @@ function toHarnessId(rawKey: string): HarnessId {
 		'gemini',
 		'opencode',
 		'cursor',
+		'goose',
 		'vscode-lm',
 	]);
 	if (known.has(rawKey) || rawKey.startsWith('custom:')) {
@@ -477,6 +494,8 @@ export class HarnessRegistry {
 				return new AgyStreamJsonAdapter(config, this.diagnostics);
 			case 'cursor-stream-json':
 				return new CursorStreamJsonAdapter(config, this.diagnostics);
+			case 'goose-stream-json':
+				return new GooseStreamJsonAdapter(config, this.diagnostics);
 			default:
 				throw new Error(
 					`Unsupported harness protocol "${String(config.protocol)}" for "${config.displayName}".`

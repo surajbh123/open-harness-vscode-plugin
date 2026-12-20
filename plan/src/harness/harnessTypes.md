@@ -39,7 +39,7 @@ depends_on: []
 type_depends_on:
   - src/stateStore/context/index.ts
   - src/stateStore/messageStore.ts
-used_by_count: 17
+used_by_count: 18
 used_by:
   - src/extension.ts
   - src/harness/adapters/acpHarnessAdapter.ts
@@ -47,11 +47,11 @@ used_by:
   - src/harness/adapters/claudeStreamJsonAdapter.ts
   - src/harness/adapters/codexAppServerAdapter.ts
   - src/harness/adapters/cursorStreamJsonAdapter.ts
+  - src/harness/adapters/gooseStreamJsonAdapter.ts
   - src/harness/adapters/vscodeLmAdapter.ts
   - src/harness/arenaRunner.ts
   - src/harness/crossHarnessHandoff.ts
-  - src/harness/harnessRegistry.ts
-doc_hash: 396875b8bd60
+doc_hash: 7a6fd8eac020
 ---
 
 # `src/harness/harnessTypes.ts`
@@ -63,8 +63,8 @@ Defines the vendor-neutral TypeScript domain contracts, runtime capability matri
 ## Public Contract & References
 ### Behaviour & Side Effects
 - `createDefaultHarnessCapabilities(overrides?)`: Pure factory returning a baseline all-`false` 27-flag `HarnessCapabilities` record merged with caller-supplied overrides so adapters opt in explicitly to only the features negotiated at runtime.
-- `HarnessId`: Supports 8 built-in harness IDs (`antigravity`, `codex`, `claude`, `copilot`, `gemini`, `opencode`, `cursor`, `vscode-lm`) plus arbitrary `custom:${string}` IDs from user or workspace settings.
-- `HarnessProtocol`: Enumerates the 6 wire protocols (`acp`, `codex-app-server`, `claude-stream-json`, `agy-stream-json`, `cursor-stream-json`, `vscode-lm`).
+- `HarnessId`: Supports 9 built-in harness IDs (`antigravity`, `codex`, `claude`, `copilot`, `gemini`, `opencode`, `cursor`, `goose`, `vscode-lm`) plus arbitrary `custom:${string}` IDs from user or workspace settings.
+- `HarnessProtocol`: Enumerates the 7 wire protocols (`acp`, `codex-app-server`, `claude-stream-json`, `agy-stream-json`, `cursor-stream-json`, `goose-stream-json`, `vscode-lm`).
 - `HarnessSessionInfo.configOptionIds`: Maps canonical Zolari option keys (`model`, `mode`, `effort`) to vendor-specific ACP `configOptions` identifiers when advertised by an agent.
 - `ApprovalResolution.updatedInput`: Optional modified tool input payload that adapters must only forward when `capabilities.canModifyToolInputOnApproval === true`.
 - `NormalizedHarnessEvent`: 15-variant discriminated union covering session readiness (`session.ready`), turn lifecycle (`turn.started`, `turn.completed`), streaming deltas (`assistant.thought.delta`, `assistant.text.delta`), plans (`plan.updated`), tool execution (`tool.started`, `tool.updated`, `tool.completed`), file diffs (`diff.proposed`, `diff.applied`), cooperative interactions (`interaction.approval_requested`, `interaction.question_requested`), usage (`usage.updated`), auth prompts (`harness.auth_required`), and errors (`harness.error`).
@@ -73,31 +73,31 @@ Defines the vendor-neutral TypeScript domain contracts, runtime capability matri
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
-| `HarnessId` | type | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/arenaRunner.ts`, `src/harness/crossHarnessHandoff.ts`, *(+5 more)* |
-| `HarnessProtocol` | type | `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts` |
-| `HarnessCapabilities` | interface | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/harnessSessionManager.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
-| `createDefaultHarnessCapabilities` | `(overrides?: Partial<HarnessCapabilities>) -> HarnessCapabilities` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter`, `AcpHarnessAdapter.parseInitializeCapabilities()`); `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter.connect()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.connect()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter.connect()`); `src/harness/adapters/cursorStreamJsonAdapter.ts` (`CursorStreamJsonAdapter.connect()`); `src/harness/adapters/vscodeLmAdapter.ts` (`VsCodeLmAdapter.connect()`); *(+1 more files)* |
+| `HarnessId` | type | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/gooseStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/arenaRunner.ts`, *(+6 more)* |
+| `HarnessProtocol` | type | `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/gooseStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts` |
+| `HarnessCapabilities` | interface | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/gooseStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/harnessSessionManager.ts`, *(+1 more)* |
+| `createDefaultHarnessCapabilities` | `(overrides?: Partial<HarnessCapabilities>) -> HarnessCapabilities` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter`, `AcpHarnessAdapter.parseInitializeCapabilities()`); `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter.connect()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.connect()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter.connect()`); `src/harness/adapters/cursorStreamJsonAdapter.ts` (`CursorStreamJsonAdapter.connect()`); `src/harness/adapters/gooseStreamJsonAdapter.ts` (`GooseStreamJsonAdapter.connect()`); *(+2 more files)* |
 | `HarnessOptionChoice` | interface | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts` |
 | `HarnessSlashCommand` | interface | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts` |
 | `HarnessAuthMethod` | interface | `src/harness/adapters/acpHarnessAdapter.ts`, `src/stateStore/conversationRuntimeRegistry.ts` |
 | `HarnessProbeStatus` | type | _local / re-exported_ |
-| `HarnessProbeResult` | interface | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/harnessRegistry.ts` |
+| `HarnessProbeResult` | interface | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/gooseStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/harnessRegistry.ts` |
 | `HarnessConfigEntry` | interface | `src/harness/harnessRegistry.ts` |
-| `ResolvedHarnessConfig` | interface | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/harnessRegistry.ts` |
+| `ResolvedHarnessConfig` | interface | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/gooseStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/harnessRegistry.ts` |
 | `HarnessMcpServerConfig` | interface | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/harnessSessionManager.ts`, `src/harness/mcp/zolariIdeMcpServer.ts` |
-| `HarnessConnectOptions` | interface | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts` |
-| `HarnessSessionConfig` | interface | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts` |
-| `HarnessSessionInfo` | interface | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/harnessSessionManager.ts` |
+| `HarnessConnectOptions` | interface | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/gooseStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts` |
+| `HarnessSessionConfig` | interface | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/gooseStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts` |
+| `HarnessSessionInfo` | interface | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/gooseStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/harnessSessionManager.ts` |
 | `ApprovalDecision` | type | `src/harness/adapters/acpHarnessAdapter.ts` |
-| `ApprovalResolution` | interface | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/harnessSessionManager.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
-| `UserQuestionResolution` | interface | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/harnessSessionManager.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
-| `NormalizedTurnInput` | interface | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/arenaRunner.ts`, `src/harness/harnessSessionManager.ts`, *(+2 more)* |
+| `ApprovalResolution` | interface | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/gooseStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/harnessSessionManager.ts`, *(+1 more)* |
+| `UserQuestionResolution` | interface | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/gooseStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/harnessSessionManager.ts`, *(+1 more)* |
+| `NormalizedTurnInput` | interface | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/gooseStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/arenaRunner.ts`, *(+3 more)* |
 | `NormalizedUsageSnapshot` | interface | _local / re-exported_ |
 | `ApprovalPromptOption` | interface | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts` |
 | `AgentQuestionItem` | interface | `src/harness/adapters/codexAppServerAdapter.ts` |
-| `NormalizedHarnessEvent` | type | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/arenaRunner.ts`, `src/harness/harnessSessionManager.ts` |
+| `NormalizedHarnessEvent` | type | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/gooseStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/arenaRunner.ts`, *(+1 more)* |
 | `ConversationHarnessEvent` | interface | `src/harness/harnessSessionManager.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
-| `IHarnessAdapter` | interface | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/arenaRunner.ts`, `src/harness/harnessRegistry.ts`, *(+1 more)* |
+| `IHarnessAdapter` | interface | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/gooseStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/arenaRunner.ts`, *(+2 more)* |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
@@ -114,7 +114,7 @@ Defines the vendor-neutral TypeScript domain contracts, runtime capability matri
 
 ## Design Decisions (Why)
 - **Default-false capability matrix:** Requiring adapters to declare supported features via `createDefaultHarnessCapabilities(overrides)` prevents the UI and session manager from assuming unsupported behaviors (such as `sessionResume`, `midTurnSteer`, or `mcpServerInjection`) when integrating new CLIs.
-- **Protocol-agnostic event normalization:** Normalizing all 6 vendor wire formats into `NormalizedHarnessEvent` isolates `HarnessSessionManager`, `MessageStore`, `ArenaRunner`, and the side panel UI from vendor protocol churn.
+- **Protocol-agnostic event normalization:** Normalizing all 7 vendor wire formats into `NormalizedHarnessEvent` isolates `HarnessSessionManager`, `MessageStore`, `ArenaRunner`, and the side panel UI from vendor protocol churn.
 
 ## Invariants & Gotchas
 - **Type-only `vscode` import:** Imports `type * as vscode from 'vscode'`; adding runtime `vscode` values here would turn this contract module into a runtime host dependency.

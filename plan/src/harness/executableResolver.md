@@ -21,13 +21,14 @@ exports:
 depends_on:
   - src/constants.ts
   - src/utils/logger/logger.ts
-used_by_count: 7
+used_by_count: 8
 used_by:
   - src/harness/adapters/acpHarnessAdapter.ts
   - src/harness/adapters/agyStreamJsonAdapter.ts
   - src/harness/adapters/claudeStreamJsonAdapter.ts
   - src/harness/adapters/codexAppServerAdapter.ts
   - src/harness/adapters/cursorStreamJsonAdapter.ts
+  - src/harness/adapters/gooseStreamJsonAdapter.ts
   - src/harness/index.ts
   - src/harness/jsonRpcStdioTransport.ts
 doc_hash: 9f010a5dbfba
@@ -57,13 +58,13 @@ Resolves external agent CLI commands against explicit paths or `PATH`/`PATHEXT`,
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `ExecutableLaunchKind` | type | _local / re-exported_ |
-| `ResolvedExecutable` | interface | _local / re-exported_ |
+| `ResolvedExecutable` | interface | `src/harness/adapters/gooseStreamJsonAdapter.ts` |
 | `SpawnSpec` | interface | `src/harness/jsonRpcStdioTransport.ts` |
 | `CommandVersionProbeResult` | interface | _local / re-exported_ |
-| `resolveExecutable` | `(command: string, env?: NodeJS.ProcessEnv) -> Promise<ResolvedExecutable \| undefined>` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.connect()`); `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter.spawnProcess()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.spawnProcess()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter.connect()`); `src/harness/adapters/cursorStreamJsonAdapter.ts` (`CursorStreamJsonAdapter.sendTurn()`) |
-| `buildSpawnSpec` | `(resolved: ResolvedExecutable, args: readonly string[]) -> SpawnSpec` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.connect()`); `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter.spawnProcess()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.spawnProcess()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter.connect()`); `src/harness/adapters/cursorStreamJsonAdapter.ts` (`CursorStreamJsonAdapter.sendTurn()`) |
-| `buildSpawnEnv` | `(spawnSpec: SpawnSpec, ...envOverrides: Array<NodeJS.ProcessEnv \| undefined>) -> NodeJS.ProcessEnv` | `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter.spawnProcess()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.spawnProcess()`); `src/harness/adapters/cursorStreamJsonAdapter.ts` (`CursorStreamJsonAdapter.sendTurn()`); `src/harness/jsonRpcStdioTransport.ts` (`JsonRpcStdioTransport.constructor()`) |
-| `probeCommandVersion` | `(command: string, versionArgs?: readonly string[], timeoutMs?: number, env?: NodeJS.ProcessEnv) -> Promise<CommandVersionProbeResult>` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.probe()`); `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter.probe()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.probe()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter.probe()`); `src/harness/adapters/cursorStreamJsonAdapter.ts` (`CursorStreamJsonAdapter.probe()`) |
+| `resolveExecutable` | `(command: string, env?: NodeJS.ProcessEnv) -> Promise<ResolvedExecutable \| undefined>` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.connect()`); `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter.spawnProcess()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.spawnProcess()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter.connect()`); `src/harness/adapters/cursorStreamJsonAdapter.ts` (`CursorStreamJsonAdapter.sendTurn()`); `src/harness/adapters/gooseStreamJsonAdapter.ts` (`resolveGooseExecutable()`) |
+| `buildSpawnSpec` | `(resolved: ResolvedExecutable, args: readonly string[]) -> SpawnSpec` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.connect()`); `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter.spawnProcess()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.spawnProcess()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter.connect()`); `src/harness/adapters/cursorStreamJsonAdapter.ts` (`CursorStreamJsonAdapter.sendTurn()`); `src/harness/adapters/gooseStreamJsonAdapter.ts` (`GooseStreamJsonAdapter.sendTurn()`) |
+| `buildSpawnEnv` | `(spawnSpec: SpawnSpec, ...envOverrides: Array<NodeJS.ProcessEnv \| undefined>) -> NodeJS.ProcessEnv` | `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter.spawnProcess()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.spawnProcess()`); `src/harness/adapters/cursorStreamJsonAdapter.ts` (`CursorStreamJsonAdapter.sendTurn()`); `src/harness/adapters/gooseStreamJsonAdapter.ts` (`GooseStreamJsonAdapter.sendTurn()`); `src/harness/jsonRpcStdioTransport.ts` (`JsonRpcStdioTransport.constructor()`) |
+| `probeCommandVersion` | `(command: string, versionArgs?: readonly string[], timeoutMs?: number, env?: NodeJS.ProcessEnv) -> Promise<CommandVersionProbeResult>` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.probe()`); `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter.probe()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.probe()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter.probe()`); `src/harness/adapters/cursorStreamJsonAdapter.ts` (`CursorStreamJsonAdapter.probe()`); `src/harness/adapters/gooseStreamJsonAdapter.ts` (`GooseStreamJsonAdapter.probe()`) |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries

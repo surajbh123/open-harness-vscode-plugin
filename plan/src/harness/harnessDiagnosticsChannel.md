@@ -17,7 +17,7 @@ depends_on:
   - src/constants.ts
   - src/utils/logger/logger.ts
   - src/utils/security/secretRedactor.ts
-used_by_count: 14
+used_by_count: 15
 used_by:
   - src/extension.ts
   - src/harness/adapters/acpHarnessAdapter.ts
@@ -26,9 +26,9 @@ used_by:
   - src/harness/adapters/claudeStreamJsonAdapter.ts
   - src/harness/adapters/codexAppServerAdapter.ts
   - src/harness/adapters/cursorStreamJsonAdapter.ts
+  - src/harness/adapters/gooseStreamJsonAdapter.ts
   - src/harness/adapters/vscodeLmAdapter.ts
   - src/harness/arenaRunner.ts
-  - src/harness/harnessRegistry.ts
 doc_hash: 98647325957f
 ---
 
@@ -52,12 +52,12 @@ Provides regex-based secret redaction (`redactSecrets`, `redactPayload`) and a `
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
-| `HarnessDiagnosticsChannel` | class (implements `vscode.Disposable`) | `src/extension.ts` (`activate()`); `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter`, `AcpHarnessAdapter.constructor()`); `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter`, `AgyStreamJsonAdapter.constructor()`); `src/harness/adapters/antigravityMetadataSync.ts` (`AntigravityMetadataSync`, `AntigravityMetadataSync.constructor()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter`, `ClaudeStreamJsonAdapter.constructor()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter`, `CodexAppServerAdapter.constructor()`); *(+7 more files)* |
+| `HarnessDiagnosticsChannel` | class (implements `vscode.Disposable`) | `src/extension.ts` (`activate()`); `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter`, `AcpHarnessAdapter.constructor()`); `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter`, `AgyStreamJsonAdapter.constructor()`); `src/harness/adapters/antigravityMetadataSync.ts` (`AntigravityMetadataSync`, `AntigravityMetadataSync.constructor()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter`, `ClaudeStreamJsonAdapter.constructor()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter`, `CodexAppServerAdapter.constructor()`); *(+8 more files)* |
 | `.constructor` | `(_channelName?: string)` | *constructed via `HarnessDiagnosticsChannel`* |
 | `.trace` | `(scope: string, message: string, details?: unknown) -> void` | `src/harness/jsonRpcStdioTransport.ts` (`JsonRpcStdioTransport.writeFrame()`) |
-| `.debug` | `(scope: string, message: string, details?: unknown) -> void` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.handleNotification()`, `AcpHarnessAdapter.setSessionOption()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.handleStdoutLine()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.sendPrompt()`); `src/harness/jsonRpcStdioTransport.ts` (`JsonRpcStdioTransport.handleStdoutLine()`) |
+| `.debug` | `(scope: string, message: string, details?: unknown) -> void` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.handleNotification()`, `AcpHarnessAdapter.setSessionOption()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.handleStdoutLine()`); `src/harness/adapters/gooseStreamJsonAdapter.ts` (`GooseStreamJsonAdapter.handleStdoutLine()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.sendPrompt()`); `src/harness/jsonRpcStdioTransport.ts` (`JsonRpcStdioTransport.handleStdoutLine()`) |
 | `.info` | `(scope: string, message: string, details?: unknown) -> void` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.connect()`); `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter.spawnProcess()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.spawnProcess()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter.handleProcessExit()`); `src/harness/adapters/vscodeLmAdapter.ts` (`VsCodeLmAdapter.connect()`); `src/harness/arenaRunner.ts` (`ArenaRunner.runComparison()`); *(+4 more files)* |
-| `.warn` | `(scope: string, message: string, details?: unknown) -> void` | `src/extension.ts` (`activate()`); `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter.spawnProcess()`); `src/harness/adapters/antigravityMetadataSync.ts` (`AntigravityMetadataSync.invokeConnect()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.spawnProcess()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter.refreshModels()`); `src/harness/adapters/cursorStreamJsonAdapter.ts` (`CursorStreamJsonAdapter.sendTurn()`); *(+1 more files)* |
+| `.warn` | `(scope: string, message: string, details?: unknown) -> void` | `src/extension.ts` (`activate()`); `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter.spawnProcess()`); `src/harness/adapters/antigravityMetadataSync.ts` (`AntigravityMetadataSync.invokeConnect()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.spawnProcess()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter.refreshModels()`); `src/harness/adapters/cursorStreamJsonAdapter.ts` (`CursorStreamJsonAdapter.sendTurn()`); *(+2 more files)* |
 | `.error` | `(scope: string, message: string, details?: unknown) -> void` | `src/extension.ts` (`activate()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.spawnProcess()`); `src/harness/jsonRpcStdioTransport.ts` (`JsonRpcStdioTransport.attachProcessListeners()`, `JsonRpcStdioTransport.handleStdoutLine()`) |
 | `.logStderr` | `(harnessId: string, text: string) -> void` | `src/harness/jsonRpcStdioTransport.ts` (`JsonRpcStdioTransport.drainStderrLines()`) |
 | `.show` | `(preserveFocus?) -> void` | _internal / unused_ |

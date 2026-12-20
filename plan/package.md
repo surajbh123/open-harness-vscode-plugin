@@ -21,7 +21,7 @@ exports: []
 depends_on: []
 used_by_count: 0
 used_by: []
-doc_hash: 31e9ef74e4d2
+doc_hash: 37af8a03f90e
 ---
 
 # `package.json`
@@ -71,7 +71,7 @@ Declares the **Zolari** (`zolari`) VS Code extension manifest: activation lifecy
 | `zolari.harnesses` | `object` (`scope: "machine"`) | `{}` | `src/harness/harnessRegistry.ts` |
 
 - `zolari.logging.enabled`: Enables structured Zolari diagnostic logging (`Zolari` Output Channel and workspace-scoped timestamped session log files under `<storageUri>/logs/` with automatic 3 MiB rotation) in production builds (always enabled in development builds); reacts live to `onDidChangeConfiguration` without requiring a reload.
-- `zolari.harnesses`: Supports per-harness keys: `enabled`, `displayName`, `protocol` (`acp | codex-app-server | claude-stream-json | agy-stream-json | cursor-stream-json | vscode-lm`), `command`, `args`, `extraArgs`, `env`, `cwd`, `connectTimeoutMs` (min `1000`), `idleTimeoutMs` (min `10000`), `defaults` (`model`, `mode`, `effort`).
+- `zolari.harnesses`: Supports per-harness keys: `enabled`, `displayName`, `protocol` (`acp | codex-app-server | claude-stream-json | agy-stream-json | cursor-stream-json | goose-stream-json | vscode-lm`), `command`, `args`, `extraArgs`, `env`, `cwd`, `connectTimeoutMs` (min `1000`), `idleTimeoutMs` (min `10000`), `defaults` (`model`, `mode`, `effort`).
 - **Reacts to `onDidChangeConfiguration`:** yes (`zolari.logging.enabled` handled live in `src/utils/logger/logger.ts`; `zolari.harnesses` reloaded via `src/harness/harnessRegistry.ts`)
 - **Requires reload:** no
 

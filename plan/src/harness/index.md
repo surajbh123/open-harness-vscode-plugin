@@ -19,6 +19,7 @@ exports:
   - ClaudeStreamJsonAdapter
   - CodexAppServerAdapter
   - CursorStreamJsonAdapter
+  - GooseStreamJsonAdapter
   - VsCodeLmAdapter
   - buildSpawnEnv
   - buildSpawnSpec
@@ -85,6 +86,7 @@ depends_on:
   - src/harness/adapters/claudeStreamJsonAdapter.ts
   - src/harness/adapters/codexAppServerAdapter.ts
   - src/harness/adapters/cursorStreamJsonAdapter.ts
+  - src/harness/adapters/gooseStreamJsonAdapter.ts
   - src/harness/adapters/vscodeLmAdapter.ts
   - src/harness/arenaRunner.ts
   - src/harness/crossHarnessHandoff.ts
@@ -103,7 +105,7 @@ used_by:
   - src/ui/sidePanel/harnessMessageHandler.ts
   - src/ui/sidePanel/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: f7a5a9f47011
+doc_hash: c51d2545e340
 ---
 
 # `src/harness/index.ts`
@@ -122,6 +124,7 @@ Provides the public barrel export for the Universal Agent Harness extension-host
 - From `src/harness/adapters/claudeStreamJsonAdapter.ts`: `ClaudeStreamJsonAdapter`
 - From `src/harness/adapters/codexAppServerAdapter.ts`: `CodexAppServerAdapter`
 - From `src/harness/adapters/cursorStreamJsonAdapter.ts`: `CursorStreamJsonAdapter`
+- From `src/harness/adapters/gooseStreamJsonAdapter.ts`: `GooseStreamJsonAdapter`
 - From `src/harness/adapters/vscodeLmAdapter.ts`: `VsCodeLmAdapter`
 - From `src/harness/executableResolver.ts`: `buildSpawnEnv`, `buildSpawnSpec`, `probeCommandVersion`, `resolveExecutable`
 - From `src/harness/executableResolver.ts` *(type-only)*: `CommandVersionProbeResult`, `ExecutableLaunchKind`, `ResolvedExecutable`, `SpawnSpec`
@@ -151,6 +154,7 @@ Provides the public barrel export for the Universal Agent Harness extension-host
   - `src/harness/adapters/claudeStreamJsonAdapter.ts` — `ClaudeStreamJsonAdapter`
   - `src/harness/adapters/codexAppServerAdapter.ts` — `CodexAppServerAdapter`
   - `src/harness/adapters/cursorStreamJsonAdapter.ts` — `CursorStreamJsonAdapter`
+  - `src/harness/adapters/gooseStreamJsonAdapter.ts` — `GooseStreamJsonAdapter`
   - `src/harness/adapters/vscodeLmAdapter.ts` — `VsCodeLmAdapter`
   - `src/harness/arenaRunner.ts` — `ArenaProgressEvent`, `ArenaRunner`, `ArenaRunOptions`, `ArenaRunResult`, `ArenaSide`, `ArenaSideResult`
   - `src/harness/crossHarnessHandoff.ts` — `buildCrossHarnessHandoffDigest`, `HandoffSynthesisInput`, `MAX_HANDOFF_DIGEST_BYTES`

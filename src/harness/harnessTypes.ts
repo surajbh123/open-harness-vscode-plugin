@@ -19,6 +19,7 @@ export type HarnessId =
 	| 'gemini'
 	| 'opencode'
 	| 'cursor'
+	| 'goose'
 	| 'vscode-lm'
 	| `custom:${string}`;
 
@@ -29,6 +30,7 @@ export type HarnessProtocol =
 	| 'claude-stream-json'
 	| 'agy-stream-json'
 	| 'cursor-stream-json'
+	| 'goose-stream-json'
 	| 'vscode-lm';
 
 /** Capability flags negotiated at runtime after connecting to a harness. */

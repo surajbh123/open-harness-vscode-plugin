@@ -9,6 +9,7 @@ export type {
 export { ClaudeStreamJsonAdapter } from './adapters/claudeStreamJsonAdapter';
 export { CodexAppServerAdapter } from './adapters/codexAppServerAdapter';
 export { CursorStreamJsonAdapter } from './adapters/cursorStreamJsonAdapter';
+export { GooseStreamJsonAdapter } from './adapters/gooseStreamJsonAdapter';
 export { VsCodeLmAdapter } from './adapters/vscodeLmAdapter';
 export {
 	buildSpawnEnv,

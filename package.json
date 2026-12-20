@@ -53,6 +53,7 @@
                   "claude-stream-json",
                   "agy-stream-json",
                   "cursor-stream-json",
+                  "goose-stream-json",
                   "vscode-lm"
                 ]
               },
