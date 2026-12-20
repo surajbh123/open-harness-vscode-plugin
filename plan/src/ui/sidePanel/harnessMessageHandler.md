@@ -29,7 +29,7 @@ used_by_count: 2
 used_by:
   - src/ui/sidePanel/conversationMessageHandler.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: b045d13dfe4a
+doc_hash: b7c1c9e466c3
 ---
 
 # `src/ui/sidePanel/harnessMessageHandler.ts`
@@ -61,9 +61,9 @@ Bridges the Zolari side-panel webview with `HarnessSessionManager`, `HarnessRegi
 - `HarnessMessageHandler.cancelPersistenceTimers(conversationId)` / `flushPendingCheckpointsSync()`: Cancels per-conversation checkpoint/enrichment timers on thread deletion, or flushes all timers across runtimes on shutdown.
 - **Diff cache hydration & post-turn persistence:** `performHydration()` restores `lastContextWindow` and rehydrates `diffsByToolCallId` from persisted `toolCalls[]` (with `handleOpenDiffPreview()` also falling back to scanning `MessageStore`). Late `usage.updated` events resolve recent turns via a bounded 20-entry `turnToMessageId` map and persist via `messageStore.mergeMessageUsage()`; `verifyAndPatchToolLocations()` persists verified locations via `messageStore.patchToolCallLocations()`; `handleRunArenaCompare()` persists both the user prompt and `arenaMeta`-tagged side responses.
 - `HarnessMessageHandler.handleWebviewMessage(message)`: Dispatches 12 harness-specific message types (see Webview Messaging table, including `downloadHarnessResponse` and `openHarnessResponseInEditor`), returning `true` when handled and `false` otherwise.
-- `HarnessMessageHandler.handlePromptSubmission(storedMessage)`: Persists the user message to `ConversationStore`, resolves target harness (explicit selection -> active session -> first available probe -> first enabled config), calls `harnessSessionManager.sendPrompt(...)`, tracks `turnToMessageId` and `activeTurn`, posts `turnStarted`, and on failure records an error assistant bubble in-thread while classifying auth errors via `isAuthErrorMessage()`.
+- `HarnessMessageHandler.handlePromptSubmission(storedMessage)`: Persists the user message to `ConversationStore`, resolves target harness (explicit selection -> active session -> first available probe -> first enabled config), calls `harnessSessionManager.sendPrompt(...)`, posts `messageUpdated` for the user message when `sentPrompt` was recorded, tracks `turnToMessageId` and `activeTurn`, posts `turnStarted`, and on failure records an error assistant bubble in-thread while classifying auth errors via `isAuthErrorMessage()`.
 - **Tool call preview & location verification:** `tool.started`, `tool.updated`, and `tool.completed` synchronously extract candidate file locations via `extractRawToolLocationsSync()` (so filenames render immediately with 0 ms latency), forward bounded (`<= 4000` chars), ANSI-stripped `inputPreview` and `outputPreview` strings onto `ToolCallViewModel` (preserved across `diff.proposed` / `diff.applied` updates), and fire-and-forget `verifyAndPatchToolLocations()` via `ToolLocationVerifier` to resolve canonical paths, workspace-relative `displayPath`, and disk `verified` status in the background and push a `toolCallUpdated` patch only when metadata changes.
-- **Raw response export & editor inspection:** `handleDownloadHarnessResponse()` reads the authoritative `ChatMessage` from `MessageStore` (falling back to `fallbackText`, thoughts, or error text), opens `vscode.window.showSaveDialog` pre-filled with `zolari-<harness>-response-<YYYYMMDD-HHMMSS>.txt`, writes UTF-8 via `vscode.workspace.fs.writeFile`, and displays an information toast with an `Open File` action. `handleOpenHarnessResponseInEditor()` opens the raw response in an untitled `plaintext` VS Code editor tab.
+- **Raw prompt & response export / editor inspection:** `handleDownloadHarnessResponse()` reads the authoritative `ChatMessage` from `MessageStore` (for user prompts, preferring stored `sentPrompt` or reconstructing the `<attached_context>` XML envelope via `translateToXmlEnvelope()`; for assistant responses, falling back to `fallbackText`, thoughts, or error text), opens `vscode.window.showSaveDialog` pre-filled with `zolari-<harness>-prompt-<YYYYMMDD-HHMMSS>.txt` or `zolari-<harness>-response-<YYYYMMDD-HHMMSS>.txt`, writes UTF-8 via `vscode.workspace.fs.writeFile`, and displays an information toast with an `Open File` action. `handleOpenHarnessResponseInEditor()` opens the raw prompt or response in an untitled `plaintext` VS Code editor tab.
 - `HarnessMessageHandler.dispose()`: Disposes event subscription, virtual diff provider, cached maps, and `locationVerifier.clear()`.
 
 <!-- AUTO:REFS:START -->
@@ -92,7 +92,7 @@ Bridges the Zolari side-panel webview with `HarnessSessionManager`, `HarnessRegi
 <!-- AUTO:DEPS:START -->
 - **Internal runtime dependencies:**
   - `src/constants.ts` — `LOG_SCOPES`, `WORKSPACE_STORAGE`
-  - `src/harness/index.ts` — `ActiveSessionSnapshot`, `ApprovalResolution`, `ConversationHarnessEvent`, `createDefaultHarnessCapabilities`, `HarnessCapabilities`, `HarnessId`, `HarnessRegistry`, `HarnessSessionManager` *(+2 more)*
+  - `src/harness/index.ts` — `ActiveSessionSnapshot`, `ApprovalResolution`, `ConversationHarnessEvent`, `createDefaultHarnessCapabilities`, `HarnessCapabilities`, `HarnessId`, `HarnessRegistry`, `HarnessSessionManager` *(+3 more)*
   - `src/stateStore/conversationRuntimeRegistry.ts` — `ConversationRuntime`, `ConversationRuntimeRegistry`
   - `src/stateStore/conversationSerializer.ts` — `isSubstantiveMessage`
   - `src/stateStore/messageStore.ts` — `ChatMessage`, `cloneChatMessage`, `MessageStore`, `ToolCallDiff`

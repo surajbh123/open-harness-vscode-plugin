@@ -554,6 +554,7 @@ export function hydrateChatMessage(raw: unknown): ChatMessage | undefined {
 		...(attachedContext ? { attachedContext } : {}),
 		...(inlineMentions ? { inlineMentions } : {}),
 		...(references ? { references } : {}),
+		...(typeof raw.sentPrompt === 'string' ? { sentPrompt: raw.sentPrompt } : {}),
 		...(typeof raw.harnessId === 'string' ? { harnessId: raw.harnessId } : {}),
 		...(typeof raw.harnessDisplayName === 'string'
 			? { harnessDisplayName: raw.harnessDisplayName }
@@ -698,6 +699,14 @@ export function sanitizeMessageForDisk(message: ChatMessage): ChatMessage {
 	return {
 		...message,
 		text: redactSecrets(message.text),
+		...(message.sentPrompt !== undefined
+			? {
+					sentPrompt: truncateUtf8(
+						redactSecrets(message.sentPrompt),
+						WORKSPACE_STORAGE.LIMITS.MAX_DIFF_PERSIST_BYTES
+					),
+				}
+			: {}),
 		...(message.thoughts !== undefined ? { thoughts: redactSecrets(message.thoughts) } : {}),
 		...(message.errorMessage !== undefined
 			? { errorMessage: redactSecrets(message.errorMessage) }
@@ -886,6 +895,7 @@ function hydrateThreadMetadata(
 		...(lastMessagePreview !== undefined ? { lastMessagePreview } : {}),
 		pinned: Boolean(raw.pinned),
 		archived: Boolean(raw.archived),
+		...(typeof raw.sentPrompt === 'string' ? { sentPrompt: raw.sentPrompt } : {}),
 		...(typeof raw.harnessId === 'string' ? { harnessId: raw.harnessId } : {}),
 		...(typeof raw.externalSessionId === 'string'
 			? { externalSessionId: raw.externalSessionId }

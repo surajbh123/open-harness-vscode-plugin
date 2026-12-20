@@ -41,7 +41,10 @@ import type {
 	NormalizedTurnInput,
 	UserQuestionResolution,
 } from './harnessTypes';
-import { extractAdditionalDirectories } from './promptContextTranslator';
+import {
+	extractAdditionalDirectories,
+	formatPromptSentToHarness,
+} from './promptContextTranslator';
 
 /** Optional overrides passed to {@link HarnessSessionManager.ensureSession}. */
 export interface EnsureSessionOptions {
@@ -546,6 +549,27 @@ export class HarnessSessionManager {
 		const wireInput: NormalizedTurnInput = historyTransfer
 			? { ...input, historyTransfer }
 			: input;
+
+		let sentPrompt: string = wireInput.text;
+		try {
+			sentPrompt = await formatPromptSentToHarness(wireInput, {
+				useAcpContentBlocks:
+					pooled.adapter.protocol === 'acp' && pooled.capabilities.embeddedContextBlocks,
+			});
+		} catch (error) {
+			this.diagnostics.debug(
+				pooled.harnessId,
+				'Failed to format sentPrompt snapshot; falling back to raw user text',
+				error
+			);
+		}
+		if (options?.messageStore && options?.userMessageId) {
+			options.messageStore.setMessageSentPrompt(
+				options.userMessageId,
+				sentPrompt,
+				pooled.harnessId
+			);
+		}
 
 		logger.info(LOG_SCOPES.HARNESS, `[${pooled.harnessId}] Harness <- sendTurn`, () =>
 			redactPayload({

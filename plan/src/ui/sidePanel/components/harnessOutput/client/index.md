@@ -68,9 +68,10 @@ depends_on:
   - src/ui/sidePanel/components/harnessOutput/client/responseExportComponent.ts
   - src/ui/sidePanel/components/harnessOutput/client/responseFooterComponent.ts
   - src/ui/sidePanel/components/harnessOutput/client/responseMetricsComponent.ts
-used_by_count: 2
+used_by_count: 3
 used_by:
   - src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts
+  - src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts
   - src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts
 doc_hash: 241f32a81872
 ---

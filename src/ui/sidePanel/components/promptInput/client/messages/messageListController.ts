@@ -11,6 +11,7 @@ import type {
 	TurnUsageSnapshot,
 } from '../../config';
 import type { ComposerState, VsCodeWebviewApi } from '../state/composerState';
+import { renderResponseExportActions } from '../../../harnessOutput/client';
 import {
 	renderAgentQuestionCard,
 	renderToolApprovalCard,
@@ -84,6 +85,7 @@ export function createMessageListController(
 ): MessageListController {
 	const AUTO_SCROLL_THRESHOLD_PX = 48;
 	let isPinnedToBottom = true;
+	const userSentPrompts = new WeakMap<HTMLElement, string>();
 
 	const jumpBottomBtn = document.createElement('button');
 	jumpBottomBtn.type = 'button';
@@ -239,6 +241,29 @@ export function createMessageListController(
 			item.appendChild(renderQuickActionRows(message.references, state.icons, vscode));
 		}
 
+		if (typeof message.sentPrompt === 'string') {
+			userSentPrompts.set(item, message.sentPrompt);
+		}
+		if (message.harnessId) {
+			item.dataset.harnessId = message.harnessId;
+		}
+		const userFooter = document.createElement('div');
+		userFooter.className = 'hk-user-message-footer';
+		userFooter.appendChild(
+			renderResponseExportActions({
+				messageId: message.id,
+				harnessId: message.harnessId,
+				contentKind: 'prompt',
+				getRawText: () => userSentPrompts.get(item) ?? message.sentPrompt ?? message.text ?? '',
+				hasExportableContent:
+					(message.sentPrompt ?? message.text ?? '').trim().length > 0 ||
+					(message.attachedContext?.length ?? 0) > 0,
+				icons: state.icons,
+				vscode,
+			})
+		);
+		item.appendChild(userFooter);
+
 		return item;
 	}
 
@@ -312,6 +337,13 @@ export function createMessageListController(
 			existing.dataset.modelId = message.modelId ?? '';
 			updateAssistantTurnHeader(existing, message, state);
 			applySwitchedHeaderAccent(existing);
+			return;
+		}
+		if (typeof message.sentPrompt === 'string') {
+			userSentPrompts.set(existing, message.sentPrompt);
+		}
+		if (message.harnessId) {
+			existing.dataset.harnessId = message.harnessId;
 		}
 	}
 

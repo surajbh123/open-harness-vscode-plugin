@@ -313,6 +313,32 @@ export async function translateToXmlEnvelope(input: NormalizedTurnInput): Promis
 }
 
 /**
+ * Formats the exact prompt payload dispatched to a harness for inspection, copy, and
+ * `.txt` export — rendering native ACP `ContentBlock[]` JSON when `useAcpContentBlocks`
+ * is enabled (and non-trivial) or the combined history-transfer + XML envelope otherwise.
+ */
+export async function formatPromptSentToHarness(
+	input: NormalizedTurnInput,
+	options?: { useAcpContentBlocks?: boolean }
+): Promise<string> {
+	if (options?.useAcpContentBlocks) {
+		const currentBlocks = await translateToAcpContentBlocks(input);
+		const promptBlocks: ContentBlock[] = input.historyTransfer
+			? [{ type: 'text', text: input.historyTransfer.xmlEnvelope }, ...currentBlocks]
+			: currentBlocks;
+		if (promptBlocks.length === 1 && promptBlocks[0].type === 'text') {
+			return promptBlocks[0].text;
+		}
+		return JSON.stringify(promptBlocks, null, 2);
+	}
+
+	const currentTurnXml = await translateToXmlEnvelope(input);
+	return input.historyTransfer
+		? `${input.historyTransfer.xmlEnvelope}\n\n${currentTurnXml}`
+		: currentTurnXml;
+}
+
+/**
  * Returns attached folder paths that lie outside the current workspace root folders
  * so adapters can register them via `additionalDirectories` / `--add-dir`.
  */

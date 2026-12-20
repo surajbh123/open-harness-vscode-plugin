@@ -14,6 +14,7 @@ exports:
   - createMessageListController
 depends_on:
   - src/stateStore/context/contextTypes.ts
+  - src/ui/sidePanel/components/harnessOutput/client/index.ts
   - src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/messages/inlineRefsRenderer.ts
@@ -27,7 +28,7 @@ used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/promptInput/client.ts
   - src/ui/sidePanel/components/promptInput/client/messages/index.ts
-doc_hash: 422a56688dcc
+doc_hash: 6cce99d53061
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`
@@ -47,7 +48,7 @@ Owns all `#message-list` DOM lifecycle operations in the side-panel webview — 
 ## Public Contract & References
 ### Behaviour & Side Effects
 - `createMessageListController(state, messageListEl, emptyState, vscode)`: Returns a `MessageListController` bound to `#message-list` and `#empty-state`.
-- `appendMessage(message)`: Hides `emptyState`, deduplicates by `dataset.messageId`, builds the DOM node via `buildMessageElement()` (rendering assistant bubbles via `renderAssistantTurnElement`, compact `role === 'system'` dividers via `.hk-message-item--system`, or user bubbles with inline refs and context rows), inserts before `.hk-auth-banner` (or `.hk-scroll-bottom-btn`), and force-scrolls for user messages.
+- `appendMessage(message)`: Hides `emptyState`, deduplicates by `dataset.messageId`, builds the DOM node via `buildMessageElement()` (rendering assistant bubbles via `renderAssistantTurnElement`, compact `role === 'system'` dividers via `.hk-message-item--system`, or user bubbles with inline refs, context rows, and a `.hk-user-message-footer` containing `renderResponseExportActions` with `contentKind: 'prompt'` backed by a `WeakMap` of `sentPrompt` snapshots updated on `updateMessage`), inserts before `.hk-auth-banner` (or `.hk-scroll-bottom-btn`), and force-scrolls for user messages.
 - `syncMessages(messages)`: Removes only `.hk-message-item` nodes (preserving `.hk-auth-banner` and `.hk-scroll-bottom-btn`), reveals `emptyState` only when empty AND no `.hk-auth-banner` is mounted, otherwise builds all bubbles into a single `DocumentFragment` for one-pass DOM insertion and calls `scrollToBottom(true)` once.
 - `handleTurnStarted(messageId, turnId, harnessId, placeholder?)`: Creates a streaming assistant placeholder `UserMessage` if `placeholder` is omitted, appends it via `appendMessage`, and force-scrolls to the new turn.
 - `appendAssistantTextDelta` / `appendAssistantThoughtDelta`: Locate the bubble by `dataset.messageId` (no-op if missing), forward `state` and `vscode` to `assistantTurnRenderer`, and schedule a post-frame `requestAnimationFrame` scroll sync when pinned to bottom.
@@ -67,6 +68,7 @@ Owns all `#message-list` DOM lifecycle operations in the side-panel webview — 
 <!-- AUTO:DEPS:START -->
 - **Internal runtime dependencies:**
   - `src/stateStore/context/contextTypes.ts` — `formatLineRange`, `getFileBaseName`
+  - `src/ui/sidePanel/components/harnessOutput/client/index.ts` — `renderResponseExportActions`
   - `src/ui/sidePanel/components/promptInput/client/messages/approvalCardRenderer.ts` — `renderAgentQuestionCard`, `renderToolApprovalCard`
   - `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts` — `appendAssistantTurnTextDelta`, `appendAssistantTurnThoughtDelta`, `finalizeAssistantTurnElement`, `renderAssistantTurnElement`, `renderHarnessAuthBanner`, `updateAssistantTurnHeader`, `updateAssistantTurnPlan`, `updateAssistantTurnUsage`
   - `src/ui/sidePanel/components/promptInput/client/messages/inlineRefsRenderer.ts` — `renderMessageTextWithInlineRefs`

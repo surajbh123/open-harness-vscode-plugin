@@ -12,13 +12,14 @@ keywords: [prompt-translator, acp-content-blocks, xml-envelope, dirty-buffers, c
 exports:
   - translateToAcpContentBlocks
   - translateToXmlEnvelope
+  - formatPromptSentToHarness
   - extractAdditionalDirectories
 depends_on:
   - src/harness/conversationHistoryTransfer.ts
 type_depends_on:
   - src/harness/harnessTypes.ts
   - src/stateStore/context/index.ts
-used_by_count: 9
+used_by_count: 10
 used_by:
   - src/harness/adapters/acpHarnessAdapter.ts
   - src/harness/adapters/agyStreamJsonAdapter.ts
@@ -29,7 +30,8 @@ used_by:
   - src/harness/adapters/vscodeLmAdapter.ts
   - src/harness/harnessSessionManager.ts
   - src/harness/index.ts
-doc_hash: e61a68121d96
+  - src/ui/sidePanel/harnessMessageHandler.ts
+doc_hash: d746b9161a04
 ---
 
 # `src/harness/promptContextTranslator.ts`
@@ -51,13 +53,15 @@ Translates Zolari's `NormalizedTurnInput` (prompt text plus `file`, `folder`, an
   - `lines`: Always embeds a `{ type: 'resource' }` block with `#L<start>` or `#L<start>-L<end>` URI fragment, header comment (including optional bookmark `note`), and exact line contents.
   - `folder`: Walks the directory (up to depth 3, max 100 entries, skipping ignored build/VCS folders) and emits a `{ type: 'resource', mimeType: 'text/plain' }` block containing the bounded listing.
 - `translateToXmlEnvelope(input)`: Returns `input.text` unchanged when `attachedContext` is empty; otherwise prepends a deterministic `<attached_context>` wrapper containing `<folder>`, `<file>` (inlining dirty open buffers `<= 32 KB` with `dirty="true"`), and `<selection>` elements (with `lines`, optional `language`, and optional `note`).
+- `formatPromptSentToHarness(input, options?)`: Formats the exact prompt payload dispatched to a harness for inspection, copy, and `.txt` export — returning pretty-printed ACP `ContentBlock[]` JSON when `useAcpContentBlocks` is enabled and non-trivial (or plain text for single-text blocks), or the combined `historyTransfer.xmlEnvelope` + `translateToXmlEnvelope()` string otherwise.
 - `extractAdditionalDirectories(context, workspaceRoots)`: Pure helper returning deduplicated `path.resolve`-normalized paths for `folder` references that lie outside all provided `workspaceRoots`.
 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `translateToAcpContentBlocks` | `(input: NormalizedTurnInput) -> Promise<ContentBlock[]>` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.sendTurn()`) |
-| `translateToXmlEnvelope` | `(input: NormalizedTurnInput) -> Promise<string>` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.sendTurn()`); `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter.sendTurn()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.sendTurn()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter.sendTurn()`); `src/harness/adapters/cursorStreamJsonAdapter.ts` (`CursorStreamJsonAdapter.sendTurn()`); `src/harness/adapters/gooseStreamJsonAdapter.ts` (`GooseStreamJsonAdapter.sendTurn()`); *(+1 more files)* |
+| `translateToXmlEnvelope` | `(input: NormalizedTurnInput) -> Promise<string>` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.sendTurn()`); `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter.sendTurn()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.sendTurn()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter.sendTurn()`); `src/harness/adapters/cursorStreamJsonAdapter.ts` (`CursorStreamJsonAdapter.sendTurn()`); `src/harness/adapters/gooseStreamJsonAdapter.ts` (`GooseStreamJsonAdapter.sendTurn()`); *(+2 more files)* |
+| `formatPromptSentToHarness` | `(input: NormalizedTurnInput, options?: { useAcpContentBlocks?: boolean }) -> Promise<string>` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.sendPrompt()`) |
 | `extractAdditionalDirectories` | `(context: readonly ContextReference[], workspaceRoots: readonly string[]) -> string[]` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.sendPrompt()`) |
 <!-- AUTO:REFS:END -->
 

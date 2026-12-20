@@ -36,7 +36,7 @@ used_by:
   - src/ui/sidePanel/harnessMessageHandler.ts
   - src/ui/sidePanel/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: 05265f86509a
+doc_hash: 505c2de167cc
 ---
 
 # `src/harness/harnessSessionManager.ts`
@@ -74,7 +74,7 @@ SidePanel / HarnessController
 - `setMcpServerProvider(provider?)`: Registers a callback queried during `ensureSession` whenever `capabilities.mcpServerInjection === true` so Zolari's local HTTP MCP server is injected into `startSession` / `resumeSession`.
 - `setHasPendingInteractionPredicate(predicate?)`: Registers a predicate identifying conversations with pending approvals/questions so neither the 30-minute idle timer nor the LRU pool cap evicts blocked sessions.
 - `ensureSession(conversationId, requestedHarnessId?)`: Deduplicates concurrent connections per `conversationId` via `connectingPromises`, enforces the `HARNESS_CONFIG.MAX_POOLED_SESSIONS` (4) LRU idle eviction cap before spawning new processes, connects/resumes/starts the session, persists `{ harnessId, externalSessionId }` to `ConversationStore`, and applies configured `defaults` (`model`, `mode`, `effort`) via `setSessionOption`. Disposes subscription and adapter if setup fails partway.
-- `sendPrompt(conversationId, input, options?)`: Ensures a session, logs external attached folders via `extractAdditionalDirectories`, prepends and clears any pending cross-harness handoff digest on the wire turn (without altering UI message text), records `startedAt` and calls `adapter.sendTurn`, optionally creates a streaming assistant placeholder in `options.messageStore`, and tracks `activeTurn` (recording `firstTokenAt` on the first non-empty text or thought delta, merging `usage.updated` snapshots including `turnUsage`/`cumulativeUsage`/`costUsd`, backfilling `event.finalText` if streamed text was empty, and passing `{ completedAt, durationMs, firstTokenMs }` into `finalizeMessage` on `turn.completed`).
+- `sendPrompt(conversationId, input, options?)`: Ensures a session, logs external attached folders via `extractAdditionalDirectories`, computes watermark-driven history transfer on `wireInput`, formats the exact dispatched `sentPrompt` via `formatPromptSentToHarness()` and records it onto `options.userMessageId` in `options.messageStore` via `setMessageSentPrompt()`, records `startedAt` and calls `adapter.sendTurn`, optionally creates a streaming assistant placeholder in `options.messageStore`, and tracks `activeTurn` (recording `firstTokenAt` on the first non-empty text or thought delta, merging `usage.updated` snapshots including `turnUsage`/`cumulativeUsage`/`costUsd`, backfilling `event.finalText` if streamed text was empty, and passing `{ completedAt, durationMs, firstTokenMs }` into `finalizeMessage` on `turn.completed`).
 - `respawnConversationSession(conversationId)`: Disposes the conversation's pooled process, calls `registry.reloadConfigs()`, and calls `ensureSession(conversationId, previousHarnessId)` so updated startup flags take effect and `resumeSession` reloads prior history when supported.
 - `restartAllSessions()`: Sequentially disposes every pooled session and re-runs `registry.discoverAll()`.
 - `runArenaCompare(options)` / `onArenaEvent(listener)`: Delegates parallel read-only 2-harness comparison runs and progress events to its owned `ArenaRunner`.
@@ -118,7 +118,7 @@ SidePanel / HarnessController
   - `src/harness/arenaRunner.ts` — `ArenaProgressEvent`, `ArenaRunner`, `ArenaRunOptions`, `ArenaRunResult`
   - `src/harness/conversationHistoryTransfer.ts` — `buildConversationHistoryPayload`, `computeHistoryBudgetTokens`, `computeHistorySyncPlan`, `ConversationHistoryPayload`, `extractSubstantiveMessages`, `resolveModelContextWindowTokens`, `verifyPrefixIntegrity`
   - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`, `redactPayload`
-  - `src/harness/promptContextTranslator.ts` — `extractAdditionalDirectories`
+  - `src/harness/promptContextTranslator.ts` — `extractAdditionalDirectories`, `formatPromptSentToHarness`
   - `src/stateStore/conversationSerializer.ts` — `computePrefixHash`, `formatToolPayloadPreview`
   - `src/stateStore/storage/pathSecurity.ts` — `computeWorkspaceRootsHash`
   - `src/utils/logger/logger.ts` — `logger`

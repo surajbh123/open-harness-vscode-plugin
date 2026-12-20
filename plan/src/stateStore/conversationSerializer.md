@@ -41,7 +41,7 @@ used_by:
   - src/stateStore/conversationStore.ts
   - src/ui/sidePanel/conversationMessageHandler.ts
   - src/ui/sidePanel/harnessMessageHandler.ts
-doc_hash: 87d950685949
+doc_hash: 582c2c9e0dba
 ---
 
 # `src/stateStore/conversationSerializer.ts`
@@ -54,9 +54,9 @@ Provides pure-Node, VS Code-free serialization, defensive hydration, v1-to-v2 sc
 ### Behaviour & Side Effects
 - `isSubstantiveMessage(message)`: Returns `true` for `'user'` and `'assistant'` messages and `false` for `'system'` dividers.
 - `stripAnsi(input)` / `truncateUtf8(input, maxBytes, suffix?)` / `formatToolPayloadPreview(payload, maxBytes?)`: Strips ANSI escape sequences, redacts secrets via `redactSecrets()`, and bounds UTF-8 byte length safely without splitting multi-byte code points.
-- `hydrateChatMessage(raw)`: Defensively validates untrusted JSON into a `ChatMessage`, preserving `role: 'system'`, `systemEvent`, and `status: 'interrupted'`, migrating legacy `toolCall.input`/`output` into bounded previews, and dropping malformed nested elements rather than failing the entire transcript.
+- `hydrateChatMessage(raw)`: Defensively validates untrusted JSON into a `ChatMessage`, preserving `role: 'system'`, `systemEvent`, `sentPrompt`, and `status: 'interrupted'`, migrating legacy `toolCall.input`/`output` into bounded previews, and dropping malformed nested elements rather than failing the entire transcript.
 - `normalizeRecoveredMessages(messages, fallbackTimestamp?)`: Transitions any crash-orphaned `status: 'streaming'` message loaded from disk to `status: 'interrupted'` (`interruptedReason: 'extension_host_restarted'`), marks `'pending'`/`'running'` tool calls `'failed'`, and records a user-visible interruption message.
-- `sanitizeMessageForDisk(message)`: Deep-clones a `ChatMessage`, redacts secrets in prose, thoughts, errors, diffs, tool previews, and line selections, strips ephemeral `dataUrlPreview`/`webviewUri` from `ImageContextReference`, omits raw unbounded `ToolCallRecord.input`/`output`, and enforces `MAX_TOOL_PREVIEW_PERSIST_BYTES` (16 KiB) and `MAX_DIFF_PERSIST_BYTES` (512 KiB).
+- `sanitizeMessageForDisk(message)`: Deep-clones a `ChatMessage`, redacts secrets in prose, `sentPrompt` (capped at `MAX_DIFF_PERSIST_BYTES` / 512 KiB), thoughts, errors, diffs, tool previews, and line selections, strips ephemeral `dataUrlPreview`/`webviewUri` from `ImageContextReference`, omits raw unbounded `ToolCallRecord.input`/`output`, and enforces `MAX_TOOL_PREVIEW_PERSIST_BYTES` (16 KiB) and `MAX_DIFF_PERSIST_BYTES` (512 KiB).
 - `computePrefixHash(messages, upToMessageId?)`: Computes a 16-hex SHA-256 fingerprint over canonical post-sanitization `(id, role, normalizeLf(text), status)` tuples up to the optional watermark message ID.
 - `buildLastMessagePreview(messages, maxChars?)`: Builds a collapsed single-line redacted preview from the latest substantive message (ignoring `'system'` dividers).
 - `parseConversationIndex(raw, fallbackActiveId?)` / `parseConversationTranscript(raw, conversationId, workspaceRootsHash?)`: Migrates legacy v1 bare arrays and validates v2 envelopes, flagging future `schemaVersion > 2` payloads as `readOnlyNewerSchema`.

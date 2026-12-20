@@ -337,6 +337,7 @@ export type WebviewToExtensionMessage =
 			messageId: string;
 			fallbackText?: string;
 			harnessId?: string;
+			contentKind?: 'prompt' | 'response';
 	  }
 	| {
 			type: 'openHarnessResponseInEditor';
@@ -344,6 +345,7 @@ export type WebviewToExtensionMessage =
 			messageId: string;
 			fallbackText?: string;
 			harnessId?: string;
+			contentKind?: 'prompt' | 'response';
 	  }
 	| {
 			type: 'requestRenameConversation';

@@ -100,6 +100,7 @@ exports:
   - ZolariIdeMcpServer
   - ZolariIdeMcpServerDeps
   - extractAdditionalDirectories
+  - formatPromptSentToHarness
   - translateToAcpContentBlocks
   - translateToXmlEnvelope
 depends_on:
@@ -129,7 +130,7 @@ used_by:
   - src/ui/sidePanel/harnessMessageHandler.ts
   - src/ui/sidePanel/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: b6cea90bb3e7
+doc_hash: 6bddd04a1b09
 ---
 
 # `src/harness/index.ts`
@@ -168,7 +169,7 @@ Provides the public barrel export for the Universal Agent Harness extension-host
 - From `src/harness/crossHarnessHandoff.ts` *(type-only)*: `HandoffSynthesisInput`
 - From `src/harness/mcp/zolariIdeMcpServer.ts`: `ZolariIdeMcpServer`
 - From `src/harness/mcp/zolariIdeMcpServer.ts` *(type-only)*: `ZolariIdeMcpServerDeps`
-- From `src/harness/promptContextTranslator.ts`: `extractAdditionalDirectories`, `translateToAcpContentBlocks`, `translateToXmlEnvelope`
+- From `src/harness/promptContextTranslator.ts`: `extractAdditionalDirectories`, `formatPromptSentToHarness`, `translateToAcpContentBlocks`, `translateToXmlEnvelope`
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
@@ -192,7 +193,7 @@ Provides the public barrel export for the Universal Agent Harness extension-host
   - `src/harness/harnessTypes.ts` — `AgentQuestionItem`, `ApprovalDecision`, `ApprovalPromptOption`, `ApprovalResolution`, `ConversationHarnessEvent`, `createDefaultHarnessCapabilities`, `HarnessAuthMethod`, `HarnessCapabilities` *(+17 more)*
   - `src/harness/jsonRpcStdioTransport.ts` — `JsonRpcErrorObject`, `JsonRpcIncomingRequest`, `JsonRpcNotification`, `JsonRpcRemoteError`, `JsonRpcStdioTransport`, `JsonRpcStdioTransportOptions`
   - `src/harness/mcp/zolariIdeMcpServer.ts` — `ZolariIdeMcpServer`, `ZolariIdeMcpServerDeps`
-  - `src/harness/promptContextTranslator.ts` — `extractAdditionalDirectories`, `translateToAcpContentBlocks`, `translateToXmlEnvelope`
+  - `src/harness/promptContextTranslator.ts` — `extractAdditionalDirectories`, `formatPromptSentToHarness`, `translateToAcpContentBlocks`, `translateToXmlEnvelope`
 <!-- AUTO:DEPS:END -->
 
 ## Change Coupling

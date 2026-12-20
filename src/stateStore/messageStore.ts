@@ -440,6 +440,27 @@ export class MessageStore {
 	}
 
 	/**
+	 * Records the exact prompt payload dispatched to the harness for a stored user message
+	 * and emits an `'enrichment'` mutation event so it persists to disk.
+	 */
+	public setMessageSentPrompt(
+		messageId: string,
+		sentPrompt: string,
+		harnessId?: string
+	): boolean {
+		const message = this.storedMessages.find((item) => item.id === messageId);
+		if (!message) {
+			return false;
+		}
+		message.sentPrompt = sentPrompt;
+		if (harnessId && !message.harnessId) {
+			message.harnessId = harnessId;
+		}
+		this.mutationHooks?.onMessageMutated?.(message, 'enrichment');
+		return true;
+	}
+
+	/**
 	 * Merges late-arriving token/cost usage metrics onto an existing message (even after
 	 * `turn.completed`) and emits an `'enrichment'` mutation event.
 	 */

@@ -8,6 +8,16 @@
 	border-top: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.08));
 }
 
+.hk-user-message-footer {
+	display: flex;
+	align-items: center;
+	justify-content: flex-start;
+	margin-top: 6px;
+	padding-top: 5px;
+	border-top: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.08));
+	white-space: normal;
+}
+
 .hk-response-footer-bar {
 	display: flex;
 	align-items: center;

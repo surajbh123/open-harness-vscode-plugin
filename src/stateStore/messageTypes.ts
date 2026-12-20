@@ -116,6 +116,8 @@ export interface ChatMessage {
 	attachedContext?: ContextReference[];
 	inlineMentions?: InlineMentionSpan[];
 	references?: ContextReference[];
+	/** Exact prompt payload dispatched to the harness for user messages (including attached context and any history transfer envelope). */
+	sentPrompt?: string;
 	harnessId?: string;
 	harnessDisplayName?: string;
 	externalSessionId?: string;

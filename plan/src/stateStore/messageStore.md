@@ -50,7 +50,7 @@ used_by:
   - src/stateStore/conversationStore.ts
   - src/ui/sidePanel/conversationMessageHandler.ts
   - src/ui/sidePanel/harnessMessageHandler.ts
-doc_hash: ba6d7a8ab799
+doc_hash: a9bfa84204b2
 ---
 
 # `src/stateStore/messageStore.ts`
@@ -74,6 +74,7 @@ Maintains the active conversation thread's in-memory `ChatMessage[]` list (both 
 - `appendMessageDelta(messageId, kind, delta)`: Appends `'text'` or `'thought'` deltas in place with zero logging and fires lightweight `onDeltaDirty(messageId)`.
 - `updateMessageTurnState(messageId, patch)`: Defensively clones and patches structured turn fields (`toolCalls`, `planSteps`, `usage`, `references`, `completedAt`, `durationMs`, `firstTokenMs`, `thinkingDurationMs`, `harnessDisplayName`, `modelId`, `modelLabel`, `arenaMeta`) and fires `onMessageMutated(msg, 'turn_state')`.
 - `patchToolCallLocations(messageId, toolCallId, locations)`: Patches host-verified `displayPath`/`verified` locations onto a tool call and fires `onMessageMutated(msg, 'enrichment')`.
+- `setMessageSentPrompt(messageId, sentPrompt, harnessId?)`: Records the exact prompt payload dispatched to the harness onto a stored user message (backfilling `harnessId` if unset) and fires `onMessageMutated(msg, 'enrichment')`.
 - `mergeMessageUsage(messageId, usage)`: Merges late-arriving token/cost usage metrics onto a message (even after `turn.completed`) and fires `onMessageMutated(msg, 'enrichment')`.
 - `finalizeMessage(messageId, status, errorMessage?, timing?)`: Sets terminal `status` (`completed` | `cancelled` | `interrupted` | `error`), optional `errorMessage`, `thinkingDurationMs`, `interruptedReason`, and completion timing metrics, logs one summary, and fires `onMessageFinalized` with a deep clone.
 - `replaceMessages(messages)`: Clears `storedMessages` in place and populates deep clones via `cloneChatMessage()`.
@@ -83,7 +84,7 @@ Maintains the active conversation thread's in-memory `ChatMessage[]` list (both 
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `MessageStoreMutationHooks` | interface | `src/stateStore/conversationRuntimeRegistry.ts` |
-| `cloneChatMessage` | `(message: ChatMessage) -> ChatMessage` | `src/stateStore/conversationStore.ts` (`ConversationStore.buildThreadSnapshot()`, `ConversationStore.checkpointMessage()`, `ConversationStore.saveMessages()`, `ConversationStore.upsertMessage()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.emitOrCollapseSwitchDivider()`, `HarnessMessageHandler.flushPendingCheckpointsSync()`, `HarnessMessageHandler.handleHarnessEvent()`, `HarnessMessageHandler.prepareMessagesForWebview()`, `HarnessMessageHandler.scheduleCheckpointTimer()`) |
+| `cloneChatMessage` | `(message: ChatMessage) -> ChatMessage` | `src/stateStore/conversationStore.ts` (`ConversationStore.buildThreadSnapshot()`, `ConversationStore.checkpointMessage()`, `ConversationStore.saveMessages()`, `ConversationStore.upsertMessage()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.emitOrCollapseSwitchDivider()`, `HarnessMessageHandler.flushPendingCheckpointsSync()`, `HarnessMessageHandler.handleHarnessEvent()`, `HarnessMessageHandler.handlePromptSubmission()`, `HarnessMessageHandler.prepareMessagesForWebview()`, `HarnessMessageHandler.scheduleCheckpointTimer()`) |
 | `MessageStore` | class | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.handleAdapterEvent()`, `HarnessSessionManager.sendPrompt()`, `module`); `src/stateStore/conversationRuntimeRegistry.ts` (`ConversationRuntimeRegistry.getOrCreate()`, `module`); `src/ui/sidePanel/harnessMessageHandler.ts`; `src/ui/sidePanel/index.ts` (`registerSidePanel()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider`, `ZolariSidePanelProvider.constructor()`, `ZolariSidePanelProvider.getMessageStore()`) |
 | `.setMutationHooks` | `(hooks?: MessageStoreMutationHooks) -> void` | `src/stateStore/conversationRuntimeRegistry.ts` (`ConversationRuntimeRegistry.disposeRuntime()`, `ConversationRuntimeRegistry.getOrCreate()`, `ConversationRuntimeRegistry.setMessageHooksFactory()`) |
 | `.setOnMessageFinalized` | `(listener?: (message: ChatMessage) => void) -> void` | _internal / unused_ |
@@ -95,6 +96,7 @@ Maintains the active conversation thread's in-memory `ChatMessage[]` list (both 
 | `.appendMessageDelta` | `(messageId: string, kind: 'text' \| 'thought', delta: string) -> void` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.flushDeltaBuffer()`, `HarnessSessionManager.handleAdapterEvent()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleRunArenaCompare()`) |
 | `.updateMessageTurnState` | `(messageId: string, patch: MessageTurnStatePatch) -> void` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.finalizeInterruptedTurnSync()`, `HarnessSessionManager.handleAdapterEvent()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleRunArenaCompare()`) |
 | `.patchToolCallLocations` | `(messageId: string, toolCallId: string, locations: readonly ToolCallLocation[]) -> boolean` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.verifyAndPatchToolLocations()`) |
+| `.setMessageSentPrompt` | `(messageId: string, sentPrompt: string, harnessId?: string) -> boolean` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.sendPrompt()`) |
 | `.mergeMessageUsage` | `(messageId: string, usage: Partial<MessageUsageRecord>) -> boolean` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleHarnessEvent()`) |
 | `.finalizeMessage` | `(messageId, status, errorMessage?, timing?) -> ChatMessage` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.finalizeInterruptedTurnSync()`, `HarnessSessionManager.handleAdapterEvent()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleRunArenaCompare()`, `HarnessMessageHandler.recordErrorAssistantMessage()`) |
 | `.getMessageById` | `(messageId: string) -> ChatMessage \| undefined` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.finalizeInterruptedTurnSync()`, `HarnessSessionManager.handleAdapterEvent()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.flushPendingCheckpointsSync()`, `HarnessMessageHandler.handleDownloadHarnessResponse()`, `HarnessMessageHandler.handleHarnessEvent()`, `HarnessMessageHandler.handleOpenHarnessResponseInEditor()`, `HarnessMessageHandler.handlePromptSubmission()`, `HarnessMessageHandler.scheduleCheckpointTimer()`) |

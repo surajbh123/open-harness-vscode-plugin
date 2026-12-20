@@ -49,7 +49,7 @@ used_by:
   - src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts
   - src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/slashPicker/slashPickerController.ts
-doc_hash: 6e7e6fc32c30
+doc_hash: a3857973d924
 ---
 
 # `src/ui/sidePanel/components/promptInput/config.ts`
@@ -62,7 +62,7 @@ Defines the shared TypeScript contract between the extension host and the `promp
 ### Behaviour & Side Effects
 - `DEFAULT_PROMPT_INPUT_CONFIG`: Provides initial composer defaults with `contextDisplayMode: 'chips'`, `headerHint` (`showStatusDot: true`), `topOptions` (`add` dashed button, `agent` harness dropdown, `default` execution mode dropdown), `footerLeftOptions` (`efficiency` model dropdown, `effort` reasoning effort dropdown, `settings` icon button), and `footerRightActions` (`mic` voice input icon).
 - **View Models:** Defines `HarnessConnectionState`, `HarnessItemConnectionStatus`, `HarnessSummaryView`, `HarnessOptionChoiceView`, `HarnessAuthMethodView`, `HarnessCapabilitiesView`, `HarnessStateSnapshot`, `WorkspaceStorageBannerState`, `ToolCallViewModel` (including optional `locations` with `displayPath`/`verified` and `inputPreview`/`outputPreview`), `ToolApprovalViewModel`, `AgentQuestionViewModel`, and `TurnUsageSnapshot`.
-- **IPC Message Unions:** Defines `WebviewToExtensionMessage` (spanning ready/chat, options, selections/context search/attach/drop, external URL open, harness selection/test/refresh/login, turn cancel, tool approval/question resolution, diff preview, image paste, arena compare, raw response `.txt` download/editor open, rename requests, and `requestWorkspaceTrust`) and `ExtensionToWebviewMessage` (spanning messages/config/context sync, `syncWorkspaceStorageState`, harness state sync, streaming deltas, usage, plan/tool updates, and inline approval/question prompts).
+- **IPC Message Unions:** Defines `WebviewToExtensionMessage` (spanning ready/chat, options, selections/context search/attach/drop, external URL open, harness selection/test/refresh/login, turn cancel, tool approval/question resolution, diff preview, image paste, arena compare, raw prompt/response `.txt` download & editor open with optional `contentKind: 'prompt' | 'response'`, rename requests, and `requestWorkspaceTrust`) and `ExtensionToWebviewMessage` (spanning messages/config/context sync, `syncWorkspaceStorageState`, harness state sync, streaming deltas, usage, plan/tool updates, and inline approval/question prompts).
 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |

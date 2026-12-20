@@ -4,6 +4,7 @@ import * as vscode from 'vscode';
 import { LOG_SCOPES, WORKSPACE_STORAGE } from '../../constants';
 import {
 	createDefaultHarnessCapabilities,
+	translateToXmlEnvelope,
 	type ActiveSessionSnapshot,
 	type ApprovalResolution,
 	type ConversationHarnessEvent,
@@ -520,6 +521,16 @@ export class HarnessMessageHandler implements vscode.Disposable {
 			runtime.lastErrorMessage = undefined;
 			runtime.authMethods = undefined;
 			this.harnessConnectionStatuses.set(targetHarnessId, { status: 'ready' });
+
+			const updatedUserMsg = runtime.messageStore.getMessageById(storedMessage.id);
+			if (updatedUserMsg?.sentPrompt && this.isConversationActive(conversationId)) {
+				this.deps.postToWebview({
+					type: 'messageUpdated',
+					conversationId,
+					switchGeneration: this.switchGeneration,
+					message: cloneChatMessage(updatedUserMsg),
+				});
+			}
 
 			if (messageId) {
 				this.recordTurnMessageMapping(runtime, turnId, messageId);
@@ -1159,8 +1170,8 @@ export class HarnessMessageHandler implements vscode.Disposable {
 	}
 
 	/**
-	 * Opens a native VS Code Save dialog and writes a completed assistant turn's raw
-	 * harness response as a UTF-8 `.txt` file.
+	 * Opens a native VS Code Save dialog and writes a completed assistant response
+	 * or dispatched user harness prompt as a UTF-8 `.txt` file.
 	 */
 	private async handleDownloadHarnessResponse(
 		message: Extract<WebviewToExtensionMessage, { type: 'downloadHarnessResponse' }>
@@ -1170,9 +1181,13 @@ export class HarnessMessageHandler implements vscode.Disposable {
 			? this.runtimeRegistry.get(targetConversationId)
 			: undefined;
 		const stored = runtime?.messageStore.getMessageById(message.messageId);
-		const content = this.resolveRawResponseText(stored, message.fallbackText);
+		const isPrompt = message.contentKind === 'prompt' || stored?.role === 'user';
+		const kindLabel = isPrompt ? 'prompt' : 'response';
+		const content = await this.resolveRawMessageContent(stored, isPrompt, message.fallbackText);
 		if (!content) {
-			vscode.window.showInformationMessage('No harness response content is available to save.');
+			vscode.window.showInformationMessage(
+				`No harness ${kindLabel} content is available to save.`
+			);
 			return;
 		}
 
@@ -1180,7 +1195,7 @@ export class HarnessMessageHandler implements vscode.Disposable {
 			stored?.harnessId ?? message.harnessId ?? 'harness'
 		);
 		const stamp = this.formatFilenameTimestamp(stored?.completedAt ?? stored?.timestamp ?? Date.now());
-		const fileName = `zolari-${harnessSlug}-response-${stamp}.txt`;
+		const fileName = `zolari-${harnessSlug}-${kindLabel}-${stamp}.txt`;
 
 		const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri;
 		const defaultUri = workspaceRoot
@@ -1190,7 +1205,7 @@ export class HarnessMessageHandler implements vscode.Disposable {
 		try {
 			const targetUri = await vscode.window.showSaveDialog({
 				defaultUri,
-				saveLabel: 'Save Response',
+				saveLabel: isPrompt ? 'Save Prompt' : 'Save Response',
 				filters: {
 					'Text Files': ['txt'],
 					'Markdown Files': ['md'],
@@ -1203,7 +1218,7 @@ export class HarnessMessageHandler implements vscode.Disposable {
 			await vscode.workspace.fs.writeFile(targetUri, Buffer.from(content, 'utf8'));
 			const savedName = path.basename(targetUri.fsPath || targetUri.path);
 			const action = await vscode.window.showInformationMessage(
-				`Saved harness response to ${savedName}.`,
+				`Saved harness ${kindLabel} to ${savedName}.`,
 				'Open File'
 			);
 			if (action === 'Open File') {
@@ -1212,15 +1227,18 @@ export class HarnessMessageHandler implements vscode.Disposable {
 			}
 		} catch (error) {
 			const errMsg = error instanceof Error ? error.message : String(error);
-			logger.warn(LOG_SCOPES.SIDE_PANEL, 'Failed to save harness response file', () => ({
+			logger.warn(LOG_SCOPES.SIDE_PANEL, `Failed to save harness ${kindLabel} file`, () => ({
 				messageId: message.messageId,
 				error: errMsg,
 			}));
-			vscode.window.showErrorMessage(`Failed to save harness response: ${errMsg}`);
+			vscode.window.showErrorMessage(`Failed to save harness ${kindLabel}: ${errMsg}`);
 		}
 	}
 
-	/** Opens a completed assistant turn's raw harness response in an untitled VS Code editor tab. */
+	/**
+	 * Opens a completed assistant response or dispatched user harness prompt in an
+	 * untitled VS Code editor tab.
+	 */
 	private async handleOpenHarnessResponseInEditor(
 		message: Extract<WebviewToExtensionMessage, { type: 'openHarnessResponseInEditor' }>
 	): Promise<void> {
@@ -1229,9 +1247,13 @@ export class HarnessMessageHandler implements vscode.Disposable {
 			? this.runtimeRegistry.get(targetConversationId)
 			: undefined;
 		const stored = runtime?.messageStore.getMessageById(message.messageId);
-		const content = this.resolveRawResponseText(stored, message.fallbackText);
+		const isPrompt = message.contentKind === 'prompt' || stored?.role === 'user';
+		const kindLabel = isPrompt ? 'prompt' : 'response';
+		const content = await this.resolveRawMessageContent(stored, isPrompt, message.fallbackText);
 		if (!content) {
-			vscode.window.showInformationMessage('No harness response content is available to open.');
+			vscode.window.showInformationMessage(
+				`No harness ${kindLabel} content is available to open.`
+			);
 			return;
 		}
 		try {
@@ -1242,18 +1264,42 @@ export class HarnessMessageHandler implements vscode.Disposable {
 			await vscode.window.showTextDocument(doc, { preview: true });
 		} catch (error) {
 			const errMsg = error instanceof Error ? error.message : String(error);
-			logger.warn(LOG_SCOPES.SIDE_PANEL, 'Failed to open harness response in editor', () => ({
+			logger.warn(LOG_SCOPES.SIDE_PANEL, `Failed to open harness ${kindLabel} in editor`, () => ({
 				messageId: message.messageId,
 				error: errMsg,
 			}));
 		}
 	}
 
-	/** Returns the unmodified raw harness response text, falling back to thoughts or error text if empty. */
-	private resolveRawResponseText(
+	/**
+	 * Resolves the unmodified raw text for either a dispatched user harness prompt
+	 * (preferring stored `sentPrompt` or reconstructing the XML context envelope)
+	 * or a completed assistant response.
+	 */
+	private async resolveRawMessageContent(
 		stored: ChatMessage | undefined,
+		isPrompt: boolean,
 		fallbackText?: string
-	): string {
+	): Promise<string> {
+		if (isPrompt) {
+			if (stored?.sentPrompt) {
+				return stored.sentPrompt;
+			}
+			if (stored && stored.attachedContext && stored.attachedContext.length > 0) {
+				try {
+					return await translateToXmlEnvelope({
+						text: stored.text,
+						attachedContext: stored.attachedContext,
+						inlineMentions: stored.inlineMentions,
+						selectedOptions: stored.selectedOptions,
+					});
+				} catch {
+					// Fall through to raw text if context reconstruction fails
+				}
+			}
+			return stored?.text || fallbackText || '';
+		}
+
 		const rawText = stored?.text || fallbackText || '';
 		if (rawText) {
 			return rawText;

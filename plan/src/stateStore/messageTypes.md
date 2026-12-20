@@ -44,13 +44,13 @@ used_by:
   - src/harness/harnessTypes.ts
   - src/stateStore/conversationRuntimeRegistry.ts
   - src/stateStore/conversationSearchIndex.ts
-doc_hash: 0f69dce9b43e
+doc_hash: 9fa6144ed04e
 ---
 
 # `src/stateStore/messageTypes.ts`
 
 ## Purpose
-Defines the shared, browser-safe TypeScript interfaces and union types (`ChatMessage`, `UserMessage`, `ChatSystemEvent`, `ArenaMessageMeta`, `ChatMessageInterruptedReason`, `ToolCallRecord` with `inputPreview`/`outputPreview`, `ToolCallLocation` with `displayPath`/`verified`, `PlanStepRecord`, `MessageUsageRecord`, `ChatMessageStatus` including `'interrupted'`, and streaming mutation helper payloads) shared between extension-host stores/harnesses and webview message renderers.
+Defines the shared, browser-safe TypeScript interfaces and union types (`ChatMessage` including `sentPrompt`, `UserMessage`, `ChatSystemEvent`, `ArenaMessageMeta`, `ChatMessageInterruptedReason`, `ToolCallRecord` with `inputPreview`/`outputPreview`, `ToolCallLocation` with `displayPath`/`verified`, `PlanStepRecord`, `MessageUsageRecord`, `ChatMessageStatus` including `'interrupted'`, and streaming mutation helper payloads) shared between extension-host stores/harnesses and webview message renderers.
 - **Out of scope:** In-memory active thread storage and streaming mutation methods (`src/stateStore/messageStore.ts`), multi-thread disk persistence (`src/stateStore/conversationStore.ts`), and webview IPC envelope definitions (`src/ui/sidePanel/components/promptInput/config.ts`).
 
 ## Public Contract & References
