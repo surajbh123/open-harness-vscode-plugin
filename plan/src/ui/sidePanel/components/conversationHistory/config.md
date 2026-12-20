@@ -19,6 +19,8 @@ exports:
   - ConversationHistoryExtensionToWebviewMessage
 depends_on:
   - src/constants.ts
+type_depends_on:
+  - src/stateStore/conversationSearchTypes.ts
 used_by_count: 8
 used_by:
   - src/ui/sidePanel/components/conversationHistory/client.ts
@@ -29,7 +31,7 @@ used_by:
   - src/ui/sidePanel/components/conversationHistory/script.ts
   - src/ui/sidePanel/conversationMessageHandler.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: 0a43be6be333
+doc_hash: 97c92372cd20
 ---
 
 # `src/ui/sidePanel/components/conversationHistory/config.ts`
@@ -54,4 +56,6 @@ Defines browser-safe view models (`ConversationSummaryView`, `BackgroundConversa
 <!-- AUTO:DEPS:START -->
 - **Internal runtime dependencies:**
   - `src/constants.ts` — `UI_TEXT`
+- **Internal type-only dependencies:**
+  - `src/stateStore/conversationSearchTypes.ts` — `ConversationSearchFilters`, `ConversationSearchHit`
 <!-- AUTO:DEPS:END -->

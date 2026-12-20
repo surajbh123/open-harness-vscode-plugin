@@ -3,25 +3,25 @@ import * as fs from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { LOG_SCOPES } from '../constants';
+import { LOG_SCOPES } from '../../constants';
 import {
 	HarnessDiagnosticsChannel,
 	HarnessRegistry,
 	HarnessSessionManager,
-} from '../harness';
-import { BookmarkStore } from '../stateStore/bookmarkStore';
-import { ConversationStore } from '../stateStore/conversationStore';
-import { MessageStore, type PromptOptionValue } from '../stateStore/messageStore';
-import { WorkspaceStorageService } from '../stateStore/storage';
+} from '../../harness';
+import { BookmarkStore } from '../../stateStore/bookmarkStore';
+import { ConversationStore } from '../../stateStore/conversationStore';
+import { MessageStore, type PromptOptionValue } from '../../stateStore/messageStore';
+import { WorkspaceStorageService } from '../../stateStore/storage';
 import type {
 	ExtensionToWebviewMessage,
 	HarnessOptionChoiceView,
 	HarnessStateSnapshot,
 	WebviewToExtensionMessage,
-} from '../ui/sidePanel/components/promptInput/config';
-import { ZolariSidePanelProvider } from '../ui/sidePanel/sidePanelProvider';
-import { logger } from '../utils/logger/logger';
-import { redactPayload } from '../utils/security/secretRedactor';
+} from '../../ui/sidePanel/components/promptInput/config';
+import { ZolariSidePanelProvider } from '../../ui/sidePanel/sidePanelProvider';
+import { logger } from '../../utils/logger/logger';
+import { redactPayload } from '../../utils/security/secretRedactor';
 
 const TARGET_COMBINATIONS = 3;
 const CONNECT_TIMEOUT_MS = 45_000;
@@ -137,7 +137,7 @@ function createMemoryMemento(): vscode.Memento {
 function createTestExtensionContext(tempDir: string): vscode.ExtensionContext {
 	const storageUri = vscode.Uri.file(path.join(tempDir, 'workspace-storage'));
 	const globalStorageUri = vscode.Uri.file(path.join(tempDir, 'global-storage'));
-	const extensionUri = vscode.Uri.file(path.resolve(__dirname, '..', '..'));
+	const extensionUri = vscode.Uri.file(path.resolve(__dirname, '..', '..', '..'));
 	const subscriptions: vscode.Disposable[] = [];
 	const workspaceState = createMemoryMemento();
 	const globalState = Object.assign(createMemoryMemento(), {
@@ -323,7 +323,7 @@ suite('PromptInput Harness Integration', function () {
 	let testLogger: IntegrationTestLogger;
 
 	setup(async () => {
-		const repoRoot = path.resolve(__dirname, '..', '..');
+		const repoRoot = path.resolve(__dirname, '..', '..', '..');
 		testLogger = await createIntegrationLogFile(repoRoot);
 		process.stdout.write(`[IntegrationTest] Log file: ${testLogger.filePath}\n`);
 

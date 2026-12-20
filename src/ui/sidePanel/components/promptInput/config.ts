@@ -195,6 +195,12 @@ export type WebviewToExtensionMessage =
 			selectedOptions?: Record<string, PromptOptionValue>;
 	  }
 	| {
+			type: 'executeLocalSlashCommand';
+			conversationId?: string;
+			command: string;
+			args: string;
+	  }
+	| {
 			type: 'optionAction';
 			optionId: string;
 			value?: PromptOptionValue;
@@ -487,6 +493,12 @@ export type ExtensionToWebviewMessage =
 			switchGeneration?: number;
 			messageId: string;
 			request: AgentQuestionViewModel;
+	  }
+	| {
+			type: 'localCommandFeedback';
+			conversationId?: string;
+			level: 'info' | 'warning' | 'error';
+			text: string;
 	  };
 
 export const DEFAULT_PROMPT_INPUT_CONFIG: PromptInputConfig = {

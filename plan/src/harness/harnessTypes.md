@@ -40,7 +40,7 @@ type_depends_on:
   - src/harness/conversationHistoryTransfer.ts
   - src/stateStore/context/index.ts
   - src/stateStore/messageStore.ts
-used_by_count: 18
+used_by_count: 19
 used_by:
   - src/extension.ts
   - src/harness/adapters/acpHarnessAdapter.ts
@@ -74,7 +74,7 @@ Defines the vendor-neutral TypeScript domain contracts, runtime capability matri
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
-| `HarnessId` | type | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/gooseStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/arenaRunner.ts`, *(+6 more)* |
+| `HarnessId` | type | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/gooseStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/arenaRunner.ts`, *(+7 more)* |
 | `HarnessProtocol` | type | `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/gooseStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts` |
 | `HarnessCapabilities` | interface | `src/harness/adapters/acpHarnessAdapter.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/gooseStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/harnessSessionManager.ts`, *(+1 more)* |
 | `createDefaultHarnessCapabilities` | `(overrides?: Partial<HarnessCapabilities>) -> HarnessCapabilities` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter`, `AcpHarnessAdapter.parseInitializeCapabilities()`); `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter.connect()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.connect()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter.connect()`); `src/harness/adapters/cursorStreamJsonAdapter.ts` (`CursorStreamJsonAdapter.connect()`); `src/harness/adapters/gooseStreamJsonAdapter.ts` (`GooseStreamJsonAdapter.connect()`); *(+2 more files)* |

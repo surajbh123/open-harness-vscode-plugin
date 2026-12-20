@@ -14,14 +14,17 @@ exports:
   - renderConversationHistory
 depends_on:
   - src/constants.ts
+  - src/stateStore/conversationTitle.ts
   - src/ui/sidePanel/components/conversationHistory/client/state.ts
   - src/ui/sidePanel/components/conversationHistory/icons.ts
+  - src/ui/sidePanel/components/shared/client/highlightText.ts
 type_depends_on:
+  - src/stateStore/conversationSearchTypes.ts
   - src/ui/sidePanel/components/conversationHistory/config.ts
 used_by_count: 1
 used_by:
   - src/ui/sidePanel/components/conversationHistory/client.ts
-doc_hash: 0becb9b4e472
+doc_hash: d0aa22ef8ef0
 ---
 
 # `src/ui/sidePanel/components/conversationHistory/client/listRenderer.ts`
@@ -41,8 +44,11 @@ Renders grouped conversation cards using accessible `role="list"` / `role="listi
 <!-- AUTO:DEPS:START -->
 - **Internal runtime dependencies:**
   - `src/constants.ts` — `UI_TEXT`
+  - `src/stateStore/conversationTitle.ts` — `MAX_CONVERSATION_TITLE_LENGTH`, `validateConversationTitle`
   - `src/ui/sidePanel/components/conversationHistory/client/state.ts` — `ConversationHistoryState`, `formatRelativeTime`, `groupConversations`
   - `src/ui/sidePanel/components/conversationHistory/icons.ts` — `CONVERSATION_HISTORY_ICONS`
+  - `src/ui/sidePanel/components/shared/client/highlightText.ts` — `appendHighlightedText`
 - **Internal type-only dependencies:**
+  - `src/stateStore/conversationSearchTypes.ts` — `ConversationSearchHit`
   - `src/ui/sidePanel/components/conversationHistory/config.ts` — `ConversationSummaryView`
 <!-- AUTO:DEPS:END -->

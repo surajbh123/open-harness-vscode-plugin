@@ -33,10 +33,11 @@ type_depends_on:
   - src/stateStore/lineStore.ts
   - src/stateStore/messageTypes.ts
   - src/stateStore/storage/storageTypes.ts
-used_by_count: 5
+used_by_count: 6
 used_by:
   - src/harness/conversationHistoryTransfer.ts
   - src/harness/harnessSessionManager.ts
+  - src/stateStore/conversationSearchIndex.ts
   - src/stateStore/conversationStore.ts
   - src/ui/sidePanel/conversationMessageHandler.ts
   - src/ui/sidePanel/harnessMessageHandler.ts
@@ -66,7 +67,7 @@ Provides pure-Node, VS Code-free serialization, defensive hydration, v1-to-v2 sc
 | `ParsedConversationIndex` | type | _local / re-exported_ |
 | `ParsedConversationTranscript` | type | _local / re-exported_ |
 | `CrashRecoveryResult` | interface | _local / re-exported_ |
-| `isSubstantiveMessage` | `(message: Pick<ChatMessage, 'role'>) -> boolean` | `src/harness/conversationHistoryTransfer.ts` (`extractSubstantiveMessages()`); `src/stateStore/conversationStore.ts` (`ConversationStore.loadThreadMessagesFromDisk()`, `ConversationStore.updateMetadataFromMessages()`); `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.handleCreateConversation()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.activateConversation()`, `HarnessMessageHandler.emitOrCollapseSwitchDivider()`) |
+| `isSubstantiveMessage` | `(message: Pick<ChatMessage, 'role'>) -> boolean` | `src/harness/conversationHistoryTransfer.ts` (`extractSubstantiveMessages()`); `src/stateStore/conversationSearchIndex.ts` (`collectReferencedFiles()`, `ConversationSearchIndex.buildDocFromMessages()`); `src/stateStore/conversationStore.ts` (`ConversationStore.loadThreadMessagesFromDisk()`, `ConversationStore.updateMetadataFromMessages()`); `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.handleCreateConversation()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.activateConversation()`, `HarnessMessageHandler.emitOrCollapseSwitchDivider()`) |
 | `stripAnsi` | `(input: string) -> string` | `src/harness/conversationHistoryTransfer.ts` (`toHistoryTurnEntry()`) |
 | `truncateUtf8` | `(input: string, maxBytes: number, suffix?) -> string` | `src/harness/conversationHistoryTransfer.ts` (`buildOlderTurnsSummary()`, `toHistoryTurnEntry()`) |
 | `formatToolPayloadPreview` | `(payload: unknown, maxBytes?: number) -> string \| undefined` | `src/harness/conversationHistoryTransfer.ts` (`toHistoryTurnEntry()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.handleAdapterEvent()`) |

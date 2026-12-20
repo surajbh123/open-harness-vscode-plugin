@@ -31,7 +31,7 @@ exports:
   - extractSnippetPreview
   - formatMentionToken
 depends_on: []
-used_by_count: 32
+used_by_count: 33
 used_by:
   - src/harness/conversationHistoryTransfer.ts
   - src/harness/harnessSessionManager.ts
@@ -39,10 +39,10 @@ used_by:
   - src/harness/promptContextTranslator.ts
   - src/stateStore/context/contextStore.ts
   - src/stateStore/context/index.ts
+  - src/stateStore/conversationSearchIndex.ts
   - src/stateStore/conversationSerializer.ts
   - src/stateStore/messageStore.ts
   - src/stateStore/messageTypes.ts
-  - src/stateStore/storage/pathSecurity.ts
 doc_hash: b5894927ba41
 ---
 

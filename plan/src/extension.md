@@ -22,13 +22,16 @@ depends_on:
   - src/harness/index.ts
   - src/stateStore/bookmarkStore.ts
   - src/stateStore/conversationStore.ts
+  - src/stateStore/conversationTitle.ts
   - src/stateStore/storage/index.ts
   - src/ui/launcher/index.ts
   - src/ui/sidePanel/index.ts
   - src/utils/logger/logger.ts
+type_depends_on:
+  - src/stateStore/conversationSearchTypes.ts
 used_by_count: 0
 used_by: []
-doc_hash: e4959abab72a
+doc_hash: f884ecec0b93
 ---
 
 # `src/extension.ts`
@@ -63,10 +66,13 @@ Serves as the VS Code extension entry point (`activate` and `deactivate`), insta
   - `src/harness/index.ts` — `HarnessDiagnosticsChannel`, `HarnessRegistry`, `HarnessSessionManager`, `ZolariIdeMcpServer`
   - `src/stateStore/bookmarkStore.ts` — `BookmarkStore`
   - `src/stateStore/conversationStore.ts` — `ConversationStore`
+  - `src/stateStore/conversationTitle.ts` — `escapeQuickPickCodicons`
   - `src/stateStore/storage/index.ts` — `WorkspaceStorageService`
   - `src/ui/launcher/index.ts` — `registerLauncher`
   - `src/ui/sidePanel/index.ts` — `openSidePanel`, `registerSidePanel`, `ZolariSidePanelProvider`
   - `src/utils/logger/logger.ts` — `flushLogger`, `getLogDirectoryPath`, `initLogger`, `logger`
+- **Internal type-only dependencies:**
+  - `src/stateStore/conversationSearchTypes.ts` — `ConversationSearchHit`
 - **External packages:** `fs/promises`, `vscode`
 <!-- AUTO:DEPS:END -->
 

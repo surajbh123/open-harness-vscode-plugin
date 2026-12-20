@@ -11,6 +11,11 @@ import {
 	parseConversationTranscript,
 	sanitizeMessageForDisk,
 } from './conversationSerializer';
+import {
+	DEFAULT_THREAD_TITLE,
+	deriveTitleFromMessage,
+	sanitizeConversationTitle,
+} from './conversationTitle';
 import { cloneChatMessage, type ChatMessage } from './messageStore';
 import { isValidConversationId } from './storage/pathSecurity';
 import type {
@@ -98,20 +103,6 @@ export interface ConversationStorageBackend {
 	deleteFileIfExists(uri: vscode.Uri): Promise<void>;
 	deleteDirectoryIfExists(uri: vscode.Uri): Promise<void>;
 	flush(options?: AtomicWriteOptions): Promise<void>;
-}
-
-const DEFAULT_THREAD_TITLE = 'New chat';
-const MAX_DERIVED_TITLE_LENGTH = 60;
-
-/** Derives a concise thread title from the first user prompt when still using the default title. */
-function deriveTitleFromMessage(text: string): string {
-	const singleLine = text.replace(/\s+/g, ' ').trim();
-	if (!singleLine) {
-		return DEFAULT_THREAD_TITLE;
-	}
-	return singleLine.length > MAX_DERIVED_TITLE_LENGTH
-		? `${singleLine.slice(0, MAX_DERIVED_TITLE_LENGTH - 1).trimEnd()}…`
-		: singleLine;
 }
 
 /** Deep-clones a `ConversationThreadMetadataV2` record. */
@@ -239,7 +230,7 @@ export class ConversationStore {
 		await this.initialize();
 		const now = Date.now();
 		const id = crypto.randomUUID().toLowerCase();
-		const rawTitle = options?.title?.trim();
+		const rawTitle = options?.title ? sanitizeConversationTitle(options.title) : '';
 		const title = rawTitle || DEFAULT_THREAD_TITLE;
 		const titleSource: ConversationTitleSource =
 			options?.titleSource ?? (rawTitle && rawTitle !== DEFAULT_THREAD_TITLE ? 'manual' : 'default');
@@ -386,7 +377,7 @@ export class ConversationStore {
 		}
 		let renamed = false;
 		if (patch.title !== undefined) {
-			const nextTitle = patch.title.trim() || DEFAULT_THREAD_TITLE;
+			const nextTitle = sanitizeConversationTitle(patch.title) || DEFAULT_THREAD_TITLE;
 			if (nextTitle !== meta.title) {
 				renamed = true;
 			}
@@ -432,7 +423,21 @@ export class ConversationStore {
 		if (patch.lastContextWindow !== undefined) {
 			this.lastContextWindowByThread.set(threadId, { ...patch.lastContextWindow });
 		}
-		meta.updatedAt = Date.now();
+		const isRenameOnly =
+			patch.title !== undefined &&
+			patch.harnessId === undefined &&
+			patch.externalSessionId === undefined &&
+			patch.lastModelId === undefined &&
+			patch.lastModeId === undefined &&
+			patch.lastEffortId === undefined &&
+			patch.harnessSessions === undefined &&
+			patch.pinned === undefined &&
+			patch.archived === undefined &&
+			patch.tags === undefined &&
+			patch.lastContextWindow === undefined;
+		if (!isRenameOnly) {
+			meta.updatedAt = Date.now();
+		}
 
 		await this.scheduleIndexPersist();
 		if (patch.lastContextWindow !== undefined && this.loadedMessages.has(threadId)) {
@@ -440,6 +445,35 @@ export class ConversationStore {
 		}
 		this.changeEmitter.fire({
 			kind: renamed ? 'renamed' : 'metadataUpdated',
+			conversationId: threadId,
+		});
+		return this.buildThreadSnapshot(meta, this.loadedMessages.get(threadId) ?? []);
+	}
+
+	/**
+	 * Manually renames a conversation thread with sanitized title text, locks
+	 * `titleSource = 'manual'` so auto-derivation cannot overwrite it, and
+	 * preserves `updatedAt` so renaming older threads does not scramble recency order.
+	 */
+	public async renameThread(
+		threadId: string,
+		rawTitle: string
+	): Promise<ConversationThread | undefined> {
+		await this.initialize();
+		const meta = this.threadMeta.get(threadId);
+		if (!meta || this.tombstonedThreadIds.has(threadId)) {
+			return undefined;
+		}
+		const sanitized = sanitizeConversationTitle(rawTitle);
+		if (!sanitized) {
+			return undefined;
+		}
+		meta.title = sanitized;
+		meta.titleSource = 'manual';
+		meta.titleUpdatedAt = Date.now();
+		await this.scheduleIndexPersist();
+		this.changeEmitter.fire({
+			kind: 'renamed',
 			conversationId: threadId,
 		});
 		return this.buildThreadSnapshot(meta, this.loadedMessages.get(threadId) ?? []);

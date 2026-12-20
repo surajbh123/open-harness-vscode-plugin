@@ -10,7 +10,8 @@ summary: Extension manifest defining activation events, Workspace Trust boundari
 keywords: [manifest, contributions, commands, menus, views, workspace-trust, settings, scripts]
 manifest_refs:
   - contributes.configuration: zolari.logging.enabled, zolari.harnesses
-  - contributes.commands: Zolari.helloWorld, Zolari.addSelectionToChat, Zolari.addSelectionToBookmarks, Zolari.openWindow, Zolari.newConversation, zolari.harness.login, zolari.harness.restart, zolari.logging.openLogsFolder
+  - contributes.commands: Zolari.helloWorld, Zolari.addSelectionToChat, Zolari.addSelectionToBookmarks, Zolari.openWindow, Zolari.newConversation, Zolari.searchConversations, Zolari.renameConversation, zolari.harness.login, zolari.harness.restart, zolari.logging.openLogsFolder
+  - contributes.keybindings: Zolari.searchConversations (Ctrl+Alt+F / Cmd+Alt+F), Zolari.renameConversation (F2 when !zolari.historyViewVisible)
   - contributes.submenus: Zolari.selectionMenu
   - contributes.viewsContainers: secondarySidebar:zolari-side-panel
   - contributes.views: Zolari.sidePanelView
@@ -21,7 +22,7 @@ exports: []
 depends_on: []
 used_by_count: 0
 used_by: []
-doc_hash: 0996c135dbdd
+doc_hash: bd7b3e51b67e
 ---
 
 # `package.json`
@@ -46,9 +47,14 @@ Declares the **Zolari** (`zolari`) VS Code extension manifest: activation lifecy
   - `Zolari.addSelectionToBookmarks` (`Zolari: Add Selection to Bookmarks`)
   - `Zolari.openWindow` (`Zolari: Toggle Zolari`, icon `resources/icon.svg`)
   - `Zolari.newConversation` (`Zolari: New Conversation`)
+  - `Zolari.searchConversations` (`Zolari: Search Conversations`)
+  - `Zolari.renameConversation` (`Zolari: Rename Conversation`)
   - `zolari.harness.login` (`Zolari: Sign In to Agent Harness`)
   - `zolari.harness.restart` (`Zolari: Restart Active Agent Harness`)
   - `zolari.logging.openLogsFolder` (`Zolari: Open Logs Folder`)
+- **Keybindings (`contributes.keybindings`):**
+  - `Zolari.searchConversations`: `ctrl+alt+f` / `cmd+alt+f` when `focusedView == 'Zolari.sidePanelView'`.
+  - `Zolari.renameConversation`: `f2` when `focusedView == 'Zolari.sidePanelView' && !zolari.historyViewVisible` (preserving native `F2` inline row rename inside History).
 - **Submenus & Menus (`contributes.submenus`, `contributes.menus`):**
   - `editor/context` -> `Zolari.selectionMenu` (`when: "editorHasSelection"`, `group: "Zolari@1"`), exposing `Zolari.addSelectionToChat` (`1_selection@1`) and `Zolari.addSelectionToBookmarks` (`1_selection@2`).
   - `editor/title` -> `Zolari.openWindow` (`group: "navigation@1"`), rendering the top-right Zolari SVG logo when an editor is open.

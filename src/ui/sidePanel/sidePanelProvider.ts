@@ -1,10 +1,11 @@
 import * as crypto from 'crypto';
 import * as vscode from 'vscode';
 import { LOG_SCOPES, SIDE_PANEL, TOP_BAR_ITEM_IDS } from '../../constants';
-import type { HarnessRegistry, HarnessSessionManager } from '../../harness';
+import type { HarnessId, HarnessRegistry, HarnessSessionManager } from '../../harness';
 import { BookmarkStore } from '../../stateStore/bookmarkStore';
 import { ContextStore, type ContextReference } from '../../stateStore/context';
 import { ConversationRuntimeRegistry } from '../../stateStore/conversationRuntimeRegistry';
+import { ConversationSearchIndex } from '../../stateStore/conversationSearchIndex';
 import type { ConversationStore } from '../../stateStore/conversationStore';
 import { LineStore, SelectedLineChunk } from '../../stateStore/lineStore';
 import { MessageStore } from '../../stateStore/messageStore';
@@ -13,6 +14,7 @@ import { logger } from '../../utils/logger/logger';
 import { redactPayload } from '../../utils/security/secretRedactor';
 import { handleBookmarksWebviewMessage } from './bookmarksMessageHandler';
 import { ConversationMessageHandler } from './conversationMessageHandler';
+import { ConversationSearchService } from './conversationSearchService';
 import { HarnessMessageHandler } from './harnessMessageHandler';
 import {
 	WorkspaceIndex,
@@ -51,6 +53,10 @@ import {
 	getPromptInputScript,
 	getPromptInputStyles,
 } from './components/promptInput';
+import {
+	parseLocalSlashCommand,
+	stripEscapedDoubleSlash,
+} from './components/promptInput/localSlashCommands';
 import {
 	DEFAULT_TOP_BAR_CONFIG,
 	TopBarConfig,
@@ -150,6 +156,14 @@ function summarizeHostMessageForDevLog(message: SidePanelExtensionToWebviewMessa
 				conversationId: message.conversation.id,
 				activityStatus: message.conversation.activityStatus,
 				background: message.background,
+			};
+		case 'conversationSearchResults':
+			return {
+				type: message.type,
+				requestId: message.requestId,
+				queryLength: message.query.length,
+				hitCount: message.hits.length,
+				totalMatches: message.totalMatches,
 			};
 		case 'syncBookmarks':
 			return {
@@ -276,6 +290,12 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 	/** Optional multi-conversation CRUD, switching, and History sync handler. */
 	private readonly conversationMessageHandler?: ConversationMessageHandler;
 
+	/** Lazily built, RAM-bounded extension-host search index across workspace conversations. */
+	private readonly conversationSearchIndex?: ConversationSearchIndex;
+
+	/** Ranked conversation search service powering History search and Command Palette QuickPick. */
+	private readonly conversationSearchService?: ConversationSearchService;
+
 	/** Optional workspace storage service for attachment staging and least-privilege webview roots. */
 	private readonly workspaceStorageService?: WorkspaceStorageService;
 
@@ -325,12 +345,25 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 				},
 				registerDiffProvider: harnessServices.registerDiffProvider,
 			});
+			this.conversationSearchIndex = new ConversationSearchIndex(
+				harnessServices.conversationStore,
+				{
+					resolveHarnessDisplayName: (harnessId) =>
+						harnessServices.harnessRegistry.getConfig(harnessId as HarnessId)
+							?.displayName,
+				}
+			);
+			this.conversationSearchService = new ConversationSearchService(
+				this.conversationSearchIndex,
+				harnessServices.conversationStore
+			);
 			this.conversationMessageHandler = new ConversationMessageHandler({
 				conversationStore: harnessServices.conversationStore,
 				runtimeRegistry: this.runtimeRegistry,
 				harnessRegistry: harnessServices.harnessRegistry,
 				harnessSessionManager: harnessServices.harnessSessionManager,
 				harnessMessageHandler: this.harnessMessageHandler,
+				searchService: this.conversationSearchService,
 				postToWebview: (payload) => this.postToWebview(payload),
 				ensureChatVisible: (preserveBookmarksSplit = true) =>
 					this.ensureChatVisible(preserveBookmarksSplit),
@@ -346,6 +379,7 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 
 	/** Disposes internal workspace index watchers, runtimes, and harness subscriptions held by this provider. */
 	public dispose(): void {
+		this.conversationSearchIndex?.dispose();
 		this.conversationMessageHandler?.dispose();
 		this.harnessMessageHandler?.dispose();
 		this.runtimeRegistry?.disposeAll();
@@ -499,6 +533,51 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 		});
 	}
 
+	/** Returns `true` when the Conversation History tab is currently visible in the side panel. */
+	public isHistoryViewVisible(): boolean {
+		return this.isTabActive(TOP_BAR_ITEM_IDS.HISTORY);
+	}
+
+	/** Switches to the specified conversation thread and focuses the Chat composer. */
+	public async switchConversation(conversationId: string): Promise<void> {
+		await this.conversationMessageHandler?.handleSwitchConversation(conversationId);
+	}
+
+	/** Opens the interactive rename prompt for the specified or active conversation. */
+	public async renameConversationInteractive(conversationId?: string): Promise<void> {
+		await this.conversationMessageHandler?.handleRequestRenameConversation(conversationId);
+	}
+
+	/** Opens the History tab and focuses the inline search input (optionally pre-filled). */
+	public focusHistorySearch(initialQuery?: string): void {
+		this.setTopBarActiveItem(TOP_BAR_ITEM_IDS.HISTORY);
+		void this.conversationMessageHandler?.syncConversationList();
+		this.postToWebview({
+			type: 'focusHistorySearch',
+			...(initialQuery !== undefined ? { initialQuery } : {}),
+		});
+	}
+
+	/** Returns the workspace-scoped {@link ConversationSearchService}, when harness services are enabled. */
+	public getConversationSearchService(): ConversationSearchService | undefined {
+		return this.conversationSearchService;
+	}
+
+	/** Returns IDs of conversations currently in their 5-second soft-delete Undo buffer. */
+	public getPendingDeleteConversationIds(): ReadonlySet<string> {
+		return this.conversationMessageHandler?.getPendingDeleteIds() ?? new Set<string>();
+	}
+
+	/** Returns the active conversation ID tracked by the harness/conversation runtime. */
+	public getActiveConversationId(): string | undefined {
+		return this.harnessMessageHandler?.getActiveConversationId();
+	}
+
+	/** Returns the most recently selected harness ID. */
+	public getLastSelectedHarnessId(): string | undefined {
+		return this.harnessMessageHandler?.getLastSelectedHarnessId();
+	}
+
 	/** Returns `true` when the given top bar tab ID is currently marked active. */
 	private isTabActive(actionId: string): boolean {
 		return this.topBarConfig.items.some(
@@ -597,6 +676,19 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 					return;
 				}
 				void this.handleSendMessage(message);
+				break;
+			}
+			case 'executeLocalSlashCommand': {
+				if (
+					typeof message.command === 'string' &&
+					typeof message.args === 'string'
+				) {
+					void this.conversationMessageHandler?.handleExecuteLocalSlashCommand(
+						message.command,
+						message.args,
+						message.conversationId
+					);
+				}
 				break;
 			}
 			case 'removeChatSelection': {
@@ -717,6 +809,19 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 	private async handleSendMessage(
 		message: Extract<WebviewToExtensionMessage, { type: 'sendMessage' }>
 	): Promise<void> {
+		// Host-side defensive guard: intercept built-in local slash commands even if sent via `sendMessage`.
+		const parsedLocal = parseLocalSlashCommand(message.text);
+		if (parsedLocal && this.conversationMessageHandler) {
+			await this.conversationMessageHandler.handleExecuteLocalSlashCommand(
+				parsedLocal.command.name,
+				parsedLocal.args,
+				message.conversationId
+			);
+			return;
+		}
+		// Strip double-slash escape prefix (`//rename foo` -> `/rename foo`) before forwarding to harness.
+		const normalizedText = stripEscapedDoubleSlash(message.text);
+
 		let targetConversationId: string | undefined;
 		let targetMessageStore = this.messageStore;
 		let targetContextStore = this.contextStore;
@@ -738,7 +843,7 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 				? targetContextStore.toLineChunks()
 				: targetLineStore.getChunks();
 		const storedMessage = targetMessageStore.addMessage(
-			message.text,
+			normalizedText,
 			message.selectedOptions,
 			attachedSelections,
 			{

@@ -19,21 +19,23 @@ exports:
 depends_on:
   - src/constants.ts
   - src/stateStore/conversationSerializer.ts
+  - src/stateStore/conversationTitle.ts
   - src/stateStore/messageStore.ts
   - src/stateStore/storage/pathSecurity.ts
   - src/utils/logger/logger.ts
 type_depends_on:
   - src/stateStore/storage/storageTypes.ts
-used_by_count: 7
+used_by_count: 8
 used_by:
   - src/extension.ts
   - src/harness/harnessSessionManager.ts
   - src/stateStore/conversationRuntimeRegistry.ts
+  - src/stateStore/conversationSearchIndex.ts
   - src/ui/sidePanel/conversationMessageHandler.ts
   - src/ui/sidePanel/harnessMessageHandler.ts
   - src/ui/sidePanel/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: 01f0b3f67c3c
+doc_hash: e5430f65cf3a
 ---
 
 # `src/stateStore/conversationStore.ts`
@@ -67,21 +69,22 @@ Persists multiple Zolari conversation threads and active thread selection across
 | `UpdateConversationMetadata` | interface | _local / re-exported_ |
 | `ConversationMementoContext` | interface | _local / re-exported_ |
 | `ConversationStorageBackend` | interface | _local / re-exported_ |
-| `ConversationStore` | class | `src/extension.ts` (`activate()`, `module`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager`, `HarnessSessionManager.constructor()`); `src/ui/sidePanel/conversationMessageHandler.ts`; `src/ui/sidePanel/harnessMessageHandler.ts`; `src/ui/sidePanel/index.ts`; `src/ui/sidePanel/sidePanelProvider.ts` |
+| `ConversationStore` | class | `src/extension.ts` (`activate()`, `module`, `showSearchConversationsQuickPick()`); `src/harness/harnessSessionManager.ts` (`HarnessSessionManager`, `HarnessSessionManager.constructor()`); `src/stateStore/conversationSearchIndex.ts` (`ConversationSearchIndex.constructor()`); `src/ui/sidePanel/conversationMessageHandler.ts`; `src/ui/sidePanel/harnessMessageHandler.ts`; `src/ui/sidePanel/index.ts`; *(+1 more files)* |
 | `.constructor` | `(context: ConversationMementoContext, storageService: ConversationStorageBackend)` | *constructed via `ConversationStore`* |
 | `.onDidChange` | `readonly vscode.Event<ConversationChangeEvent>` | _internal / unused_ |
-| `.initialize` | `() -> Promise<void>` | `src/extension.ts` (`activate()`); `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.handleCreateConversation()`, `ConversationMessageHandler.handleDeleteConversation()`, `ConversationMessageHandler.handleRenameConversation()`, `ConversationMessageHandler.handleRequestRenameConversation()`, `ConversationMessageHandler.handleSwitchConversation()`, `ConversationMessageHandler.syncConversationList()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.performHydration()`) |
+| `.initialize` | `() -> Promise<void>` | `src/extension.ts` (`activate()`, `showSearchConversationsQuickPick()`); `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.handleCreateConversation()`, `ConversationMessageHandler.handleDeleteConversation()`, `ConversationMessageHandler.handleExecuteLocalSlashCommand()`, `ConversationMessageHandler.handleRenameConversation()`, `ConversationMessageHandler.handleRequestRenameConversation()`, `ConversationMessageHandler.handleSearchConversations()`, +2); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.performHydration()`) |
 | `.createThread` | `(options?: CreateConversationOptions) -> Promise<ConversationThread>` | `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.activateFallbackConversation()`, `ConversationMessageHandler.handleCreateConversation()`) |
 | `.getActiveThread` | `() -> ConversationThread \| undefined` | _internal / unused_ |
-| `.getActiveThreadId` | `() -> string \| undefined` | `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.handleCreateConversation()`, `ConversationMessageHandler.handleRenameConversation()`, `ConversationMessageHandler.handleRequestRenameConversation()`, `ConversationMessageHandler.notifyConversationStatusChanged()`, `ConversationMessageHandler.postTopBarMeta()`, `ConversationMessageHandler.syncConversationList()`) |
+| `.getActiveThreadId` | `() -> string \| undefined` | `src/extension.ts` (`runSearch()`); `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.handleCreateConversation()`, `ConversationMessageHandler.handleExecuteLocalSlashCommand()`, `ConversationMessageHandler.handleRenameConversation()`, `ConversationMessageHandler.handleRequestRenameConversation()`, `ConversationMessageHandler.handleSearchConversations()`, `ConversationMessageHandler.notifyConversationStatusChanged()`, +2) |
 | `.loadThread` | `(threadId: string) -> Promise<ConversationThread \| undefined>` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.activateConversation()`, `HarnessMessageHandler.ensureConversationHydrated()`) |
-| `.getOrCreateActiveThread` | `(defaultHarnessId?: string) -> Promise<ConversationThread>` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.ensureActiveConversationId()`, `HarnessMessageHandler.performHydration()`) |
+| `.getOrCreateActiveThread` | `(defaultHarnessId?: string) -> Promise<ConversationThread>` | `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.handleExecuteLocalSlashCommand()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.ensureActiveConversationId()`, `HarnessMessageHandler.performHydration()`) |
 | `.getThread` | `(threadId: string) -> ConversationThread \| undefined` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.ensureSession()`, `HarnessSessionManager.handleAdapterEvent()`, `HarnessSessionManager.performEnsureSession()`, `HarnessSessionManager.sendPrompt()`) |
 | `.getThreadMetadata` | `(threadId: string) -> ConversationThreadMetadataV2 \| undefined` | `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.handleCreateConversation()`, `ConversationMessageHandler.handleDeleteConversation()`, `ConversationMessageHandler.handleRequestRenameConversation()`, `ConversationMessageHandler.notifyConversationStatusChanged()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.resolveTargetHarnessId()`) |
 | `.setActiveThread` | `(threadId: string) -> Promise<ConversationThread \| undefined>` | `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.activateFallbackConversation()`, `ConversationMessageHandler.handleSwitchConversation()`) |
 | `.listThreads` | `(options?: { includeArchived?: boolean; }) -> readonly ConversationThread[]` | _internal / unused_ |
-| `.listThreadMetadata` | `(options?: { includeArchived?: boolean; }) -> readonly ConversationThreadMetadataV2[]` | `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.activateFallbackConversation()`, `ConversationMessageHandler.notifyConversationStatusChanged()`, `ConversationMessageHandler.postTopBarMeta()`, `ConversationMessageHandler.syncConversationList()`) |
-| `.updateThreadMetadata` | `(threadId: string, patch: UpdateConversationMetadata) -> Promise<ConversationThread \| undefined>` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.performEnsureSession()`); `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.handleRenameConversation()`, `ConversationMessageHandler.handleTogglePinConversation()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleHarnessEvent()`, `HarnessMessageHandler.handleSetHarnessOption()`) |
+| `.listThreadMetadata` | `(options?: { includeArchived?: boolean; }) -> readonly ConversationThreadMetadataV2[]` | `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.activateFallbackConversation()`, `ConversationMessageHandler.handleRequestRenameConversation()`, `ConversationMessageHandler.notifyConversationStatusChanged()`, `ConversationMessageHandler.postTopBarMeta()`, `ConversationMessageHandler.syncConversationList()`) |
+| `.updateThreadMetadata` | `(threadId: string, patch: UpdateConversationMetadata) -> Promise<ConversationThread \| undefined>` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.performEnsureSession()`); `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.handleTogglePinConversation()`); `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.handleHarnessEvent()`, `HarnessMessageHandler.handleSetHarnessOption()`) |
+| `.renameThread` | `(threadId: string, rawTitle: string) -> Promise<ConversationThread \| undefined>` | `src/ui/sidePanel/conversationMessageHandler.ts` (`ConversationMessageHandler.handleRenameConversation()`) |
 | `.updateHarnessSessionWatermark` | `(threadId: string, record: PersistedHarnessSession) -> Promise<void>` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.persistPooledWatermark()`) |
 | `.removeMessage` | `(threadId: string, messageId: string) -> Promise<boolean>` | `src/ui/sidePanel/harnessMessageHandler.ts` (`HarnessMessageHandler.emitOrCollapseSwitchDivider()`) |
 | `.saveMessages` | `(threadId: string, messages: readonly ChatMessage[]) -> Promise<void>` | _internal / unused_ |
@@ -97,6 +100,7 @@ Persists multiple Zolari conversation threads and active thread selection across
 - **Internal runtime dependencies:**
   - `src/constants.ts` — `LOG_SCOPES`, `WORKSPACE_STORAGE`
   - `src/stateStore/conversationSerializer.ts` — `buildLastMessagePreview`, `isSubstantiveMessage`, `normalizeRecoveredMessages`, `parseConversationIndex`, `parseConversationTranscript`, `sanitizeMessageForDisk`
+  - `src/stateStore/conversationTitle.ts` — `DEFAULT_THREAD_TITLE`, `deriveTitleFromMessage`, `sanitizeConversationTitle`
   - `src/stateStore/messageStore.ts` — `ChatMessage`, `cloneChatMessage`
   - `src/stateStore/storage/pathSecurity.ts` — `isValidConversationId`
   - `src/utils/logger/logger.ts` — `logger`

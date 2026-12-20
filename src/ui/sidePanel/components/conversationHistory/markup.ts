@@ -39,7 +39,29 @@ export function getConversationHistoryMarkup(
 			</button>
 		</div>
 	</header>
-	<div id="conversation-history-search-slot" class="hk-history-search-slot"></div>
+	<div id="conversation-history-search-slot" class="hk-history-search-slot">
+		<div class="hk-history-search-wrap">
+			<span class="hk-history-search-icon" aria-hidden="true">
+				<svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
+			</span>
+			<input
+				id="history-search-input"
+				class="hk-history-search-input"
+				type="search"
+				role="combobox"
+				aria-autocomplete="list"
+				aria-expanded="true"
+				aria-controls="history-list-container"
+				placeholder="${escapeHtml(config.searchPlaceholder)}"
+				autocomplete="off"
+				spellcheck="false"
+			/>
+			<button id="history-search-clear-btn" class="hk-history-search-clear is-hidden" type="button" title="${escapeHtml(config.searchClearLabel)}" aria-label="${escapeHtml(config.searchClearLabel)}">
+				${CONVERSATION_HISTORY_ICONS.close}
+			</button>
+		</div>
+		<span id="history-search-live-count" class="hk-sr-only" aria-live="polite"></span>
+	</div>
 	<div id="history-attention-banner" class="hk-history-attention-banner is-hidden" role="status" aria-live="polite"></div>
 	<div id="history-list-scroll" class="hk-history-list-scroll">
 		<div id="history-list-container" class="hk-history-list-container"></div>

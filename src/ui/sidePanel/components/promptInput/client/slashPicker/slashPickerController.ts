@@ -1,3 +1,7 @@
+import {
+	LOCAL_SLASH_COMMANDS,
+	isLocalSlashCommandName,
+} from '../../localSlashCommands';
 import type { ComposerState } from '../state/composerState';
 import { ActiveSlashTrigger, detectSlashTrigger } from './slashParser';
 import { SlashCommandEntry, renderSlashPickerView } from './slashPickerView';
@@ -9,10 +13,36 @@ export interface SlashPickerController {
 	closePicker(): void;
 }
 
+/** Scores a slash command against a lowercase query (`2` = prefix, `1` = substring, `0` = no match). */
+function matchCommandScore(
+	cleanName: string,
+	description: string,
+	aliases: readonly string[] | undefined,
+	lowerQuery: string
+): number {
+	if (!lowerQuery) {
+		return 2;
+	}
+	if (cleanName.startsWith(lowerQuery)) {
+		return 2;
+	}
+	if (aliases?.some((alias) => alias.toLowerCase().startsWith(lowerQuery))) {
+		return 2;
+	}
+	if (
+		cleanName.includes(lowerQuery) ||
+		description.toLowerCase().includes(lowerQuery) ||
+		aliases?.some((alias) => alias.toLowerCase().includes(lowerQuery))
+	) {
+		return 1;
+	}
+	return 0;
+}
+
 /**
  * Manages the floating `/` slash-command & skill picker above the prompt composer,
- * filtering dynamically advertised `state.harness.slashCommands` and inserting
- * selected commands cleanly at the start of `#prompt-input`.
+ * merging built-in Zolari local commands (`/rename`) with dynamically advertised
+ * `state.harness.slashCommands` (even when the active harness advertises zero commands).
  */
 export function createSlashPickerController(
 	state: ComposerState,
@@ -25,7 +55,7 @@ export function createSlashPickerController(
 	let filteredCommands: SlashCommandEntry[] = [];
 	let activeIndex = 0;
 
-	/** Closes `#slash-picker` and resets local navigation state. */
+	/** Closes `#slash-picker`, resets navigation state, and restores `#prompt-input` ARIA attributes. */
 	function closePicker(): void {
 		if (!isOpen) {
 			return;
@@ -38,6 +68,9 @@ export function createSlashPickerController(
 			pickerEl.classList.add('is-hidden');
 			pickerEl.replaceChildren();
 		}
+		promptInput.setAttribute('aria-expanded', 'false');
+		promptInput.setAttribute('aria-controls', 'mention-picker');
+		promptInput.removeAttribute('aria-activedescendant');
 	}
 
 	/** Replaces the active `/query` prefix with the chosen slash command + trailing space. */
@@ -45,8 +78,9 @@ export function createSlashPickerController(
 		if (!activeTrigger) {
 			return;
 		}
-		const normalized = command.name.startsWith('/') ? command.name : `/${command.name}`;
-		const insertion = `${normalized} `;
+		const cleanName = command.name.replace(/^\/+/, '');
+		const prefix = command.isShadowed ? `//${cleanName}` : `/${cleanName}`;
+		const insertion = `${prefix} `;
 		const after = promptInput.value.slice(activeTrigger.end);
 		promptInput.value = insertion + after;
 		const nextCaret = insertion.length;
@@ -63,6 +97,7 @@ export function createSlashPickerController(
 		}
 		renderSlashPickerView(
 			pickerEl,
+			promptInput,
 			filteredCommands,
 			activeIndex,
 			activeTrigger.query,
@@ -79,20 +114,53 @@ export function createSlashPickerController(
 	function handleInput(): void {
 		const caret = promptInput.selectionStart ?? 0;
 		const trigger = detectSlashTrigger(promptInput.value, caret);
-		if (!trigger || state.harness.slashCommands.length === 0) {
+		if (!trigger) {
 			closePicker();
 			return;
 		}
 
 		activeTrigger = trigger;
 		const lowerQuery = trigger.query.toLowerCase();
-		filteredCommands = state.harness.slashCommands.filter((cmd) => {
-			const cleanName = cmd.name.replace(/^\//, '').toLowerCase();
-			return (
-				cleanName.includes(lowerQuery) ||
-				cmd.description.toLowerCase().includes(lowerQuery)
-			);
-		});
+
+		const localMatches: Array<{ entry: SlashCommandEntry; score: number }> = [];
+		for (const def of LOCAL_SLASH_COMMANDS) {
+			const score = matchCommandScore(def.name, def.description, def.aliases, lowerQuery);
+			if (score > 0) {
+				localMatches.push({
+					score,
+					entry: {
+						name: def.name,
+						description: def.description,
+						source: 'zolari',
+						argsHint: def.argsHint,
+					},
+				});
+			}
+		}
+		localMatches.sort((a, b) => b.score - a.score || a.entry.name.localeCompare(b.entry.name));
+
+		const harnessMatches: Array<{ entry: SlashCommandEntry; score: number }> = [];
+		for (const cmd of state.harness.slashCommands) {
+			const cleanName = cmd.name.replace(/^\/+/, '').toLowerCase();
+			const score = matchCommandScore(cleanName, cmd.description, undefined, lowerQuery);
+			if (score > 0) {
+				harnessMatches.push({
+					score,
+					entry: {
+						name: cmd.name,
+						description: cmd.description,
+						source: 'harness',
+						isShadowed: isLocalSlashCommandName(cleanName),
+					},
+				});
+			}
+		}
+		harnessMatches.sort((a, b) => b.score - a.score || a.entry.name.localeCompare(b.entry.name));
+
+		filteredCommands = [
+			...localMatches.map((m) => m.entry),
+			...harnessMatches.map((m) => m.entry),
+		];
 		activeIndex = 0;
 		isOpen = true;
 		render();
@@ -123,7 +191,7 @@ export function createSlashPickerController(
 			render();
 			return true;
 		}
-		if (event.key === 'Enter' || event.key === 'Tab') {
+		if ((event.key === 'Enter' && !event.shiftKey) || event.key === 'Tab') {
 			event.preventDefault();
 			const picked = filteredCommands[activeIndex];
 			if (picked) {
@@ -133,6 +201,21 @@ export function createSlashPickerController(
 		}
 		return false;
 	}
+
+	// Dismiss picker when clicking outside the popover and prompt textarea.
+	document.addEventListener('mousedown', (event: MouseEvent) => {
+		if (!isOpen) {
+			return;
+		}
+		const target = event.target as Node | null;
+		if (!target) {
+			return;
+		}
+		if (pickerEl?.contains(target) || promptInput.contains(target)) {
+			return;
+		}
+		closePicker();
+	});
 
 	return {
 		handleInput,

@@ -13,7 +13,7 @@ exports:
   - SelectedLineChunk
   - LineStore
 depends_on: []
-used_by_count: 18
+used_by_count: 19
 used_by:
   - src/chunkSelector/index.ts
   - src/chunkSelector/storeSelectedLines.ts
@@ -22,9 +22,9 @@ used_by:
   - src/stateStore/bookmarkTypes.ts
   - src/stateStore/context/contextStore.ts
   - src/stateStore/conversationRuntimeRegistry.ts
+  - src/stateStore/conversationSearchIndex.ts
   - src/stateStore/conversationSerializer.ts
   - src/stateStore/messageStore.ts
-  - src/stateStore/messageTypes.ts
 doc_hash: d5306e5e2857
 ---
 

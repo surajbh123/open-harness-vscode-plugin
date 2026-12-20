@@ -1,3 +1,4 @@
+import type { ConversationSearchHit } from '../../../../../stateStore/conversationSearchTypes';
 import type {
 	BackgroundConversationSummary,
 	ConversationHistoryConfig,
@@ -28,6 +29,13 @@ export interface ConversationHistoryState {
 	background: BackgroundConversationSummary;
 	confirmDeleteId: string | null;
 	undoToast: UndoToastState | null;
+	searchQuery: string;
+	searchRequestId: number;
+	searchHits: ConversationSearchHit[];
+	searchTotalMatches: number;
+	isSearchActive: boolean;
+	renamingConversationId: string | null;
+	inlineRenameError: string | null;
 }
 
 /** Creates an initialized {@link ConversationHistoryState}. */
@@ -49,6 +57,13 @@ export function createConversationHistoryState(
 		},
 		confirmDeleteId: null,
 		undoToast: null,
+		searchQuery: '',
+		searchRequestId: 0,
+		searchHits: [],
+		searchTotalMatches: 0,
+		isSearchActive: false,
+		renamingConversationId: null,
+		inlineRenameError: null,
 	};
 }
 

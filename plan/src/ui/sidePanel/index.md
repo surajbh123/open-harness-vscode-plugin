@@ -92,7 +92,7 @@ Entry point and lifecycle manager for the Zolari Secondary Side Bar view (`regis
 | `SIDE_PANEL_CLOSE_COMMAND` | const | _local / re-exported_ |
 | `SidePanelOptions` | interface | _local / re-exported_ |
 | `registerSidePanel` | `(context: vscode.ExtensionContext, options?: SidePanelOptions) -> ZolariSidePanelProvider` | `src/extension.ts` (`activate()`) |
-| `openSidePanel` | `() -> Promise<void>` | `src/extension.ts` (`activate()`) |
+| `openSidePanel` | `() -> Promise<void>` | `src/extension.ts` (`activate()`, `showSearchConversationsQuickPick()`) |
 | `closeSidePanel` | `() -> Promise<void>` | _entry point / internal_ |
 | `toggleSidePanel` | `() -> Promise<void>` | `src/ui/launcher/index.ts` (`registerLauncher()`) |
 

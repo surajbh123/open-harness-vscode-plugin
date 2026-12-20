@@ -18,12 +18,13 @@ exports:
   - groupConversations
 depends_on: []
 type_depends_on:
+  - src/stateStore/conversationSearchTypes.ts
   - src/ui/sidePanel/components/conversationHistory/config.ts
 used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/conversationHistory/client.ts
   - src/ui/sidePanel/components/conversationHistory/client/listRenderer.ts
-doc_hash: f2b2dbc28ef7
+doc_hash: 0ff20bf7b052
 ---
 
 # `src/ui/sidePanel/components/conversationHistory/client/state.ts`
@@ -47,5 +48,6 @@ Provides pure client-side state creation (`createConversationHistoryState`), Pin
 <!-- AUTO:DEPS:START -->
 - **Internal runtime dependencies:** None.
 - **Internal type-only dependencies:**
+  - `src/stateStore/conversationSearchTypes.ts` — `ConversationSearchHit`
   - `src/ui/sidePanel/components/conversationHistory/config.ts` — `BackgroundConversationSummary`, `ConversationHistoryConfig`, `ConversationSummaryView`
 <!-- AUTO:DEPS:END -->

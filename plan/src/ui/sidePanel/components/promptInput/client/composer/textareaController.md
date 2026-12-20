@@ -16,6 +16,7 @@ exports:
   - createTextareaController
 depends_on:
   - src/constants.ts
+  - src/ui/sidePanel/components/promptInput/localSlashCommands.ts
 type_depends_on:
   - src/stateStore/context/contextTypes.ts
   - src/ui/sidePanel/components/promptInput/client/state/composerState.ts
@@ -23,7 +24,7 @@ used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/promptInput/client.ts
   - src/ui/sidePanel/components/promptInput/client/composer/index.ts
-doc_hash: 55dc6dfc2d23
+doc_hash: 811e13edcf88
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts`
@@ -60,6 +61,7 @@ Manages prompt textarea auto-resizing (up to 160 px), Send (`↑`) vs. Stop (`�
 <!-- AUTO:DEPS:START -->
 - **Internal runtime dependencies:**
   - `src/constants.ts` — `UI_TEXT`
+  - `src/ui/sidePanel/components/promptInput/localSlashCommands.ts` — `parseLocalSlashCommand`
 - **Internal type-only dependencies:**
   - `src/stateStore/context/contextTypes.ts` — `InlineMentionSpan`
   - `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` — `ComposerState`, `VsCodeWebviewApi`

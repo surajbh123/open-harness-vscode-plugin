@@ -19,6 +19,7 @@ depends_on:
   - src/stateStore/bookmarkStore.ts
   - src/stateStore/context/index.ts
   - src/stateStore/conversationRuntimeRegistry.ts
+  - src/stateStore/conversationSearchIndex.ts
   - src/stateStore/lineStore.ts
   - src/stateStore/messageStore.ts
   - src/ui/sidePanel/bookmarksMessageHandler.ts
@@ -27,9 +28,11 @@ depends_on:
   - src/ui/sidePanel/components/harnessOutput/index.ts
   - src/ui/sidePanel/components/mermaid/index.ts
   - src/ui/sidePanel/components/promptInput/index.ts
+  - src/ui/sidePanel/components/promptInput/localSlashCommands.ts
   - src/ui/sidePanel/components/topBar/index.ts
   - src/ui/sidePanel/context/index.ts
   - src/ui/sidePanel/conversationMessageHandler.ts
+  - src/ui/sidePanel/conversationSearchService.ts
   - src/ui/sidePanel/harnessMessageHandler.ts
   - src/utils/logger/logger.ts
   - src/utils/security/secretRedactor.ts
@@ -41,7 +44,7 @@ used_by_count: 2
 used_by:
   - src/extension.ts
   - src/ui/sidePanel/index.ts
-doc_hash: 562de458b5b0
+doc_hash: 40dada305b58
 ---
 
 # `src/ui/sidePanel/sidePanelProvider.ts`
@@ -77,7 +80,7 @@ Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI insid
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `SidePanelHarnessServices` | interface | `src/ui/sidePanel/index.ts` |
-| `ZolariSidePanelProvider` | class (implements `vscode.WebviewViewProvider`) | `src/extension.ts`; `src/ui/sidePanel/index.ts` (`module`, `registerSidePanel()`) |
+| `ZolariSidePanelProvider` | class (implements `vscode.WebviewViewProvider`) | `src/extension.ts` (`module`, `showSearchConversationsQuickPick()`); `src/ui/sidePanel/index.ts` (`module`, `registerSidePanel()`) |
 | `.constructor` | `(9 params)` | *constructed via `ZolariSidePanelProvider`* |
 | `.flushPersistenceSync` | `() -> void` | `src/extension.ts` (`deactivate()`) |
 | `.dispose` | `() -> void` | _internal / unused_ |
@@ -97,6 +100,14 @@ Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI insid
 | `.updateTopBarConfig` | `(config: TopBarConfig) -> void` | _internal / unused_ |
 | `.updateBookmarksConfig` | `(config: BookmarksConfig) -> void` | _internal / unused_ |
 | `.setTopBarActiveItem` | `(actionId: string, bookmarksMode?: BookmarksViewMode) -> void` | _internal / unused_ |
+| `.isHistoryViewVisible` | `() -> boolean` | `src/extension.ts` (`showSearchConversationsQuickPick()`) |
+| `.switchConversation` | `(conversationId: string) -> Promise<void>` | `src/extension.ts` (`showSearchConversationsQuickPick()`) |
+| `.renameConversationInteractive` | `(conversationId?: string) -> Promise<void>` | `src/extension.ts` (`activate()`, `showSearchConversationsQuickPick()`) |
+| `.focusHistorySearch` | `(initialQuery?: string) -> void` | `src/extension.ts` (`showSearchConversationsQuickPick()`) |
+| `.getConversationSearchService` | `() -> ConversationSearchService \| undefined` | `src/extension.ts` (`showSearchConversationsQuickPick()`) |
+| `.getPendingDeleteConversationIds` | `() -> ReadonlySet<string>` | `src/extension.ts` (`runSearch()`) |
+| `.getActiveConversationId` | `() -> string \| undefined` | `src/extension.ts` (`runSearch()`) |
+| `.getLastSelectedHarnessId` | `() -> string \| undefined` | `src/extension.ts` (`runSearch()`) |
 | `.resolveWebviewView` | `(webviewView, _context, _token) -> void` | *implements `vscode.WebviewViewProvider`* |
 <!-- AUTO:REFS:END -->
 
@@ -107,6 +118,7 @@ Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI insid
   - `src/stateStore/bookmarkStore.ts` — `BookmarkStore`
   - `src/stateStore/context/index.ts` — `ContextReference`, `ContextStore`
   - `src/stateStore/conversationRuntimeRegistry.ts` — `ConversationRuntimeRegistry`
+  - `src/stateStore/conversationSearchIndex.ts` — `ConversationSearchIndex`
   - `src/stateStore/lineStore.ts` — `LineStore`, `SelectedLineChunk`
   - `src/stateStore/messageStore.ts` — `MessageStore`
   - `src/ui/sidePanel/bookmarksMessageHandler.ts` — `handleBookmarksWebviewMessage`
@@ -115,14 +127,16 @@ Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI insid
   - `src/ui/sidePanel/components/harnessOutput/index.ts` — `getHarnessOutputStyles`
   - `src/ui/sidePanel/components/mermaid/index.ts` — `getMermaidScript`, `getMermaidStyles`
   - `src/ui/sidePanel/components/promptInput/index.ts` — `DEFAULT_PROMPT_INPUT_CONFIG`, `ExtensionToWebviewMessage`, `getPromptInputMarkup`, `getPromptInputScript`, `getPromptInputStyles`, `PromptInputConfig`, `WebviewToExtensionMessage`
+  - `src/ui/sidePanel/components/promptInput/localSlashCommands.ts` — `parseLocalSlashCommand`, `stripEscapedDoubleSlash`
   - `src/ui/sidePanel/components/topBar/index.ts` — `DEFAULT_TOP_BAR_CONFIG`, `getTopBarMarkup`, `getTopBarScript`, `getTopBarStyles`, `TopBarConfig`, `TopBarExtensionToWebviewMessage`, `TopBarWebviewToExtensionMessage`
   - `src/ui/sidePanel/context/index.ts` — `handleContextWebviewMessage`, `openFileInEditor`, `openSelectionInEditor`, `toWorkspaceRelativePath`, `WorkspaceIndex`
   - `src/ui/sidePanel/conversationMessageHandler.ts` — `ConversationMessageHandler`
+  - `src/ui/sidePanel/conversationSearchService.ts` — `ConversationSearchService`
   - `src/ui/sidePanel/harnessMessageHandler.ts` — `HarnessMessageHandler`
   - `src/utils/logger/logger.ts` — `logger`
   - `src/utils/security/secretRedactor.ts` — `redactPayload`
 - **Internal type-only dependencies:**
-  - `src/harness/index.ts` — `HarnessRegistry`, `HarnessSessionManager`
+  - `src/harness/index.ts` — `HarnessId`, `HarnessRegistry`, `HarnessSessionManager`
   - `src/stateStore/conversationStore.ts` — `ConversationStore`
   - `src/stateStore/storage/index.ts` — `WorkspaceStorageService`
 - **External packages:** `crypto`, `vscode`

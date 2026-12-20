@@ -1,4 +1,10 @@
 import { UI_TEXT } from '../../../../../constants';
+import type { ConversationSearchHit } from '../../../../../stateStore/conversationSearchTypes';
+import {
+	MAX_CONVERSATION_TITLE_LENGTH,
+	validateConversationTitle,
+} from '../../../../../stateStore/conversationTitle';
+import { appendHighlightedText } from '../../shared/client/highlightText';
 import type { ConversationSummaryView } from '../config';
 import { CONVERSATION_HISTORY_ICONS } from '../icons';
 import {
@@ -11,10 +17,13 @@ import {
 export interface HistoryRendererCallbacks {
 	onSelectConversation: (conversationId: string) => void;
 	onTogglePin: (conversationId: string, pinned: boolean) => void;
-	onRequestRename: (conversationId: string) => void;
+	onStartInlineRename: (conversationId: string) => void;
+	onCommitInlineRename: (conversationId: string, newTitle: string) => void;
+	onCancelInlineRename: (conversationId: string, restoreFocus: boolean) => void;
 	onDeleteConversation: (conversationId: string, force: boolean) => void;
 	onRequestConfirmDelete: (conversationId: string | null) => void;
 	onUndoDelete: (conversationId: string) => void;
+	onClearSearch: () => void;
 }
 
 /** Returns `true` when a thread is actively streaming or blocked on a user interaction. */
@@ -53,16 +62,139 @@ function buildMetaText(conv: ConversationSummaryView): string {
 	return parts.join(' · ');
 }
 
+/** Converts a {@link ConversationSearchHit} into a renderable {@link ConversationSummaryView} enriched with live status. */
+function hitToSummaryView(
+	hit: ConversationSearchHit,
+	liveById: ReadonlyMap<string, ConversationSummaryView>
+): ConversationSummaryView {
+	const live = liveById.get(hit.conversationId);
+	return {
+		id: hit.conversationId,
+		title: live?.title ?? hit.title,
+		titleSource: live?.titleSource ?? hit.titleSource,
+		createdAt: hit.createdAt,
+		updatedAt: live?.updatedAt ?? hit.updatedAt,
+		messageCount: live?.messageCount ?? hit.messageCount,
+		lastMessagePreview: live?.lastMessagePreview ?? hit.previewText,
+		harnessId: live?.harnessId ?? hit.harnessId,
+		harnessDisplayName: live?.harnessDisplayName ?? hit.harnessDisplayName,
+		modelId: live?.modelId ?? hit.modelId,
+		pinned: live?.pinned ?? hit.pinned,
+		archived: live?.archived ?? hit.archived,
+		isActive: live?.isActive ?? hit.isActive,
+		activityStatus: live?.activityStatus ?? 'idle',
+		pendingApprovalCount: live?.pendingApprovalCount ?? 0,
+		pendingQuestionCount: live?.pendingQuestionCount ?? 0,
+		unreadCompletion: live?.unreadCompletion ?? false,
+	};
+}
+
+/** Builds an inline `<input>` editor inside a History row for zero-modal renaming. */
+function buildInlineRenameBox(
+	conv: ConversationSummaryView,
+	callbacks: HistoryRendererCallbacks
+): HTMLDivElement {
+	const wrap = document.createElement('div');
+	wrap.className = 'hk-inline-rename-wrap';
+
+	const input = document.createElement('input');
+	input.type = 'text';
+	input.className = 'hk-inline-rename-input';
+	input.maxLength = MAX_CONVERSATION_TITLE_LENGTH;
+	input.value = conv.title;
+	input.setAttribute('aria-label', `Rename ${conv.title}`);
+
+	const errorEl = document.createElement('div');
+	errorEl.className = 'hk-inline-rename-error is-hidden';
+	errorEl.setAttribute('role', 'alert');
+
+	let settled = false;
+
+	const commit = (fromBlur: boolean): void => {
+		if (settled) {
+			return;
+		}
+		const validationError = validateConversationTitle(input.value);
+		if (validationError) {
+			if (fromBlur) {
+				settled = true;
+				callbacks.onCancelInlineRename(conv.id, false);
+				return;
+			}
+			errorEl.textContent = validationError;
+			errorEl.classList.remove('is-hidden');
+			input.focus();
+			return;
+		}
+		settled = true;
+		const trimmed = input.value.trim();
+		if (trimmed === conv.title) {
+			callbacks.onCancelInlineRename(conv.id, !fromBlur);
+			return;
+		}
+		callbacks.onCommitInlineRename(conv.id, input.value);
+	};
+
+	const cancel = (restoreFocus: boolean): void => {
+		if (settled) {
+			return;
+		}
+		settled = true;
+		callbacks.onCancelInlineRename(conv.id, restoreFocus);
+	};
+
+	input.addEventListener('input', () => {
+		if (!errorEl.classList.contains('is-hidden')) {
+			const err = validateConversationTitle(input.value);
+			if (!err) {
+				errorEl.classList.add('is-hidden');
+				errorEl.textContent = '';
+			}
+		}
+	});
+
+	input.addEventListener('keydown', (event: KeyboardEvent) => {
+		event.stopPropagation();
+		if (event.key === 'Enter') {
+			event.preventDefault();
+			commit(false);
+		} else if (event.key === 'Escape') {
+			event.preventDefault();
+			cancel(true);
+		}
+	});
+
+	input.addEventListener('blur', () => {
+		commit(true);
+	});
+
+	wrap.appendChild(input);
+	wrap.appendChild(errorEl);
+
+	queueMicrotask(() => {
+		input.focus();
+		input.select();
+	});
+
+	return wrap;
+}
+
 /** Builds an accessible WAI-ARIA `role="listitem"` card with a primary row button and sibling action controls. */
 function buildConversationRow(
 	conv: ConversationSummaryView,
 	state: ConversationHistoryState,
-	callbacks: HistoryRendererCallbacks
+	callbacks: HistoryRendererCallbacks,
+	searchHit?: ConversationSearchHit
 ): HTMLDivElement {
 	const row = document.createElement('div');
 	row.className = 'hk-history-row' + (conv.isActive ? ' is-active' : '');
 	row.setAttribute('role', 'listitem');
 	row.dataset.conversationId = conv.id;
+
+	if (state.renamingConversationId === conv.id) {
+		row.appendChild(buildInlineRenameBox(conv, callbacks));
+		return row;
+	}
 
 	const mainBtn = document.createElement('button');
 	mainBtn.type = 'button';
@@ -71,6 +203,11 @@ function buildConversationRow(
 	mainBtn.title = conv.title;
 	mainBtn.addEventListener('click', () => {
 		callbacks.onSelectConversation(conv.id);
+	});
+	mainBtn.addEventListener('dblclick', (event) => {
+		event.preventDefault();
+		event.stopPropagation();
+		callbacks.onStartInlineRename(conv.id);
 	});
 
 	const topLine = document.createElement('div');
@@ -113,7 +250,11 @@ function buildConversationRow(
 
 	const titleEl = document.createElement('span');
 	titleEl.className = 'hk-history-row-title';
-	titleEl.textContent = conv.title;
+	if (searchHit && searchHit.titleHighlights.length > 0 && searchHit.title === conv.title) {
+		appendHighlightedText(titleEl, conv.title, searchHit.titleHighlights);
+	} else {
+		titleEl.textContent = conv.title;
+	}
 	topLine.appendChild(titleEl);
 
 	const timeEl = document.createElement('span');
@@ -127,6 +268,34 @@ function buildConversationRow(
 
 	mainBtn.appendChild(topLine);
 	mainBtn.appendChild(bottomLine);
+
+	// Matched message snippet or referenced file badge when rendering search results.
+	if (searchHit?.matchedSnippet) {
+		const snippetEl = document.createElement('div');
+		snippetEl.className = 'hk-history-row-snippet';
+		const roleSpan = document.createElement('span');
+		roleSpan.className = 'hk-history-row-snippet-role';
+		roleSpan.textContent =
+			searchHit.matchedSnippet.role === 'user'
+				? 'You:'
+				: `${conv.harnessDisplayName ?? 'Assistant'}:`;
+		snippetEl.appendChild(roleSpan);
+		appendHighlightedText(
+			snippetEl,
+			searchHit.matchedSnippet.text,
+			searchHit.matchedSnippet.highlights
+		);
+		mainBtn.appendChild(snippetEl);
+	}
+
+	if (searchHit?.matchedFile) {
+		const fileBadge = document.createElement('span');
+		fileBadge.className = 'hk-history-row-file-badge';
+		fileBadge.textContent = searchHit.matchedFile;
+		fileBadge.title = searchHit.matchedFile;
+		mainBtn.appendChild(fileBadge);
+	}
+
 	row.appendChild(mainBtn);
 
 	// Sibling action buttons (WAI-ARIA compliant — never nested inside mainBtn).
@@ -163,12 +332,12 @@ function buildConversationRow(
 		renameBtn.type = 'button';
 		renameBtn.className = 'hk-history-row-action-btn';
 		renameBtn.dataset.action = 'rename';
-		renameBtn.title = UI_TEXT.HISTORY_RENAME_TOOLTIP;
+		renameBtn.title = `${UI_TEXT.HISTORY_RENAME_TOOLTIP} (F2)`;
 		renameBtn.setAttribute('aria-label', `${UI_TEXT.HISTORY_RENAME_TOOLTIP} ${conv.title}`);
 		renameBtn.innerHTML = CONVERSATION_HISTORY_ICONS.edit;
 		renameBtn.addEventListener('click', (event) => {
 			event.stopPropagation();
-			callbacks.onRequestRename(conv.id);
+			callbacks.onStartInlineRename(conv.id);
 		});
 
 		const pinBtn = document.createElement('button');
@@ -209,11 +378,13 @@ function buildConversationRow(
 	return row;
 }
 
-/** Renders the attention banner, grouped conversation list, empty state, and undo toast. */
+/** Renders the attention banner, search or grouped conversation list, empty state, and undo toast. */
 export function renderConversationHistory(
 	elements: {
 		countBadgeEl: HTMLElement | null;
 		pinnedFilterBtn: HTMLButtonElement | null;
+		searchClearBtn: HTMLButtonElement | null;
+		searchLiveCountEl: HTMLElement | null;
 		attentionBannerEl: HTMLElement | null;
 		listContainerEl: HTMLElement | null;
 		emptyStateEl: HTMLElement | null;
@@ -223,11 +394,16 @@ export function renderConversationHistory(
 	callbacks: HistoryRendererCallbacks
 ): void {
 	if (elements.countBadgeEl) {
-		elements.countBadgeEl.textContent = String(state.conversations.length);
+		elements.countBadgeEl.textContent = state.isSearchActive
+			? String(state.searchTotalMatches)
+			: String(state.conversations.length);
 	}
 	if (elements.pinnedFilterBtn) {
 		elements.pinnedFilterBtn.classList.toggle('is-active', state.pinnedOnly);
 		elements.pinnedFilterBtn.setAttribute('aria-pressed', state.pinnedOnly ? 'true' : 'false');
+	}
+	if (elements.searchClearBtn) {
+		elements.searchClearBtn.classList.toggle('is-hidden', state.searchQuery.length === 0);
 	}
 
 	// Render attention banner when background threads need approval or user input.
@@ -267,41 +443,100 @@ export function renderConversationHistory(
 		}
 	}
 
-	// Render grouped conversation cards.
+	// Render either ranked search results or time-bucketed conversation cards.
 	if (elements.listContainerEl) {
-		const groups = groupConversations(state.conversations, state.pinnedOnly);
 		const fragment = document.createDocumentFragment();
+		let isEmpty = false;
 
-		for (const group of groups) {
-			const section = document.createElement('div');
-			section.className = 'hk-history-group';
+		if (state.isSearchActive) {
+			const liveById = new Map(state.conversations.map((c) => [c.id, c]));
+			const hits = state.searchHits;
+			isEmpty = hits.length === 0;
 
-			const label = document.createElement('div');
-			label.className = 'hk-history-group-label';
-			label.textContent = group.label;
-			section.appendChild(label);
-
-			const listEl = document.createElement('div');
-			listEl.className = 'hk-history-group-list';
-			listEl.setAttribute('role', 'list');
-			listEl.setAttribute('aria-label', group.label);
-
-			for (const conv of group.items) {
-				listEl.appendChild(buildConversationRow(conv, state, callbacks));
+			if (elements.searchLiveCountEl) {
+				elements.searchLiveCountEl.textContent =
+					state.searchTotalMatches === 1
+						? '1 conversation found'
+						: `${state.searchTotalMatches} conversations found`;
 			}
 
-			section.appendChild(listEl);
-			fragment.appendChild(section);
+			if (hits.length > 0) {
+				const section = document.createElement('div');
+				section.className = 'hk-history-group';
+
+				const label = document.createElement('div');
+				label.className = 'hk-history-group-label';
+				label.textContent =
+					state.searchTotalMatches > hits.length
+						? `Showing ${hits.length} of ${state.searchTotalMatches} matches`
+						: `${state.searchTotalMatches} ${state.searchTotalMatches === 1 ? 'match' : 'matches'}`;
+				section.appendChild(label);
+
+				const listEl = document.createElement('div');
+				listEl.className = 'hk-history-group-list';
+				listEl.setAttribute('role', 'list');
+				listEl.setAttribute('aria-label', 'Search results');
+
+				for (const hit of hits) {
+					const conv = hitToSummaryView(hit, liveById);
+					listEl.appendChild(buildConversationRow(conv, state, callbacks, hit));
+				}
+
+				section.appendChild(listEl);
+				fragment.appendChild(section);
+			}
+		} else {
+			if (elements.searchLiveCountEl) {
+				elements.searchLiveCountEl.textContent = '';
+			}
+			const groups = groupConversations(state.conversations, state.pinnedOnly);
+			isEmpty = groups.length === 0;
+
+			for (const group of groups) {
+				const section = document.createElement('div');
+				section.className = 'hk-history-group';
+
+				const label = document.createElement('div');
+				label.className = 'hk-history-group-label';
+				label.textContent = group.label;
+				section.appendChild(label);
+
+				const listEl = document.createElement('div');
+				listEl.className = 'hk-history-group-list';
+				listEl.setAttribute('role', 'list');
+				listEl.setAttribute('aria-label', group.label);
+
+				for (const conv of group.items) {
+					listEl.appendChild(buildConversationRow(conv, state, callbacks));
+				}
+
+				section.appendChild(listEl);
+				fragment.appendChild(section);
+			}
 		}
 
 		elements.listContainerEl.replaceChildren(fragment);
 
 		if (elements.emptyStateEl) {
-			const isEmpty = groups.length === 0;
 			elements.emptyStateEl.classList.toggle('is-hidden', !isEmpty);
-			elements.emptyStateEl.textContent = state.pinnedOnly
-				? state.config.emptyPinnedText
-				: state.config.emptyText;
+			elements.emptyStateEl.replaceChildren();
+			if (isEmpty) {
+				if (state.isSearchActive) {
+					const msg = document.createElement('div');
+					msg.textContent = `No conversations match "${state.searchQuery.trim()}".`;
+					const clearBtn = document.createElement('button');
+					clearBtn.type = 'button';
+					clearBtn.className = 'hk-history-clear-search-btn';
+					clearBtn.textContent = state.config.searchClearLabel;
+					clearBtn.addEventListener('click', () => callbacks.onClearSearch());
+					elements.emptyStateEl.appendChild(msg);
+					elements.emptyStateEl.appendChild(clearBtn);
+				} else {
+					elements.emptyStateEl.textContent = state.pinnedOnly
+						? state.config.emptyPinnedText
+						: state.config.emptyText;
+				}
+			}
 		}
 	}
 

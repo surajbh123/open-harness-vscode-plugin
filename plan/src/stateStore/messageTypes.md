@@ -32,7 +32,7 @@ depends_on: []
 type_depends_on:
   - src/stateStore/context/contextTypes.ts
   - src/stateStore/lineStore.ts
-used_by_count: 23
+used_by_count: 25
 used_by:
   - src/harness/adapters/acpHarnessAdapter.ts
   - src/harness/adapters/gooseStreamJsonAdapter.ts
@@ -43,7 +43,7 @@ used_by:
   - src/harness/harnessSessionManager.ts
   - src/harness/harnessTypes.ts
   - src/stateStore/conversationRuntimeRegistry.ts
-  - src/stateStore/conversationSerializer.ts
+  - src/stateStore/conversationSearchIndex.ts
 doc_hash: 0f69dce9b43e
 ---
 
@@ -69,7 +69,7 @@ Defines the shared, browser-safe TypeScript interfaces and union types (`ChatMes
 | `ToolCallRecord` | interface | `src/harness/arenaRunner.ts`, `src/harness/harnessSessionManager.ts`, `src/stateStore/conversationSerializer.ts`, `src/stateStore/messageStore.ts` |
 | `PlanStepRecord` | interface | `src/harness/conversationHistoryTransfer.ts`, `src/harness/harnessTypes.ts`, `src/stateStore/conversationSerializer.ts` |
 | `MessageUsageRecord` | interface | `src/harness/arenaRunner.ts`, `src/harness/harnessTypes.ts`, `src/stateStore/conversationSerializer.ts`, `src/stateStore/messageStore.ts`, `src/ui/sidePanel/components/harnessOutput/client/responseFooterComponent.ts`, `src/ui/sidePanel/components/harnessOutput/client/responseMetricsComponent.ts`, `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts` |
-| `ChatMessage` | interface | `src/harness/conversationHistoryTransfer.ts`, `src/harness/crossHarnessHandoff.ts`, `src/stateStore/conversationSerializer.ts`, `src/stateStore/conversationStore.ts`, `src/stateStore/messageStore.ts`, `src/stateStore/storage/storageTypes.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
+| `ChatMessage` | interface | `src/harness/conversationHistoryTransfer.ts`, `src/harness/crossHarnessHandoff.ts`, `src/stateStore/conversationSearchIndex.ts`, `src/stateStore/conversationSerializer.ts`, `src/stateStore/conversationStore.ts`, `src/stateStore/messageStore.ts`, `src/stateStore/storage/storageTypes.ts`, `src/ui/sidePanel/conversationSearchService.ts`, *(+1 more)* |
 | `UserMessage` | type | `src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/messages/inlineRefsRenderer.ts`, `src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts`, `src/ui/sidePanel/components/promptInput/config.ts` |
 | `AddMessageContextOptions` | interface | `src/stateStore/messageStore.ts` |
 | `AssistantPlaceholderMeta` | interface | `src/stateStore/messageStore.ts` |

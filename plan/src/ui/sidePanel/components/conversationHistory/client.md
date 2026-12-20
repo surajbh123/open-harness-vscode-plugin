@@ -19,7 +19,7 @@ depends_on:
   - src/ui/sidePanel/components/shared/client/webviewState.ts
 used_by_count: 0
 used_by: []
-doc_hash: d205624049e5
+doc_hash: f71c5d6e82b7
 ---
 
 # `src/ui/sidePanel/components/conversationHistory/client.ts`

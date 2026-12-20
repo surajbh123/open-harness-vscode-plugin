@@ -46,6 +46,7 @@ declare global {
 	const threadRenameBtn = document.getElementById('chat-thread-rename-btn') as HTMLButtonElement | null;
 	const messageList = document.getElementById('message-list');
 	const emptyState = document.getElementById('empty-state');
+	const localCommandFeedbackEl = document.getElementById('local-command-feedback');
 	const mentionPickerEl = document.getElementById('mention-picker');
 	const slashPickerEl = document.getElementById('slash-picker');
 	const optionDropdownEl = document.getElementById('option-dropdown');
@@ -93,6 +94,27 @@ declare global {
 				isPinnedToBottom: true,
 			});
 		}
+	}
+
+	let feedbackTimer: ReturnType<typeof setTimeout> | undefined;
+
+	/** Displays a transient floating status toast above the composer without stealing focus or flow space. */
+	function showLocalCommandFeedback(
+		level: 'info' | 'warning' | 'error',
+		text: string
+	): void {
+		if (!localCommandFeedbackEl) {
+			return;
+		}
+		if (feedbackTimer !== undefined) {
+			clearTimeout(feedbackTimer);
+		}
+		localCommandFeedbackEl.textContent = text;
+		localCommandFeedbackEl.className = `hk-local-command-feedback hk-local-command-feedback--${level}`;
+		feedbackTimer = setTimeout(() => {
+			feedbackTimer = undefined;
+			localCommandFeedbackEl.classList.add('is-hidden');
+		}, 2500);
 	}
 
 	const syncContextViews = (): void => {
@@ -554,6 +576,10 @@ declare global {
 				);
 				threadStreamingDotEl?.classList.add('is-hidden');
 				textareaControllerRef?.updateSendButtonState();
+				break;
+			}
+			case 'localCommandFeedback': {
+				showLocalCommandFeedback(data.level, data.text);
 				break;
 			}
 			default:

@@ -36,7 +36,7 @@ type_depends_on:
   - src/stateStore/context/contextTypes.ts
   - src/stateStore/lineStore.ts
   - src/stateStore/messageTypes.ts
-used_by_count: 18
+used_by_count: 19
 used_by:
   - src/stateStore/conversationRuntimeRegistry.ts
   - src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts
@@ -48,7 +48,7 @@ used_by:
   - src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts
   - src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/slashPicker/slashPickerController.ts
-doc_hash: 9b39a9a578e5
+doc_hash: 5a4c444e6fbf
 ---
 
 # `src/ui/sidePanel/components/promptInput/config.ts`

@@ -1,5 +1,6 @@
 import { UI_TEXT } from '../../../../../../constants';
 import type { InlineMentionSpan } from '../../../../../../stateStore/context/contextTypes';
+import { parseLocalSlashCommand } from '../../localSlashCommands';
 import type { ComposerState, VsCodeWebviewApi } from '../state/composerState';
 
 /** Hooks provided by the mention picker so textarea events coordinate cleanly with autocomplete. */
@@ -48,6 +49,16 @@ export function createTextareaController(
 	function updateSendButtonState(): void {
 		const isRunning = Boolean(state.harness.activeTurn);
 		const hasText = promptInput.value.trim().length > 0;
+		const parsedLocal = hasText ? parseLocalSlashCommand(promptInput.value) : null;
+
+		if (parsedLocal?.command.allowDuringActiveTurn) {
+			sendButton.classList.remove('is-stop');
+			sendButton.innerHTML = state.icons['arrow-up'] || '↑';
+			sendButton.title = `Run /${parsedLocal.command.name} command`;
+			sendButton.setAttribute('aria-label', `Run /${parsedLocal.command.name} command`);
+			sendButton.disabled = false;
+			return;
+		}
 
 		if (isRunning && !hasText) {
 			sendButton.disabled = false;
@@ -88,6 +99,29 @@ export function createTextareaController(
 	function submitPrompt(): void {
 		const isRunning = Boolean(state.harness.activeTurn);
 		const rawText = promptInput.value;
+
+		// Intercept built-in Zolari local slash commands (e.g. `/rename`) BEFORE turn gating
+		// and BEFORE `hk-prompt-message-sent` so Bookmarks Split Mode and active streams stay intact.
+		const parsedLocal = parseLocalSlashCommand(rawText);
+		if (parsedLocal && (!isRunning || parsedLocal.command.allowDuringActiveTurn)) {
+			mentionHooks.closePicker();
+			slashHooks?.closePicker();
+			dropdownHooks?.closeDropdown();
+			vscode.postMessage({
+				type: 'executeLocalSlashCommand',
+				conversationId: state.activeConversationId ?? undefined,
+				command: parsedLocal.command.name,
+				args: parsedLocal.args,
+			});
+			promptInput.value = '';
+			state.lastTextareaValue = '';
+			state.trackedMentions = [];
+			autoResize();
+			updateSendButtonState();
+			promptInput.focus();
+			return;
+		}
+
 		if (isRunning) {
 			if (!rawText.trim()) {
 				cancelActiveTurn();

@@ -4,8 +4,15 @@ import type { HarnessId, HarnessRegistry, HarnessSessionManager } from '../../ha
 import type { ConversationRuntimeRegistry } from '../../stateStore/conversationRuntimeRegistry';
 import { isSubstantiveMessage } from '../../stateStore/conversationSerializer';
 import type { ConversationStore } from '../../stateStore/conversationStore';
+import {
+	escapeQuickPickCodicons,
+	MAX_CONVERSATION_TITLE_LENGTH,
+	sanitizeConversationTitle,
+	validateConversationTitle,
+} from '../../stateStore/conversationTitle';
 import type { ConversationThreadMetadataV2 } from '../../stateStore/storage';
 import { logger } from '../../utils/logger/logger';
+import type { ConversationSearchService } from './conversationSearchService';
 import type {
 	BackgroundConversationSummary,
 	ConversationHistoryExtensionToWebviewMessage,
@@ -20,7 +27,6 @@ import type {
 import type { HarnessMessageHandler } from './harnessMessageHandler';
 
 const SOFT_DELETE_UNDO_MS = 5_000;
-const MAX_TITLE_LENGTH = 120;
 
 type OutboundConversationMessage =
 	| ConversationHistoryExtensionToWebviewMessage
@@ -34,6 +40,7 @@ export interface ConversationMessageHandlerDeps {
 	harnessRegistry: HarnessRegistry;
 	harnessSessionManager: HarnessSessionManager;
 	harnessMessageHandler: HarnessMessageHandler;
+	searchService?: ConversationSearchService;
 	postToWebview: (message: OutboundConversationMessage) => void;
 	/** Switches the side panel back to Chat view (optionally preserving Bookmarks Split Mode). */
 	ensureChatVisible: (preserveBookmarksSplit?: boolean) => void;
@@ -64,6 +71,19 @@ export class ConversationMessageHandler implements vscode.Disposable {
 		switch (message.type) {
 			case 'listConversations': {
 				void this.syncConversationList(message.includeArchived === true);
+				return true;
+			}
+			case 'searchConversations': {
+				if (
+					typeof message.requestId === 'number' &&
+					typeof message.query === 'string'
+				) {
+					void this.handleSearchConversations(
+						message.requestId,
+						message.query,
+						message.filters
+					);
+				}
 				return true;
 			}
 			case 'createConversation': {
@@ -267,37 +287,150 @@ export class ConversationMessageHandler implements vscode.Disposable {
 		await this.syncConversationList();
 	}
 
-	/** Opens a VS Code input box to rename the target or active conversation. */
-	public async handleRequestRenameConversation(conversationId?: string): Promise<void> {
+	/** Returns the set of conversation IDs currently inside their 5-second soft-delete Undo window. */
+	public getPendingDeleteIds(): ReadonlySet<string> {
+		return new Set(this.pendingDeletes.keys());
+	}
+
+	/** Executes a ranked conversation search and posts `conversationSearchResults` to the webview. */
+	public async handleSearchConversations(
+		requestId: number,
+		query: string,
+		filters?: import('../../stateStore/conversationSearchTypes').ConversationSearchFilters
+	): Promise<void> {
+		if (!this.deps.searchService) {
+			return;
+		}
 		await this.deps.conversationStore.initialize();
-		const targetId =
+		const activeId =
+			this.deps.harnessMessageHandler.getActiveConversationId() ??
+			this.deps.conversationStore.getActiveThreadId();
+		const activeHarnessId = this.deps.harnessMessageHandler.getLastSelectedHarnessId();
+		const response = await this.deps.searchService.search(query, filters, {
+			activeConversationId: activeId,
+			activeHarnessId,
+			excludedConversationIds: new Set(this.pendingDeletes.keys()),
+		});
+		this.deps.postToWebview({
+			type: 'conversationSearchResults',
+			requestId,
+			query: response.query,
+			hits: response.hits,
+			totalMatches: response.totalMatches,
+		});
+	}
+
+	/** Executes a built-in Zolari local slash command (e.g. `/rename [new title]`). */
+	public async handleExecuteLocalSlashCommand(
+		command: string,
+		args: string,
+		conversationId?: string
+	): Promise<void> {
+		if (command !== 'rename') {
+			return;
+		}
+		await this.deps.conversationStore.initialize();
+		let targetId =
 			conversationId ??
 			this.deps.harnessMessageHandler.getActiveConversationId() ??
 			this.deps.conversationStore.getActiveThreadId();
+
 		if (!targetId || this.pendingDeletes.has(targetId)) {
+			const created = await this.deps.conversationStore.getOrCreateActiveThread(
+				this.deps.harnessMessageHandler.getLastSelectedHarnessId()
+			);
+			targetId = created.id;
+		}
+
+		const trimmedArgs = args.trim();
+		if (!trimmedArgs) {
+			await this.handleRequestRenameConversation(targetId, true);
 			return;
 		}
+
+		const sanitized = sanitizeConversationTitle(trimmedArgs);
+		if (!sanitized) {
+			this.deps.postToWebview({
+				type: 'localCommandFeedback',
+				conversationId: targetId,
+				level: 'warning',
+				text: 'Conversation title cannot be empty.',
+			});
+			return;
+		}
+
+		await this.handleRenameConversation(targetId, trimmedArgs, true);
+	}
+
+	/**
+	 * Opens a VS Code input box to rename the target or active conversation.
+	 * When no active conversation exists (e.g. Command Palette on a fresh workspace),
+	 * prompts the user to pick a conversation first.
+	 */
+	public async handleRequestRenameConversation(
+		conversationId?: string,
+		emitFeedback = false
+	): Promise<void> {
+		await this.deps.conversationStore.initialize();
+		let targetId =
+			conversationId ??
+			this.deps.harnessMessageHandler.getActiveConversationId() ??
+			this.deps.conversationStore.getActiveThreadId();
+
+		if (!targetId || this.pendingDeletes.has(targetId)) {
+			const available = this.deps.conversationStore
+				.listThreadMetadata({ includeArchived: false })
+				.filter((m) => !this.pendingDeletes.has(m.id));
+			if (available.length === 0) {
+				void vscode.window.showInformationMessage(
+					'No Zolari conversations to rename yet.'
+				);
+				return;
+			}
+			const picked = await vscode.window.showQuickPick(
+				available.map((m) => ({
+					label: escapeQuickPickCodicons(m.title),
+					description: `${m.messageCount} ${m.messageCount === 1 ? 'msg' : 'msgs'}`,
+					conversationId: m.id,
+				})),
+				{
+					title: 'Rename Zolari Conversation',
+					placeHolder: 'Select a conversation to rename',
+				}
+			);
+			if (!picked) {
+				return;
+			}
+			targetId = picked.conversationId;
+		}
+
 		const meta = this.deps.conversationStore.getThreadMetadata(targetId);
 		if (!meta) {
 			return;
 		}
 		const nextTitle = await vscode.window.showInputBox({
-			title: 'Rename Conversation',
+			title: 'Rename Zolari Conversation',
 			prompt: 'Enter a new title for this conversation',
 			value: meta.title,
-			validateInput: (val) => (val.trim().length === 0 ? 'Title cannot be empty.' : undefined),
+			valueSelection: [0, meta.title.length],
+			ignoreFocusOut: false,
+			validateInput: (val) => validateConversationTitle(val),
 		});
 		if (nextTitle === undefined) {
 			return;
 		}
-		await this.handleRenameConversation(targetId, nextTitle);
+		await this.handleRenameConversation(targetId, nextTitle, emitFeedback);
 	}
 
 	/** Applies a manual rename to a conversation thread and syncs History + TopBar. */
 	public async handleRenameConversation(
 		conversationId: string | undefined,
-		rawTitle: string
+		rawTitle: string,
+		emitFeedback = false
 	): Promise<void> {
+		if (typeof rawTitle !== 'string') {
+			return;
+		}
 		await this.deps.conversationStore.initialize();
 		const targetId =
 			conversationId ??
@@ -306,14 +439,19 @@ export class ConversationMessageHandler implements vscode.Disposable {
 		if (!targetId || this.pendingDeletes.has(targetId)) {
 			return;
 		}
-		const sanitized = rawTitle.replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE_LENGTH);
+		const sanitized = sanitizeConversationTitle(rawTitle);
 		if (!sanitized) {
+			if (emitFeedback) {
+				this.deps.postToWebview({
+					type: 'localCommandFeedback',
+					conversationId: targetId,
+					level: 'warning',
+					text: 'Conversation title cannot be empty.',
+				});
+			}
 			return;
 		}
-		const updated = await this.deps.conversationStore.updateThreadMetadata(targetId, {
-			title: sanitized,
-			titleSource: 'manual',
-		});
+		const updated = await this.deps.conversationStore.renameThread(targetId, sanitized);
 		if (!updated) {
 			return;
 		}
@@ -325,6 +463,18 @@ export class ConversationMessageHandler implements vscode.Disposable {
 			titleSource: updated.titleSource,
 			isActive,
 		});
+		if (emitFeedback) {
+			const wasTruncated =
+				Array.from(rawTitle.trim()).length > MAX_CONVERSATION_TITLE_LENGTH;
+			this.deps.postToWebview({
+				type: 'localCommandFeedback',
+				conversationId: targetId,
+				level: 'info',
+				text: wasTruncated
+					? `Renamed to "${updated.title}" (trimmed to ${MAX_CONVERSATION_TITLE_LENGTH} chars)`
+					: `Renamed to "${updated.title}"`,
+			});
+		}
 		await this.syncConversationList();
 	}
 

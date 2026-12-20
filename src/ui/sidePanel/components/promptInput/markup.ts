@@ -79,6 +79,7 @@ export function getPromptInputMarkup(
 			<div id="empty-state" class="hk-empty-state">${escapeHtml(UI_TEXT.EMPTY_MESSAGES)}</div>
 		</main>
 		<section class="hk-composer-wrapper">
+			<div id="local-command-feedback" class="hk-local-command-feedback is-hidden" role="status" aria-live="polite"></div>
 			<div id="mention-picker" class="hk-mention-picker is-hidden" role="listbox" aria-label="Context suggestions"></div>
 			<div id="slash-picker" class="hk-mention-picker hk-slash-picker is-hidden" role="listbox" aria-label="Slash commands"></div>
 			<div id="option-dropdown" class="hk-option-dropdown is-hidden" role="listbox" aria-label="Option choices"></div>

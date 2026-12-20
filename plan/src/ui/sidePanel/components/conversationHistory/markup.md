@@ -18,7 +18,7 @@ used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/conversationHistory/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: 15842390dff2
+doc_hash: 636e08f50109
 ---
 
 # `src/ui/sidePanel/components/conversationHistory/markup.ts`

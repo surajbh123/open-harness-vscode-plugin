@@ -33,6 +33,8 @@ export const COMMANDS = {
 	ADD_SELECTION_TO_BOOKMARKS: 'Zolari.addSelectionToBookmarks',
 	OPEN_WINDOW: 'Zolari.openWindow',
 	NEW_CONVERSATION: 'Zolari.newConversation',
+	SEARCH_CONVERSATIONS: 'Zolari.searchConversations',
+	RENAME_CONVERSATION: 'Zolari.renameConversation',
 	CLOSE_AUXILIARY_BAR: 'workbench.action.closeAuxiliaryBar',
 	HARNESS_LOGIN: 'zolari.harness.login',
 	HARNESS_RESTART: 'zolari.harness.restart',
@@ -228,6 +230,12 @@ export const UI_TEXT = {
 	HISTORY_DELETE_TOOLTIP: 'Delete conversation',
 	HISTORY_CONFIRM_STOP_DELETE: 'Stop & Delete?',
 	HISTORY_UNDO: 'Undo',
+	HISTORY_SEARCH_PLACEHOLDER: 'Search title, messages, harness, or files...',
+	HISTORY_SEARCH_EMPTY: 'No conversations match your search.',
+	HISTORY_SEARCH_CLEAR: 'Clear search',
+	SLASH_SECTION_ZOLARI: 'ZOLARI COMMANDS',
+	SLASH_SECTION_HARNESS: 'HARNESS COMMANDS',
+	SLASH_FOOTER_RENAME_HINT: '↵ again on bare /rename to open input box',
 } as const;
 
 /** Structured logger scope identifiers used across extension modules. */
@@ -243,6 +251,7 @@ export const LOG_SCOPES = {
 	WORKSPACE_STORAGE: 'stateStore:workspaceStorage',
 	LAUNCHER: 'ui:launcher',
 	SIDE_PANEL: 'ui:sidePanel',
+	CONVERSATION_SEARCH: 'ui:sidePanel:conversationSearch',
 	WORKSPACE_CONTEXT: 'ui:sidePanel:context',
 	HARNESS: 'harness',
 } as const;

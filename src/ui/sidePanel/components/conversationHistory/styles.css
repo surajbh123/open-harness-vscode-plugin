@@ -132,8 +132,186 @@
 	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.08));
 }
 
-.hk-history-search-slot:empty {
+.hk-history-search-slot {
+	padding: 8px 10px 4px;
+	flex-shrink: 0;
+}
+
+.hk-history-search-wrap {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	height: 26px;
+	padding: 0 7px;
+	border-radius: 5px;
+	border: 1px solid var(--vscode-input-border, var(--vscode-panel-border, rgba(255, 255, 255, 0.14)));
+	background-color: var(--vscode-input-background);
+}
+
+.hk-history-search-wrap:focus-within {
+	border-color: var(--vscode-focusBorder);
+}
+
+.hk-history-search-icon {
+	display: inline-flex;
+	color: var(--vscode-descriptionForeground);
+	flex-shrink: 0;
+}
+
+.hk-history-search-icon svg {
+	width: 12px;
+	height: 12px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.6;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.hk-history-search-input {
+	flex: 1;
+	min-width: 0;
+	border: none;
+	outline: none;
+	background: transparent;
+	color: var(--vscode-input-foreground, var(--vscode-foreground));
+	font-family: inherit;
+	font-size: 11px;
+	padding: 0;
+}
+
+.hk-history-search-input::placeholder {
+	color: var(--vscode-input-placeholderForeground, var(--vscode-descriptionForeground));
+}
+
+.hk-history-search-input::-webkit-search-cancel-button {
 	display: none;
+}
+
+.hk-history-search-clear {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 18px;
+	height: 18px;
+	padding: 0;
+	border: none;
+	border-radius: 4px;
+	background: transparent;
+	color: var(--vscode-descriptionForeground);
+	cursor: pointer;
+	flex-shrink: 0;
+}
+
+.hk-history-search-clear:hover {
+	color: var(--vscode-foreground);
+	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.08));
+}
+
+.hk-history-search-clear.is-hidden {
+	display: none;
+}
+
+.hk-history-search-clear svg {
+	width: 11px;
+	height: 11px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.6;
+}
+
+.hk-search-highlight {
+	background-color: var(--vscode-editor-findMatchHighlightBackground, rgba(234, 92, 0, 0.33));
+	outline: 1px solid var(--vscode-editor-findMatchHighlightBorder, transparent);
+	color: inherit;
+	border-radius: 2px;
+	padding: 0 1px;
+}
+
+.hk-history-row-snippet {
+	font-size: 11px;
+	line-height: 1.35;
+	color: var(--vscode-descriptionForeground);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.hk-history-row-snippet-role {
+	font-weight: 600;
+	color: var(--vscode-foreground);
+	margin-right: 4px;
+}
+
+.hk-history-row-file-badge {
+	display: inline-block;
+	max-width: 100%;
+	margin-top: 1px;
+	padding: 0 5px;
+	border-radius: 3px;
+	font-size: 10px;
+	background-color: var(--vscode-badge-background, rgba(128, 128, 128, 0.18));
+	color: var(--vscode-badge-foreground, var(--vscode-foreground));
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.hk-inline-rename-wrap {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	padding: 5px 8px;
+}
+
+.hk-inline-rename-input {
+	width: 100%;
+	box-sizing: border-box;
+	height: 22px;
+	padding: 0 6px;
+	border-radius: 4px;
+	border: 1px solid var(--vscode-focusBorder);
+	background-color: var(--vscode-input-background);
+	color: var(--vscode-input-foreground, var(--vscode-foreground));
+	font-family: inherit;
+	font-size: 12px;
+	outline: none;
+}
+
+.hk-inline-rename-error {
+	font-size: 10px;
+	color: var(--vscode-errorForeground, #f14c4c);
+}
+
+.hk-history-clear-search-btn {
+	margin-top: 8px;
+	height: 24px;
+	padding: 0 10px;
+	border: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.16));
+	border-radius: 5px;
+	background: transparent;
+	color: var(--vscode-foreground);
+	font-family: inherit;
+	font-size: 11px;
+	cursor: pointer;
+}
+
+.hk-history-clear-search-btn:hover {
+	background-color: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.08));
+}
+
+.hk-sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
 }
 
 .hk-history-attention-banner {

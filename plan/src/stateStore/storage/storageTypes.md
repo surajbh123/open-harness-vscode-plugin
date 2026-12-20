@@ -28,10 +28,11 @@ depends_on: []
 type_depends_on:
   - src/stateStore/context/contextTypes.ts
   - src/stateStore/messageTypes.ts
-used_by_count: 10
+used_by_count: 11
 used_by:
   - src/harness/conversationHistoryTransfer.ts
   - src/harness/harnessSessionManager.ts
+  - src/stateStore/conversationSearchIndex.ts
   - src/stateStore/conversationSerializer.ts
   - src/stateStore/conversationStore.ts
   - src/stateStore/storage/atomicFs.ts
@@ -39,7 +40,6 @@ used_by:
   - src/stateStore/storage/workspaceStorageService.ts
   - src/ui/sidePanel/context/contextMessageHandler.ts
   - src/ui/sidePanel/conversationMessageHandler.ts
-  - src/ui/sidePanel/harnessMessageHandler.ts
 doc_hash: 6365d64b53ac
 ---
 
@@ -53,13 +53,13 @@ Defines the canonical host-side storage interfaces for `WorkspaceStorageService`
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `StorageMode` | type | `src/stateStore/storage/workspaceStorageService.ts` |
-| `ConversationTitleSource` | type | `src/stateStore/conversationSerializer.ts`, `src/stateStore/conversationStore.ts` |
+| `ConversationTitleSource` | type | `src/stateStore/conversationSearchIndex.ts`, `src/stateStore/conversationSerializer.ts`, `src/stateStore/conversationStore.ts` |
 | `PersistedHarnessSession` | interface | `src/harness/conversationHistoryTransfer.ts`, `src/harness/harnessSessionManager.ts`, `src/stateStore/conversationSerializer.ts`, `src/stateStore/conversationStore.ts` |
-| `ConversationThreadMetadataV2` | interface | `src/stateStore/conversationSerializer.ts`, `src/stateStore/conversationStore.ts`, `src/ui/sidePanel/conversationMessageHandler.ts` |
+| `ConversationThreadMetadataV2` | interface | `src/stateStore/conversationSearchIndex.ts`, `src/stateStore/conversationSerializer.ts`, `src/stateStore/conversationStore.ts`, `src/ui/sidePanel/conversationMessageHandler.ts` |
 | `PersistedConversationIndexV2` | interface | `src/stateStore/conversationSerializer.ts`, `src/stateStore/conversationStore.ts` |
 | `PersistedConversationTranscriptV2` | interface | `src/stateStore/conversationSerializer.ts`, `src/stateStore/conversationStore.ts` |
 | `ConversationChangeKind` | type | _local / re-exported_ |
-| `ConversationChangeEvent` | interface | `src/stateStore/conversationStore.ts` |
+| `ConversationChangeEvent` | interface | `src/stateStore/conversationSearchIndex.ts`, `src/stateStore/conversationStore.ts` |
 | `PersistedWorkspaceDescriptor` | interface | `src/stateStore/storage/workspaceStorageService.ts` |
 | `WorkspaceStorageSnapshot` | interface | `src/stateStore/conversationStore.ts`, `src/stateStore/storage/workspaceStorageService.ts` |
 | `StorageUsageStats` | interface | `src/stateStore/storage/workspaceStorageService.ts` |

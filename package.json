@@ -138,6 +138,16 @@
         "category": "Zolari"
       },
       {
+        "command": "Zolari.searchConversations",
+        "title": "Search Conversations",
+        "category": "Zolari"
+      },
+      {
+        "command": "Zolari.renameConversation",
+        "title": "Rename Conversation",
+        "category": "Zolari"
+      },
+      {
         "command": "zolari.harness.login",
         "title": "Sign In to Agent Harness",
         "category": "Zolari"
@@ -151,6 +161,19 @@
         "command": "zolari.logging.openLogsFolder",
         "title": "Open Logs Folder",
         "category": "Zolari"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "Zolari.searchConversations",
+        "key": "ctrl+alt+f",
+        "mac": "cmd+alt+f",
+        "when": "focusedView == 'Zolari.sidePanelView'"
+      },
+      {
+        "command": "Zolari.renameConversation",
+        "key": "f2",
+        "when": "focusedView == 'Zolari.sidePanelView' && !zolari.historyViewVisible"
       }
     ],
     "submenus": [

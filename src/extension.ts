@@ -11,7 +11,9 @@ import {
 	ZolariIdeMcpServer,
 } from './harness';
 import { BookmarkStore } from './stateStore/bookmarkStore';
+import type { ConversationSearchHit } from './stateStore/conversationSearchTypes';
 import { ConversationStore } from './stateStore/conversationStore';
+import { escapeQuickPickCodicons } from './stateStore/conversationTitle';
 import { WorkspaceStorageService } from './stateStore/storage';
 import { registerLauncher } from './ui/launcher';
 import { openSidePanel, registerSidePanel, type ZolariSidePanelProvider } from './ui/sidePanel';
@@ -38,6 +40,164 @@ async function raceWithTimeout(task: Promise<unknown>, timeoutMs: number): Promi
 			clearTimeout(timer);
 		}
 	}
+}
+
+/** Formats a compact relative age string for Command Palette QuickPick descriptions. */
+function formatQuickPickAge(timestampMs: number): string {
+	const diffSec = Math.max(0, Math.floor((Date.now() - timestampMs) / 1000));
+	if (diffSec < 60) {
+		return 'Just now';
+	}
+	const diffMin = Math.floor(diffSec / 60);
+	if (diffMin < 60) {
+		return `${diffMin}m ago`;
+	}
+	const diffHours = Math.floor(diffMin / 60);
+	if (diffHours < 24) {
+		return `${diffHours}h ago`;
+	}
+	const diffDays = Math.floor(diffHours / 24);
+	return diffDays === 1 ? '1d ago' : `${diffDays}d ago`;
+}
+
+/** Opens the dynamic Command Palette QuickPick for searching and switching workspace conversations. */
+async function showSearchConversationsQuickPick(
+	sidePanelProvider: ZolariSidePanelProvider,
+	conversationStore: ConversationStore
+): Promise<void> {
+	// When the History view is already open in the sidebar, route Ctrl+Alt+F directly to its search bar.
+	if (sidePanelProvider.isHistoryViewVisible()) {
+		sidePanelProvider.focusHistorySearch();
+		return;
+	}
+
+	const searchService = sidePanelProvider.getConversationSearchService();
+	if (!searchService) {
+		return;
+	}
+	await conversationStore.initialize();
+
+	interface ConversationQuickPickItem extends vscode.QuickPickItem {
+		conversationId: string;
+	}
+
+	const renameButton: vscode.QuickInputButton = {
+		iconPath: new vscode.ThemeIcon('edit'),
+		tooltip: 'Rename conversation',
+	};
+
+	const quickPick = vscode.window.createQuickPick<ConversationQuickPickItem>();
+	quickPick.title = 'Search Zolari Conversations';
+	quickPick.placeholder = 'Search by title, message content, harness, model, or file...';
+	quickPick.matchOnDescription = false;
+	quickPick.matchOnDetail = false;
+
+	const toQuickPickItem = (hit: ConversationSearchHit): ConversationQuickPickItem => {
+		const safeTitle = escapeQuickPickCodicons(hit.title);
+		const iconPrefix = hit.pinned ? '$(pin)' : '$(comment-discussion)';
+		const activeSuffix = hit.isActive ? ' $(check)' : '';
+		const descParts: string[] = [];
+		if (hit.harnessDisplayName) {
+			descParts.push(escapeQuickPickCodicons(hit.harnessDisplayName));
+		}
+		descParts.push(hit.messageCount === 1 ? '1 msg' : `${hit.messageCount} msgs`);
+		descParts.push(formatQuickPickAge(hit.updatedAt));
+
+		let detail: string | undefined;
+		if (hit.matchedSnippet) {
+			const rolePrefix =
+				hit.matchedSnippet.role === 'user'
+					? 'You: '
+					: `${hit.harnessDisplayName ?? 'Assistant'}: `;
+			detail = escapeQuickPickCodicons(`${rolePrefix}${hit.matchedSnippet.text}`);
+		} else if (hit.matchedFile) {
+			detail = escapeQuickPickCodicons(`File: ${hit.matchedFile}`);
+		} else if (hit.previewText) {
+			detail = escapeQuickPickCodicons(hit.previewText);
+		}
+
+		return {
+			conversationId: hit.conversationId,
+			label: `${iconPrefix} ${safeTitle}${activeSuffix}`,
+			description: descParts.join(' · '),
+			detail,
+			alwaysShow: true,
+			buttons: [renameButton],
+		};
+	};
+
+	let seq = 0;
+	let disposed = false;
+	let debounceTimer: NodeJS.Timeout | undefined;
+
+	const runSearch = async (query: string): Promise<void> => {
+		const mySeq = ++seq;
+		quickPick.busy = true;
+		try {
+			const response = await searchService.search(
+				query,
+				{ scope: 'all' },
+				{
+					activeConversationId:
+						sidePanelProvider.getActiveConversationId() ??
+						conversationStore.getActiveThreadId(),
+					activeHarnessId: sidePanelProvider.getLastSelectedHarnessId(),
+					excludedConversationIds: sidePanelProvider.getPendingDeleteConversationIds(),
+				}
+			);
+			if (disposed || mySeq !== seq) {
+				return;
+			}
+			quickPick.items = response.hits.map(toQuickPickItem);
+		} finally {
+			if (!disposed && mySeq === seq) {
+				quickPick.busy = false;
+			}
+		}
+	};
+
+	quickPick.onDidChangeValue((value) => {
+		if (debounceTimer) {
+			clearTimeout(debounceTimer);
+		}
+		debounceTimer = setTimeout(() => {
+			debounceTimer = undefined;
+			void runSearch(value);
+		}, 120);
+	});
+
+	quickPick.onDidAccept(async () => {
+		const picked = quickPick.selectedItems[0];
+		quickPick.hide();
+		if (!picked) {
+			return;
+		}
+		await openSidePanel();
+		await sidePanelProvider.switchConversation(picked.conversationId);
+	});
+
+	quickPick.onDidTriggerItemButton(async (event) => {
+		if (event.button === renameButton) {
+			const targetId = event.item.conversationId;
+			const currentValue = quickPick.value;
+			await sidePanelProvider.renameConversationInteractive(targetId);
+			if (!disposed) {
+				void runSearch(currentValue);
+			}
+		}
+	});
+
+	quickPick.onDidHide(() => {
+		disposed = true;
+		if (debounceTimer) {
+			clearTimeout(debounceTimer);
+			debounceTimer = undefined;
+		}
+		quickPick.dispose();
+	});
+
+	quickPick.show();
+	void runSearch('');
 }
 
 /**
@@ -193,12 +353,30 @@ export function activate(context: vscode.ExtensionContext) {
 		}
 	);
 
+	const searchConversationsDisposable = vscode.commands.registerCommand(
+		COMMANDS.SEARCH_CONVERSATIONS,
+		async () => {
+			await showSearchConversationsQuickPick(sidePanelProvider, conversationStore);
+		}
+	);
+
+	const renameConversationDisposable = vscode.commands.registerCommand(
+		COMMANDS.RENAME_CONVERSATION,
+		async (conversationId?: string) => {
+			await sidePanelProvider.renameConversationInteractive(
+				typeof conversationId === 'string' ? conversationId : undefined
+			);
+		}
+	);
+
 	context.subscriptions.push(
 		helloWorldDisposable,
 		harnessLoginDisposable,
 		harnessRestartDisposable,
 		openLogsFolderDisposable,
-		newConversationDisposable
+		newConversationDisposable,
+		searchConversationsDisposable,
+		renameConversationDisposable
 	);
 
 	registerChunkSelector(context, {
