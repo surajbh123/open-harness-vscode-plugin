@@ -48,12 +48,31 @@ function ensureOverflowListeners(chipsEl: HTMLElement): void {
 	}
 }
 
-/** Formats the compact chip label for a folder, file, or line-range reference. */
+/** Formats the compact chip label for a folder, file, line-range, or image reference. */
 function formatChipLabel(item: ContextReference): string {
 	if (item.kind === 'lines') {
 		return `${item.displayName} : ${formatLineRange(item.startLine, item.endLine)}`;
 	}
 	return item.displayName;
+}
+
+/** Formats the hover tooltip showing both relative and absolute paths when they differ. */
+function formatChipTitle(item: ContextReference): string {
+	if (item.kind === 'lines') {
+		const range = formatLineRange(item.startLine, item.endLine);
+		if (item.relativePath && item.relativePath !== item.path) {
+			return `${item.relativePath} (${range})\n${item.path}`;
+		}
+		return `${item.path} (${range})`;
+	}
+	if (item.kind === 'file' && item.source === 'pasted') {
+		const linesNote = item.lineCount > 0 ? ` (${item.lineCount} lines)` : '';
+		return `${item.displayName}${linesNote}\n${item.path}`;
+	}
+	if (item.relativePath && item.path && item.relativePath !== item.path) {
+		return `${item.relativePath}\n${item.path}`;
+	}
+	return item.path || item.relativePath || item.displayName;
 }
 
 /**
@@ -81,10 +100,7 @@ export function renderCompactContextChips(
 		const chip = document.createElement('span');
 		chip.className = `hk-context-chip hk-context-chip--${item.kind}`;
 		chip.dataset.contextId = item.id;
-		chip.title =
-			item.kind === 'lines'
-				? `${item.path} (${formatLineRange(item.startLine, item.endLine)})`
-				: item.path;
+		chip.title = formatChipTitle(item);
 
 		const openBtn = document.createElement('button');
 		openBtn.type = 'button';
@@ -100,16 +116,20 @@ export function renderCompactContextChips(
 			});
 		});
 
-		if (item.kind === 'image' && item.dataUrlPreview) {
+		const thumbSrc =
+			item.kind === 'image' ? (item.webviewUri ?? item.dataUrlPreview) : undefined;
+		if (thumbSrc) {
 			const thumb = document.createElement('img');
 			thumb.className = 'hk-image-thumb';
-			thumb.src = item.dataUrlPreview;
+			thumb.src = thumbSrc;
 			thumb.alt = item.displayName;
 			openBtn.appendChild(thumb);
 		} else {
 			const iconSpan = document.createElement('span');
 			iconSpan.className = 'hk-context-chip-icon';
-			iconSpan.innerHTML = state.icons[item.kind] ?? '';
+			const iconKey =
+				item.kind === 'file' && item.source === 'pasted' ? 'file-text' : item.kind;
+			iconSpan.innerHTML = state.icons[iconKey] ?? state.icons[item.kind] ?? '';
 			openBtn.appendChild(iconSpan);
 		}
 

@@ -17,8 +17,9 @@ depends_on:
   - src/stateStore/context/index.ts
   - src/ui/sidePanel/context/workspaceIndex.ts
   - src/utils/logger/logger.ts
-used_by_count: 2
+used_by_count: 3
 used_by:
+  - src/ui/sidePanel/context/attachmentStagingService.ts
   - src/ui/sidePanel/context/contextMessageHandler.ts
   - src/ui/sidePanel/context/index.ts
 doc_hash: 13da6eaf1dde
@@ -45,7 +46,7 @@ Lazily resolves metadata (`fileCount`, `lineCount`, `languageId`, `snippetPrevie
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `resolveContextAttachment` | `(candidate: ContextAttachmentCandidate, workspaceIndex: WorkspaceIndex) -> Promise<NewContextReference>` | `src/ui/sidePanel/context/contextMessageHandler.ts` (`handleContextWebviewMessage()`, `handleOpenAddContextPicker()`) |
-| `resolveDroppedUri` | `(rawUri: string, workspaceIndex: WorkspaceIndex) -> Promise<NewContextReference \| undefined>` | `src/ui/sidePanel/context/contextMessageHandler.ts` (`handleContextWebviewMessage()`) |
+| `resolveDroppedUri` | `(rawUri: string, workspaceIndex: WorkspaceIndex) -> Promise<NewContextReference \| undefined>` | `src/ui/sidePanel/context/attachmentStagingService.ts` (`attachResourceUrisToContext()`) |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries

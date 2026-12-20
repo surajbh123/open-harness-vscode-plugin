@@ -124,6 +124,11 @@
         "category": "Zolari"
       },
       {
+        "command": "Zolari.addResourceToChat",
+        "title": "Add to Chat",
+        "category": "Zolari"
+      },
+      {
         "command": "Zolari.openWindow",
         "title": "Toggle Zolari",
         "category": "Zolari",
@@ -205,6 +210,18 @@
           "command": "Zolari.openWindow",
           "group": "navigation@1"
         }
+      ],
+      "explorer/context": [
+        {
+          "command": "Zolari.addResourceToChat",
+          "group": "Zolari@1"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "command": "Zolari.addResourceToChat",
+          "group": "Zolari@1"
+        }
       ]
     },
     "viewsContainers": {
@@ -222,6 +239,11 @@
           "type": "webview",
           "id": "Zolari.sidePanelView",
           "name": "Zolari"
+        },
+        {
+          "type": "tree",
+          "id": "Zolari.dropZoneView",
+          "name": "Drop to Attach"
         }
       ]
     }

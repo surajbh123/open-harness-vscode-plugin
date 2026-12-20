@@ -2,7 +2,7 @@ import * as crypto from 'crypto';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { LOG_SCOPES, WORKSPACE_STORAGE } from '../../constants';
+import { COMPOSER_LIMITS, LOG_SCOPES, WORKSPACE_STORAGE } from '../../constants';
 import type {
 	ContextReference,
 	ImageContextMimeType,
@@ -32,8 +32,10 @@ import type {
 	PersistedWorkspaceDescriptor,
 	ReadJsonOptions,
 	StagedImageAttachment,
+	StagedTextAttachment,
 	StorageMode,
 	StorageUsageStats,
+	TextAttachmentExt,
 	WorkspaceStorageSnapshot,
 } from './storageTypes';
 
@@ -464,8 +466,70 @@ export class WorkspaceStorageService implements vscode.Disposable {
 	}
 
 	/**
-	 * Promotes any staged image attachments in `refs` from `attachments/_staging/` into
-	 * `attachments/<conversationId>/` so deleting a conversation removes its attachments cleanly.
+	 * Validates UTF-8 size cap (5 MiB) and stages a large pasted text payload into
+	 * `<storageRoot>/attachments/_staging/paste-<8hex>.<ext>` using a random filename.
+	 */
+	public async stageTextAttachment(
+		content: string,
+		ext: TextAttachmentExt = 'txt'
+	): Promise<StagedTextAttachment> {
+		if (!this.attachmentsRootUri) {
+			throw new Error('Disk attachment staging is unavailable in memory-only storage mode.');
+		}
+		const buffer = Buffer.from(content, 'utf8');
+		if (buffer.length === 0) {
+			throw new Error('Pasted text attachment is empty.');
+		}
+		if (buffer.length > COMPOSER_LIMITS.MAX_PASTED_TEXT_BYTES) {
+			throw new Error(
+				`Pasted text exceeds the ${Math.round(COMPOSER_LIMITS.MAX_PASTED_TEXT_BYTES / (1024 * 1024))} MiB size limit.`
+			);
+		}
+
+		const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
+		const randomId = crypto.randomBytes(4).toString('hex');
+		const fileName = validateAttachmentFilename(`paste-${randomId}.${ext}`);
+		const stagingDir = this.getStagingAttachmentsDirUri();
+		if (!stagingDir) {
+			throw new Error('Staging directory is unavailable.');
+		}
+		const targetUri = vscode.Uri.joinPath(stagingDir, fileName);
+		assertUriInsideRoot(this.attachmentsRootUri, targetUri);
+
+		await this.trackOperation(
+			this.lockManager.runExclusive(targetUri.toString(), async () => {
+				if (targetUri.scheme === 'file') {
+					await writeFileAtomic(targetUri.fsPath, buffer);
+					return;
+				}
+				await vscode.workspace.fs.createDirectory(stagingDir);
+				await vscode.workspace.fs.writeFile(targetUri, buffer);
+			})
+		);
+
+		let newlines = 0;
+		for (let i = 0; i < content.length; i += 1) {
+			if (content.charCodeAt(i) === 10) {
+				newlines += 1;
+			}
+		}
+		const lineCount = content.endsWith('\n') ? newlines : newlines + 1;
+		const attachmentRelPath = `${WORKSPACE_STORAGE.STAGING_SUBDIR}/${fileName}`;
+		return {
+			fileName,
+			sha256,
+			fileUri: targetUri,
+			attachmentRelPath,
+			byteLength: buffer.length,
+			lineCount,
+			ext,
+		};
+	}
+
+	/**
+	 * Promotes any staged image or pasted-text file attachments in `refs` from
+	 * `attachments/_staging/` into `attachments/<conversationId>/` so deleting a
+	 * conversation removes its attachments cleanly.
 	 */
 	public async promoteStagedAttachments(
 		conversationId: string,
@@ -480,17 +544,22 @@ export class WorkspaceStorageService implements vscode.Disposable {
 
 		const promoted: ContextReference[] = [];
 		for (const ref of refs) {
-			if (ref.kind !== 'image' || !ref.attachmentRelPath) {
+			if (ref.kind !== 'image' && ref.kind !== 'file') {
+				promoted.push(ref);
+				continue;
+			}
+			const relPath = ref.attachmentRelPath;
+			if (!relPath) {
 				promoted.push(ref);
 				continue;
 			}
 			const stagingPrefix = `${WORKSPACE_STORAGE.STAGING_SUBDIR}/`;
-			if (!ref.attachmentRelPath.startsWith(stagingPrefix)) {
+			if (!relPath.startsWith(stagingPrefix)) {
 				promoted.push(ref);
 				continue;
 			}
 
-			const fileName = ref.attachmentRelPath.slice(stagingPrefix.length);
+			const fileName = relPath.slice(stagingPrefix.length);
 			try {
 				validateAttachmentFilename(fileName);
 				const srcUri = vscode.Uri.joinPath(
@@ -519,10 +588,10 @@ export class WorkspaceStorageService implements vscode.Disposable {
 			} catch (error) {
 				logger.warn(
 					LOG_SCOPES.WORKSPACE_STORAGE,
-					'Failed to promote staged image attachment',
+					'Failed to promote staged attachment',
 					() => ({
 						conversationId: validId,
-						attachmentRelPath: ref.attachmentRelPath,
+						attachmentRelPath: relPath,
 						error,
 					})
 				);

@@ -100,9 +100,11 @@ exports:
   - ZolariIdeMcpServer
   - ZolariIdeMcpServerDeps
   - extractAdditionalDirectories
+  - extractLocalImageReferences
   - formatPromptSentToHarness
   - translateToAcpContentBlocks
   - translateToXmlEnvelope
+  - LocalImageReference
 depends_on:
   - src/harness/adapters/acpHarnessAdapter.ts
   - src/harness/adapters/agyStreamJsonAdapter.ts
@@ -130,7 +132,7 @@ used_by:
   - src/ui/sidePanel/harnessMessageHandler.ts
   - src/ui/sidePanel/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: 6bddd04a1b09
+doc_hash: 7d71ae241698
 ---
 
 # `src/harness/index.ts`
@@ -169,7 +171,8 @@ Provides the public barrel export for the Universal Agent Harness extension-host
 - From `src/harness/crossHarnessHandoff.ts` *(type-only)*: `HandoffSynthesisInput`
 - From `src/harness/mcp/zolariIdeMcpServer.ts`: `ZolariIdeMcpServer`
 - From `src/harness/mcp/zolariIdeMcpServer.ts` *(type-only)*: `ZolariIdeMcpServerDeps`
-- From `src/harness/promptContextTranslator.ts`: `extractAdditionalDirectories`, `formatPromptSentToHarness`, `translateToAcpContentBlocks`, `translateToXmlEnvelope`
+- From `src/harness/promptContextTranslator.ts`: `extractAdditionalDirectories`, `extractLocalImageReferences`, `formatPromptSentToHarness`, `translateToAcpContentBlocks`, `translateToXmlEnvelope`
+- From `src/harness/promptContextTranslator.ts` *(type-only)*: `LocalImageReference`
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries
@@ -193,7 +196,7 @@ Provides the public barrel export for the Universal Agent Harness extension-host
   - `src/harness/harnessTypes.ts` — `AgentQuestionItem`, `ApprovalDecision`, `ApprovalPromptOption`, `ApprovalResolution`, `ConversationHarnessEvent`, `createDefaultHarnessCapabilities`, `HarnessAuthMethod`, `HarnessCapabilities` *(+17 more)*
   - `src/harness/jsonRpcStdioTransport.ts` — `JsonRpcErrorObject`, `JsonRpcIncomingRequest`, `JsonRpcNotification`, `JsonRpcRemoteError`, `JsonRpcStdioTransport`, `JsonRpcStdioTransportOptions`
   - `src/harness/mcp/zolariIdeMcpServer.ts` — `ZolariIdeMcpServer`, `ZolariIdeMcpServerDeps`
-  - `src/harness/promptContextTranslator.ts` — `extractAdditionalDirectories`, `formatPromptSentToHarness`, `translateToAcpContentBlocks`, `translateToXmlEnvelope`
+  - `src/harness/promptContextTranslator.ts` — `extractAdditionalDirectories`, `extractLocalImageReferences`, `formatPromptSentToHarness`, `LocalImageReference`, `translateToAcpContentBlocks`, `translateToXmlEnvelope`
 <!-- AUTO:DEPS:END -->
 
 ## Change Coupling

@@ -25,7 +25,7 @@ used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/promptInput/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: 3303d9e9aa8e
+doc_hash: bcd051237835
 ---
 
 # `src/ui/sidePanel/components/promptInput/styles.ts`

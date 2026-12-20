@@ -463,10 +463,15 @@ export class HarnessMessageHandler implements vscode.Disposable {
 		const conversationId = await this.ensureConversationHydrated(requestedConversationId);
 		const runtime = this.runtimeRegistry.getOrCreate(conversationId);
 
+		const stagingPrefix = `${WORKSPACE_STORAGE.STAGING_SUBDIR}/`;
 		if (
 			this.deps.workspaceStorageService &&
 			storedMessage.attachedContext &&
-			storedMessage.attachedContext.some((ref) => ref.kind === 'image')
+			storedMessage.attachedContext.some(
+				(ref) =>
+					(ref.kind === 'image' || ref.kind === 'file') &&
+					ref.attachmentRelPath?.startsWith(stagingPrefix)
+			)
 		) {
 			const promoted = await this.deps.workspaceStorageService.promoteStagedAttachments(
 				conversationId,
@@ -474,6 +479,17 @@ export class HarnessMessageHandler implements vscode.Disposable {
 			);
 			storedMessage.attachedContext = promoted;
 			await this.deps.conversationStore.upsertMessage(conversationId, storedMessage);
+			if (conversationId === this.activeConversationId) {
+				const prepared = await this.prepareMessagesForWebview([storedMessage]);
+				if (prepared[0]) {
+					this.deps.postToWebview({
+						type: 'messageUpdated',
+						conversationId,
+						switchGeneration: this.switchGeneration,
+						message: prepared[0],
+					});
+				}
+			}
 		}
 
 		const targetHarnessId = this.resolveTargetHarnessId(conversationId);

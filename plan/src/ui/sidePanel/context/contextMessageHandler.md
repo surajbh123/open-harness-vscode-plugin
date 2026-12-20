@@ -15,7 +15,7 @@ exports:
 depends_on:
   - src/chunkSelector/storeSelectedLines.ts
   - src/constants.ts
-  - src/stateStore/storage/index.ts
+  - src/ui/sidePanel/context/attachmentStagingService.ts
   - src/ui/sidePanel/context/contextNavigator.ts
   - src/ui/sidePanel/context/contextSearchService.ts
   - src/ui/sidePanel/context/metadataResolver.ts
@@ -23,18 +23,19 @@ depends_on:
   - src/utils/logger/logger.ts
 type_depends_on:
   - src/stateStore/context/index.ts
+  - src/stateStore/storage/index.ts
   - src/ui/sidePanel/components/promptInput/config.ts
 used_by_count: 2
 used_by:
   - src/ui/sidePanel/context/index.ts
   - src/ui/sidePanel/sidePanelProvider.ts
-doc_hash: ddeb6b324cba
+doc_hash: adf37c81e389
 ---
 
 # `src/ui/sidePanel/context/contextMessageHandler.ts`
 
 ## Purpose
-Routes all context-related webview messages (`searchContext`, `attachContextItem`, `attachDroppedUris`, `attachImageData`, `openAddContextPicker`, `removeContextItem`, `clearContextItems`, `openContextItem`, `openExternalUrl`) on the extension host, coordinating workspace search, metadata resolution, clipboard/dropped image staging on disk, native QuickPick attachment, `ContextStore` mutations, and IDE/external navigation.
+Routes all context-related webview messages (`searchContext`, `attachContextItem`, `attachDroppedUris`, `attachImageData`, `openImagePicker`, `attachPastedText`, `attachDroppedFileData`, `openAddContextPicker`, `removeContextItem`, `clearContextItems`, `openContextItem`, `openExternalUrl`) on the extension host, coordinating workspace search, metadata resolution, clipboard/dropped/picked image staging, large pasted text auto-file staging, native QuickPick attachment, `ContextStore` mutations, and IDE/external navigation.
 - **Out of scope:** Non-context side panel messages (`src/ui/sidePanel/sidePanelProvider.ts`, `src/ui/sidePanel/bookmarksMessageHandler.ts`), search scoring (`src/ui/sidePanel/context/contextSearchService.ts`), file/URI metadata inspection (`src/ui/sidePanel/context/metadataResolver.ts`), and editor navigation primitives (`src/ui/sidePanel/context/contextNavigator.ts`).
 
 ## Data Flow
@@ -42,9 +43,8 @@ Routes all context-related webview messages (`searchContext`, `attachContextItem
 
 ## Public Contract & References
 ### Behaviour & Side Effects
-- `handleContextWebviewMessage(message, deps)`: Synchronously returns `true` for the 9 context/navigation message types and `false` otherwise; asynchronous operations (`searchContext`, `attachContextItem`, `attachDroppedUris`, `attachImageData`, `openAddContextPicker`, `openContextItem`, `openExternalUrl`) are launched with `void` and post back via `deps.postToWebview` / `deps.syncAttachedContext`.
-- `attachImageData` (`handleAttachImageData`): Validates the declared MIME type against the raster allowlist (`png`, `jpeg`, `webp`, `gif`), performs a pre-decode size check against `WORKSPACE_STORAGE.LIMITS.MAX_ATTACHMENT_BYTES` (15 MiB) before calling `Buffer.from()`, verifies raster magic bytes via `detectRasterImageMime()`, stages into workspace-scoped `attachments/_staging/<sha16>.<ext>` via `deps.workspaceStorageService.stageImageAttachment()` (never falling back to shared `os.tmpdir()`; in memory-only mode only keeps <= 256 KiB previews in RAM), attaches an `image` item with `attachmentRelPath`, syncs attached context, and posts `contextItemAttached`.
-- `openAddContextPicker` (`handleOpenAddContextPicker`): Displays a two-step native `vscode.window.showQuickPick` flow for attaching a workspace file, workspace folder, or active editor selection (`extractSelectedLineChunks`), mutates `ContextStore`, syncs attached context, and emits `contextItemAttached`.
+- `handleContextWebviewMessage(message, deps)`: Synchronously returns `true` for the 12 context/navigation message types and `false` otherwise; asynchronous operations are launched with `void` and delegate image staging (`attachBase64ImageData`), image picking (`openImagePickerAndAttach`), large-paste auto-file staging (`attachPastedTextAsFile`), and dropped/picked URI resolution (`attachResourceUrisToContext`) to `./attachmentStagingService.ts`.
+- `openAddContextPicker` (`handleOpenAddContextPicker`): Displays a native `vscode.window.showQuickPick` flow for attaching a workspace file, workspace folder, active editor selection (`extractSelectedLineChunks`), image (`openImagePickerAndAttach`), or any file from the computer (`vscode.window.showOpenDialog` -> `attachResourceUrisToContext`), mutates `ContextStore`, syncs attached context, and emits `contextItemAttached`.
 - `removeContextItem` / `clearContextItems`: Call `deps.syncAttachedContext()` only when `ContextStore` reports an actual removal.
 
 <!-- AUTO:REFS:START -->
@@ -58,17 +58,18 @@ Routes all context-related webview messages (`searchContext`, `attachContextItem
 <!-- AUTO:DEPS:START -->
 - **Internal runtime dependencies:**
   - `src/chunkSelector/storeSelectedLines.ts` — `extractSelectedLineChunks`
-  - `src/constants.ts` — `LOG_SCOPES`, `WORKSPACE_STORAGE`
-  - `src/stateStore/storage/index.ts` — `detectRasterImageMime`, `WorkspaceStorageService`
+  - `src/constants.ts` — `LOG_SCOPES`
+  - `src/ui/sidePanel/context/attachmentStagingService.ts` — `attachBase64ImageData`, `attachPastedTextAsFile`, `attachResourceUrisToContext`, `openImagePickerAndAttach`
   - `src/ui/sidePanel/context/contextNavigator.ts` — `openContextItem`, `openExternalUrl`
   - `src/ui/sidePanel/context/contextSearchService.ts` — `searchContext`
-  - `src/ui/sidePanel/context/metadataResolver.ts` — `resolveContextAttachment`, `resolveDroppedUri`
+  - `src/ui/sidePanel/context/metadataResolver.ts` — `resolveContextAttachment`
   - `src/ui/sidePanel/context/workspaceIndex.ts` — `toWorkspaceRelativePath`, `WorkspaceIndex`
   - `src/utils/logger/logger.ts` — `logger`
 - **Internal type-only dependencies:**
-  - `src/stateStore/context/index.ts` — `ContextReference`, `ContextStore`, `ImageContextMimeType`
+  - `src/stateStore/context/index.ts` — `ContextReference`, `ContextStore`
+  - `src/stateStore/storage/index.ts` — `WorkspaceStorageService`
   - `src/ui/sidePanel/components/promptInput/config.ts` — `ExtensionToWebviewMessage`, `WebviewToExtensionMessage`
-- **External packages:** `crypto`, `vscode`
+- **External packages:** `vscode`
 <!-- AUTO:DEPS:END -->
 
 - **VS Code APIs & Contributions:** `vscode.window.showQuickPick`, `vscode.window.activeTextEditor`, `vscode.window.showInformationMessage`.
@@ -82,6 +83,9 @@ Routes all context-related webview messages (`searchContext`, `attachContextItem
 | `webview -> host` | `attachContextItem` | `{ item, insertInline?, pendingMentionId? }` | `handleContextWebviewMessage()` |
 | `webview -> host` | `attachDroppedUris` | `{ uris }` | `handleContextWebviewMessage()` |
 | `webview -> host` | `attachImageData` | `{ displayName, mimeType, base64Data, width?, height? }` | `handleAttachImageData()` |
+| `webview -> host` | `openImagePicker` | `{ conversationId? }` | `handleOpenImagePicker()` |
+| `webview -> host` | `attachPastedText` | `{ conversationId?, text }` | `handleAttachPastedText()` |
+| `webview -> host` | `attachDroppedFileData` | `{ conversationId?, displayName, content }` | `attachPastedTextAsFile()` |
 | `webview -> host` | `openAddContextPicker` | `{}` | `handleOpenAddContextPicker()` |
 | `webview -> host` | `removeContextItem` | `{ itemId }` | `handleContextWebviewMessage()` |
 | `webview -> host` | `clearContextItems` | `{}` | `handleContextWebviewMessage()` |

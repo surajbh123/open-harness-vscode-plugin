@@ -23,7 +23,7 @@ used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/promptInput/client.ts
   - src/ui/sidePanel/components/promptInput/client/composer/index.ts
-doc_hash: 38c1c14bbaea
+doc_hash: e76fe12d6b1a
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts`
@@ -69,7 +69,8 @@ Manages declarative composer toolbar controls (`+ Add`, `Agent`, `Default`, `Mod
 ### Webview Messaging
 | Direction | Message Type | Payload | Handler / Emitter |
 |---|---|---|---|
-| `webview -> host` | `openAddContextPicker` | `{}` | Clicking `+ Add` (`optionId === 'add'`) |
+| `webview -> host` | `openAddContextPicker` | `{ conversationId? }` | Clicking `+ Add` (`optionId === 'add'`) |
+| `webview -> host` | `openImagePicker` | `{ conversationId? }` | Clicking the Attach Image icon button (`optionId === 'image'`) |
 | `webview -> host` | `refreshHarnesses` | `{}` | Agent dropdown header `Refresh` button |
 | `webview -> host` | `testHarnessConnection` | `{ harnessId }` | Per-harness inline refresh/retry icon button |
 | `webview -> host` | `selectHarness` | `{ harnessId }` | Selecting an available harness row in `agent` dropdown |

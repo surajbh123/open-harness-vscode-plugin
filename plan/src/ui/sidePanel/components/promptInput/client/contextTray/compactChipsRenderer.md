@@ -19,7 +19,7 @@ type_depends_on:
 used_by_count: 1
 used_by:
   - src/ui/sidePanel/components/promptInput/client/contextTray/index.ts
-doc_hash: 6735b2632244
+doc_hash: 7b41d044fa26
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/contextTray/compactChipsRenderer.ts`
@@ -30,7 +30,7 @@ Renders borderless, removable compact context chips inside `#chat-context-chips`
 
 ## Public Contract & References
 ### Behaviour & Side Effects
-- `renderCompactContextChips(chipsEl, state, vscode)`: No-ops if `chipsEl` is null. Clears existing children, removes `.is-overflow-x` and returns early when `state.attachedContext` is empty. Registers one-time wheel and `ResizeObserver` listeners via `ensureOverflowListeners()`, renders one `.hk-context-chip.hk-context-chip--<kind>` per attached item (with `.hk-image-thumb` preview when `item.kind === 'image' && item.dataUrlPreview` or SVG icon from `state.icons[item.kind]`, formatted label, and `×` remove button), appends a `Clear All` button when `state.attachedContext.length > 1`, and toggles `.is-overflow-x` via `syncChipsOverflowLayout()`.
+- `renderCompactContextChips(chipsEl, state, vscode)`: No-ops if `chipsEl` is null. Clears existing children, removes `.is-overflow-x` and returns early when `state.attachedContext` is empty. Registers one-time wheel and `ResizeObserver` listeners via `ensureOverflowListeners()`, renders one `.hk-context-chip.hk-context-chip--<kind>` per attached item (with `.hk-image-thumb` preview when `item.kind === 'image'` and `item.webviewUri ?? item.dataUrlPreview` is present, `file-text` icon for `source === 'pasted'` files, or SVG icon from `state.icons[item.kind]`, hover tooltip displaying both relative and absolute paths when they differ, formatted label, and `×` remove button), appends a `Clear All` button when `state.attachedContext.length > 1`, and toggles `.is-overflow-x` via `syncChipsOverflowLayout()`.
 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |

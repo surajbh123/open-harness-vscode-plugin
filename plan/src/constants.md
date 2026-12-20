@@ -9,9 +9,9 @@ stability: public-api
 summary: Single source of truth for branding, command/view/storage IDs, UI copy, logger scopes/settings, and harness configuration keys shared across extension host and webview.
 keywords: [constants, command-ids, view-ids, ui-text, log-scopes, logging-config, harness-config, storage-keys]
 manifest_refs:
-  - contributes.commands: Zolari.helloWorld, Zolari.addSelectionToChat, Zolari.addSelectionToBookmarks, Zolari.openWindow, zolari.harness.login, zolari.harness.restart, zolari.logging.openLogsFolder
+  - contributes.commands: Zolari.helloWorld, Zolari.addSelectionToChat, Zolari.addSelectionToBookmarks, Zolari.addResourceToChat, Zolari.openWindow, zolari.harness.login, zolari.harness.restart, zolari.logging.openLogsFolder
   - contributes.viewsContainers: secondarySidebar:zolari-side-panel
-  - contributes.views: Zolari.sidePanelView
+  - contributes.views: Zolari.sidePanelView, Zolari.dropZoneView
   - contributes.configuration: zolari.logging.enabled, zolari.harnesses
 # --- Auto-managed by docs:sync (do not edit manually) ---
 exports:
@@ -29,11 +29,12 @@ exports:
   - BOOKMARKS_FILTER_IDS
   - BOOKMARK_STORAGE
   - WORKSPACE_STORAGE
+  - COMPOSER_LIMITS
   - UI_TEXT
   - LOG_SCOPES
   - HARNESS_CONFIG
 depends_on: []
-used_by_count: 53
+used_by_count: 56
 used_by:
   - src/chunkSelector/storeSelectedLines.ts
   - src/extension.ts
@@ -45,7 +46,7 @@ used_by:
   - src/harness/adapters/vscodeLmAdapter.ts
   - src/harness/executableResolver.ts
   - src/harness/harnessDiagnosticsChannel.ts
-doc_hash: dac891aff2ee
+doc_hash: d8c2172336a0
 ---
 
 # `src/constants.ts`
@@ -57,7 +58,7 @@ Provides a zero-dependency central registry of string constants, identifiers, la
 ## Public Contract & References
 ### Behaviour & Side Effects
 - Pure constant definitions and the derived `SelectionTarget` union type; zero side effects.
-- Groups exported tokens by domain: `APP_NAME`, `LOGGING_CONFIG`, `COMMANDS`, `SELECTION_TARGETS`, `SELECTION_TARGET_LABELS`, `STATUS_BAR`, `SIDE_PANEL`, `TOP_BAR_ITEM_IDS`, `TOP_BAR_LABELS`, `DEFAULT_BOOKMARK_CATEGORY`, `BOOKMARKS_FILTER_IDS`, `BOOKMARK_STORAGE`, `WORKSPACE_STORAGE`, `UI_TEXT`, `LOG_SCOPES`, and `HARNESS_CONFIG`.
+- Groups exported tokens by domain: `APP_NAME`, `LOGGING_CONFIG`, `COMMANDS`, `SELECTION_TARGETS`, `SELECTION_TARGET_LABELS`, `STATUS_BAR`, `SIDE_PANEL`, `TOP_BAR_ITEM_IDS`, `TOP_BAR_LABELS`, `DEFAULT_BOOKMARK_CATEGORY`, `BOOKMARKS_FILTER_IDS`, `BOOKMARK_STORAGE`, `WORKSPACE_STORAGE`, `COMPOSER_LIMITS`, `UI_TEXT`, `LOG_SCOPES`, and `HARNESS_CONFIG`.
 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
@@ -69,15 +70,16 @@ Provides a zero-dependency central registry of string constants, identifiers, la
 | `SelectionTarget` | type | `src/chunkSelector/storeSelectedLines.ts` |
 | `SELECTION_TARGET_LABELS` | const | `src/chunkSelector/storeSelectedLines.ts` |
 | `STATUS_BAR` | const | `src/ui/launcher/index.ts`, `src/ui/launcher/statusBar.ts` |
-| `SIDE_PANEL` | const | `src/ui/sidePanel/bookmarksMessageHandler.ts`, `src/ui/sidePanel/components/topBar/client.ts`, `src/ui/sidePanel/components/topBar/config.ts`, `src/ui/sidePanel/conversationMessageHandler.ts`, `src/ui/sidePanel/harnessMessageHandler.ts`, `src/ui/sidePanel/index.ts`, `src/ui/sidePanel/sidePanelProvider.ts`, `src/ui/sidePanel/toolLocations/toolLocationVerifier.ts` |
+| `SIDE_PANEL` | const | `src/ui/sidePanel/bookmarksMessageHandler.ts`, `src/ui/sidePanel/components/topBar/client.ts`, `src/ui/sidePanel/components/topBar/config.ts`, `src/ui/sidePanel/context/dropZoneTreeView.ts`, `src/ui/sidePanel/conversationMessageHandler.ts`, `src/ui/sidePanel/harnessMessageHandler.ts`, `src/ui/sidePanel/index.ts`, `src/ui/sidePanel/sidePanelProvider.ts`, *(+1 more)* |
 | `TOP_BAR_ITEM_IDS` | const | `src/ui/sidePanel/components/bookmarks/client.ts`, `src/ui/sidePanel/components/conversationHistory/client.ts`, `src/ui/sidePanel/components/promptInput/client.ts`, `src/ui/sidePanel/components/topBar/client.ts`, `src/ui/sidePanel/components/topBar/config.ts`, `src/ui/sidePanel/sidePanelProvider.ts` |
 | `TOP_BAR_LABELS` | const | `src/ui/sidePanel/components/topBar/config.ts` |
 | `DEFAULT_BOOKMARK_CATEGORY` | const | `src/stateStore/bookmarkStore.ts`, `src/ui/sidePanel/components/bookmarks/client/state.ts` |
 | `BOOKMARKS_FILTER_IDS` | const | `src/ui/sidePanel/components/bookmarks/client/listRenderer.ts`, `src/ui/sidePanel/components/bookmarks/client/state.ts`, `src/ui/sidePanel/components/bookmarks/client/toolbarController.ts`, `src/ui/sidePanel/components/bookmarks/markup.ts` |
 | `BOOKMARK_STORAGE` | const | `src/stateStore/bookmarkStore.ts` |
-| `WORKSPACE_STORAGE` | const | `src/stateStore/conversationSerializer.ts`, `src/stateStore/conversationStore.ts`, `src/stateStore/storage/workspaceStorageService.ts`, `src/ui/sidePanel/context/contextMessageHandler.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
+| `WORKSPACE_STORAGE` | const | `src/stateStore/conversationSerializer.ts`, `src/stateStore/conversationStore.ts`, `src/stateStore/storage/workspaceStorageService.ts`, `src/ui/sidePanel/context/attachmentStagingService.ts`, `src/ui/sidePanel/harnessMessageHandler.ts` |
+| `COMPOSER_LIMITS` | const | `src/stateStore/storage/workspaceStorageService.ts`, `src/ui/sidePanel/components/promptInput/client/contextTray/attachmentIngestor.ts`, `src/ui/sidePanel/context/attachmentStagingService.ts` |
 | `UI_TEXT` | const | `src/extension.ts`, `src/ui/sidePanel/components/bookmarks/config.ts`, `src/ui/sidePanel/components/conversationHistory/client/listRenderer.ts`, `src/ui/sidePanel/components/conversationHistory/config.ts`, `src/ui/sidePanel/components/promptInput/client.ts`, `src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts`, `src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts`, `src/ui/sidePanel/components/promptInput/client/contextTray/compactChipsRenderer.ts`, *(+5 more)* |
-| `LOG_SCOPES` | const | `src/chunkSelector/storeSelectedLines.ts`, `src/extension.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/gooseStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/executableResolver.ts`, *(+22 more)* |
+| `LOG_SCOPES` | const | `src/chunkSelector/storeSelectedLines.ts`, `src/extension.ts`, `src/harness/adapters/agyStreamJsonAdapter.ts`, `src/harness/adapters/claudeStreamJsonAdapter.ts`, `src/harness/adapters/cursorStreamJsonAdapter.ts`, `src/harness/adapters/gooseStreamJsonAdapter.ts`, `src/harness/adapters/vscodeLmAdapter.ts`, `src/harness/executableResolver.ts`, *(+24 more)* |
 | `HARNESS_CONFIG` | const | `src/harness/adapters/codexAppServerAdapter.ts`, `src/harness/harnessRegistry.ts`, `src/harness/harnessSessionManager.ts`, `src/stateStore/conversationRuntimeRegistry.ts` |
 <!-- AUTO:REFS:END -->
 

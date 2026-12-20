@@ -37,7 +37,7 @@ type_depends_on:
   - src/stateStore/context/contextTypes.ts
   - src/stateStore/lineStore.ts
   - src/stateStore/messageTypes.ts
-used_by_count: 19
+used_by_count: 20
 used_by:
   - src/stateStore/conversationRuntimeRegistry.ts
   - src/ui/sidePanel/components/harnessOutput/client/readFilesGroupComponent.ts
@@ -49,7 +49,7 @@ used_by:
   - src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts
   - src/ui/sidePanel/components/promptInput/client/messages/toolCallCardRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/slashPicker/slashPickerController.ts
-doc_hash: a3857973d924
+doc_hash: c67e3a941ee7
 ---
 
 # `src/ui/sidePanel/components/promptInput/config.ts`
@@ -60,9 +60,9 @@ Defines the shared TypeScript contract between the extension host and the `promp
 
 ## Public Contract & References
 ### Behaviour & Side Effects
-- `DEFAULT_PROMPT_INPUT_CONFIG`: Provides initial composer defaults with `contextDisplayMode: 'chips'`, `headerHint` (`showStatusDot: true`), `topOptions` (`add` dashed button, `agent` harness dropdown, `default` execution mode dropdown), `footerLeftOptions` (`efficiency` model dropdown, `effort` reasoning effort dropdown, `settings` icon button), and `footerRightActions` (`mic` voice input icon).
+- `DEFAULT_PROMPT_INPUT_CONFIG`: Provides initial composer defaults with `contextDisplayMode: 'chips'`, `headerHint` (`showStatusDot: true`), `topOptions` (`add` dashed button, `agent` harness dropdown, `default` execution mode dropdown), `footerLeftOptions` (`efficiency` model dropdown, `effort` reasoning effort dropdown, `settings` icon button), and `footerRightActions` (`image` attach image icon, `mic` voice input icon).
 - **View Models:** Defines `HarnessConnectionState`, `HarnessItemConnectionStatus`, `HarnessSummaryView`, `HarnessOptionChoiceView`, `HarnessAuthMethodView`, `HarnessCapabilitiesView`, `HarnessStateSnapshot`, `WorkspaceStorageBannerState`, `ToolCallViewModel` (including optional `locations` with `displayPath`/`verified` and `inputPreview`/`outputPreview`), `ToolApprovalViewModel`, `AgentQuestionViewModel`, and `TurnUsageSnapshot`.
-- **IPC Message Unions:** Defines `WebviewToExtensionMessage` (spanning ready/chat, options, selections/context search/attach/drop, external URL open, harness selection/test/refresh/login, turn cancel, tool approval/question resolution, diff preview, image paste, arena compare, raw prompt/response `.txt` download & editor open with optional `contentKind: 'prompt' | 'response'`, rename requests, and `requestWorkspaceTrust`) and `ExtensionToWebviewMessage` (spanning messages/config/context sync, `syncWorkspaceStorageState`, harness state sync, streaming deltas, usage, plan/tool updates, and inline approval/question prompts).
+- **IPC Message Unions:** Defines `WebviewToExtensionMessage` (spanning ready/chat, options, selections/context search/attach/drop, external URL open, harness selection/test/refresh/login, turn cancel, tool approval/question resolution, diff preview, image paste/picker, large pasted text & dropped text file staging, arena compare, raw prompt/response `.txt` download & editor open with optional `contentKind: 'prompt' | 'response'`, rename requests, and `requestWorkspaceTrust`) and `ExtensionToWebviewMessage` (spanning messages/config/context sync, `syncWorkspaceStorageState`, harness state sync, streaming deltas, usage, plan/tool updates, and inline approval/question prompts).
 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
@@ -84,9 +84,9 @@ Defines the shared TypeScript contract between the extension host and the `promp
 | `PromptOptionItem` | interface | `src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts`, `src/ui/sidePanel/components/promptInput/markup.ts` |
 | `PromptHeaderHint` | interface | _local / re-exported_ |
 | `PromptInputConfig` | interface | `src/ui/sidePanel/components/promptInput/client.ts`, `src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts`, `src/ui/sidePanel/components/promptInput/client/state/composerState.ts`, `src/ui/sidePanel/components/promptInput/markup.ts`, `src/ui/sidePanel/components/promptInput/script.ts`, `src/ui/sidePanel/sidePanelProvider.ts` |
-| `WebviewToExtensionMessage` | type | `src/ui/sidePanel/components/promptInput/client.ts`, `src/ui/sidePanel/components/promptInput/client/state/composerState.ts`, `src/ui/sidePanel/context/contextMessageHandler.ts`, `src/ui/sidePanel/harnessMessageHandler.ts`, `src/ui/sidePanel/sidePanelProvider.ts` |
+| `WebviewToExtensionMessage` | type | `src/ui/sidePanel/components/promptInput/client.ts`, `src/ui/sidePanel/components/promptInput/client/state/composerState.ts`, `src/ui/sidePanel/context/attachmentStagingService.ts`, `src/ui/sidePanel/context/contextMessageHandler.ts`, `src/ui/sidePanel/harnessMessageHandler.ts`, `src/ui/sidePanel/sidePanelProvider.ts` |
 | `WorkspaceStorageBannerState` | interface | `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` |
-| `ExtensionToWebviewMessage` | type | `src/ui/sidePanel/components/promptInput/client.ts`, `src/ui/sidePanel/context/contextMessageHandler.ts`, `src/ui/sidePanel/conversationMessageHandler.ts`, `src/ui/sidePanel/harnessMessageHandler.ts`, `src/ui/sidePanel/sidePanelProvider.ts` |
+| `ExtensionToWebviewMessage` | type | `src/ui/sidePanel/components/promptInput/client.ts`, `src/ui/sidePanel/context/attachmentStagingService.ts`, `src/ui/sidePanel/context/contextMessageHandler.ts`, `src/ui/sidePanel/conversationMessageHandler.ts`, `src/ui/sidePanel/harnessMessageHandler.ts`, `src/ui/sidePanel/sidePanelProvider.ts` |
 | `DEFAULT_PROMPT_INPUT_CONFIG` | const | `src/ui/sidePanel/components/promptInput/markup.ts`, `src/ui/sidePanel/components/promptInput/script.ts`, `src/ui/sidePanel/sidePanelProvider.ts` |
 <!-- AUTO:REFS:END -->
 

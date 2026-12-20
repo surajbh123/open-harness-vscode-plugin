@@ -16,6 +16,7 @@ exports:
   - createTextareaController
 depends_on:
   - src/constants.ts
+  - src/ui/sidePanel/components/promptInput/client/contextTray/attachmentIngestor.ts
   - src/ui/sidePanel/components/promptInput/localSlashCommands.ts
 type_depends_on:
   - src/stateStore/context/contextTypes.ts
@@ -24,7 +25,7 @@ used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/promptInput/client.ts
   - src/ui/sidePanel/components/promptInput/client/composer/index.ts
-doc_hash: 811e13edcf88
+doc_hash: 2663b0fd6f6c
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts`
@@ -37,7 +38,7 @@ Manages prompt textarea auto-resizing (up to 160 px), Send (`↑`) vs. Stop (`�
 - **Send/Stop button states:**
   - `activeTurn` active AND textarea empty -> **Stop mode** (`.is-stop`, enabled, stop icon `■`, tooltip `Stop generating (Esc)`). Submitting cancels the active turn.
   - `activeTurn` active AND textarea non-empty -> **Disabled Send mode** (`↑`, disabled; prevents mid-turn submission).
-  - No `activeTurn` -> **Send mode** (`↑`, enabled iff trimmed textarea value is non-empty).
+  - No `activeTurn` -> **Send mode** (`↑`, enabled iff trimmed textarea value is non-empty OR `state.attachedContext.length > 0`).
 - **Keydown delegation priority:** `dropdownHooks.handleKeyDown` -> `slashHooks.handleKeyDown` -> `mentionHooks.handleKeyDown` -> `Escape` (cancels `state.harness.activeTurn`) -> `Enter` without `Shift` (calls `submitPrompt()`).
 
 ## Public Contract & References
@@ -45,8 +46,8 @@ Manages prompt textarea auto-resizing (up to 160 px), Send (`↑`) vs. Stop (`�
 - `createTextareaController(state, promptForm, promptInput, sendButton, vscode, mentionHooks, dropdownHooks?, slashHooks?)`: Registers `submit` on `promptForm`, and `input`, `paste`, and `keydown` listeners on `promptInput`, then initializes button state via `updateSendButtonState()`.
 - `autoResize()`: Resets `promptInput.style.height` to `'auto'` and sets it to `Math.min(promptInput.scrollHeight, 160) + 'px'`.
 - `updateSendButtonState()`: Switches `#send-button` between Send (`↑`) and Stop (`■`) icons, disabled state, `.is-stop` class, and accessible labels based on `state.harness.activeTurn` and trimmed input text.
-- `submitPrompt()`: When a turn is active and input is empty, calls `cancelActiveTurn()` (`cancelActiveTurn` IPC); when idle and non-empty, closes mention/slash/dropdown popups, filters `state.trackedMentions` into valid `inlineMentions`, posts `sendMessage`, dispatches `hk-prompt-message-sent` on `window` (so an open split-mode Bookmarks pane collapses to reveal the harness response), clears input/mention tracking state, resizes, refreshes `#send-button`, and restores focus to `promptInput`.
-- Clipboard `paste` handler: Inspects `event.clipboardData.items` for `kind === 'file'` matching `SUPPORTED_PASTE_IMAGE_MIMES` (`image/png`, `image/jpeg`, `image/webp`, `image/gif`), prevents default paste, reads each file via `FileReader.readAsDataURL`, and posts `attachImageData`.
+- `submitPrompt()`: When a turn is active and input is empty, calls `cancelActiveTurn()` (`cancelActiveTurn` IPC); when idle and either textarea is non-empty or `state.attachedContext.length > 0`, closes mention/slash/dropdown popups, filters `state.trackedMentions` into valid `inlineMentions`, posts `sendMessage`, dispatches `hk-prompt-message-sent` on `window` (so an open split-mode Bookmarks pane collapses to reveal the harness response), clears input/mention tracking state, resizes, refreshes `#send-button`, and restores focus to `promptInput`.
+- Clipboard `paste` handler: Delegates to `handleComposerPaste(event, vscode, state.activeConversationId ?? undefined)` in `client/contextTray/attachmentIngestor.ts` for clipboard images, copied Explorer files/URIs, and large plain-text pastes.
 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
@@ -61,6 +62,7 @@ Manages prompt textarea auto-resizing (up to 160 px), Send (`↑`) vs. Stop (`�
 <!-- AUTO:DEPS:START -->
 - **Internal runtime dependencies:**
   - `src/constants.ts` — `UI_TEXT`
+  - `src/ui/sidePanel/components/promptInput/client/contextTray/attachmentIngestor.ts` — `handleComposerPaste`
   - `src/ui/sidePanel/components/promptInput/localSlashCommands.ts` — `parseLocalSlashCommand`
 - **Internal type-only dependencies:**
   - `src/stateStore/context/contextTypes.ts` — `InlineMentionSpan`
@@ -75,6 +77,7 @@ Manages prompt textarea auto-resizing (up to 160 px), Send (`↑`) vs. Stop (`�
 | `webview -> host` | `sendMessage` | `{ text, inlineMentions?, selectedOptions }` | `submitPrompt()` |
 | `webview -> host` | `cancelActiveTurn` | `{ turnId }` | `cancelActiveTurn()` via Stop button submit or `Escape` |
 | `webview -> host` | `attachImageData` | `{ displayName, mimeType, base64Data }` | `paste` event handler for clipboard image files |
+| `webview -> host` | `attachPastedText` | `{ conversationId?, text }` | `paste` event handler when plain text exceeds large-paste char/line threshold |
 | `webview <-> webview` | `hk-prompt-message-sent` (CustomEvent) | *(none)* | Dispatched on `window` by `submitPrompt()` after posting `sendMessage` |
 
 ## Invariants & Gotchas

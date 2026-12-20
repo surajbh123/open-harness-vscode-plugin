@@ -10,6 +10,8 @@ summary: Translates NormalizedTurnInput and attached workspace context into nati
 keywords: [prompt-translator, acp-content-blocks, xml-envelope, dirty-buffers, context-reference, additional-directories]
 # --- Auto-managed by docs:sync (do not edit manually) ---
 exports:
+  - LocalImageReference
+  - extractLocalImageReferences
   - translateToAcpContentBlocks
   - translateToXmlEnvelope
   - formatPromptSentToHarness
@@ -31,13 +33,13 @@ used_by:
   - src/harness/harnessSessionManager.ts
   - src/harness/index.ts
   - src/ui/sidePanel/harnessMessageHandler.ts
-doc_hash: d746b9161a04
+doc_hash: 259aaa293322
 ---
 
 # `src/harness/promptContextTranslator.ts`
 
 ## Purpose
-Translates Zolari's `NormalizedTurnInput` (prompt text plus `file`, `folder`, and `lines` `ContextReference` items) into either native ACP v1 `ContentBlock[]` items or a deterministic `<attached_context>` XML envelope fallback, and detects attached folders outside workspace roots for adapter directory whitelisting.
+Translates Zolari's `NormalizedTurnInput` (prompt text plus `file`, `folder`, `lines`, and `image` `ContextReference` items) into either native ACP v1 `ContentBlock[]` items or a deterministic `<attached_context>` XML envelope fallback, exports the vendor-neutral `LocalImageReference` / `extractLocalImageReferences()` path/URI primitive (zero base64), and detects external directories for attached folders, files, and images outside workspace roots for adapter directory whitelisting.
 - **Out of scope:** Context collection/search (`src/ui/sidePanel/context/*`), store persistence (`src/stateStore/context/*`), cross-harness conversation handoffs (`src/harness/crossHarnessHandoff.ts`), and wire transmission (`src/harness/adapters/*`).
 
 ## Data Flow
@@ -48,17 +50,21 @@ Translates Zolari's `NormalizedTurnInput` (prompt text plus `file`, `folder`, an
 
 ## Public Contract & References
 ### Behaviour & Side Effects
+- `extractLocalImageReferences(context)`: Extracts all attached `image` references with a non-empty local disk path (and not marked `missing`) into vendor-neutral `LocalImageReference` records (`path`, `relativePath`, `uri`, `displayName`, `mimeType`, `byteLength`) without base64 payloads.
 - `translateToAcpContentBlocks(input)`: Emits `{ type: 'text', text: input.text }` first, followed by one ACP `ContentBlock` per `attachedContext` item:
-  - `file`: If the file is currently open in VS Code with unsaved edits (`doc.isDirty`) and UTF-8 byte length `<= 32 KB` (`MAX_INLINE_FILE_BYTES`), embeds a `{ type: 'resource' }` block with live buffer text; otherwise emits a lightweight `{ type: 'resource_link' }` block with `file://` URI, display name, and inferred MIME type.
+  - `file`: For auto-staged large pasted text files (`source === 'pasted'`), embeds a `{ type: 'resource' }` block if UTF-8 size `<= 64 KB` (`MAX_INLINE_PASTED_BYTES`, preferring live open editor buffers). For other files, embeds a `{ type: 'resource' }` block when open with unsaved edits (`doc.isDirty`) and UTF-8 byte length `<= 32 KB` (`MAX_INLINE_FILE_BYTES`). Otherwise emits a lightweight `{ type: 'resource_link' }` block with `file://` absolute URI, `name: displayName`, `title: relativePath`, and inferred MIME type.
   - `lines`: Always embeds a `{ type: 'resource' }` block with `#L<start>` or `#L<start>-L<end>` URI fragment, header comment (including optional bookmark `note`), and exact line contents.
   - `folder`: Walks the directory (up to depth 3, max 100 entries, skipping ignored build/VCS folders) and emits a `{ type: 'resource', mimeType: 'text/plain' }` block containing the bounded listing.
-- `translateToXmlEnvelope(input)`: Returns `input.text` unchanged when `attachedContext` is empty; otherwise prepends a deterministic `<attached_context>` wrapper containing `<folder>`, `<file>` (inlining dirty open buffers `<= 32 KB` with `dirty="true"`), and `<selection>` elements (with `lines`, optional `language`, and optional `note`).
+  - `image`: Emits a lightweight `{ type: 'resource_link' }` block via `extractLocalImageReferences()` carrying the `file://` URI, `name`, `title: relativePath`, and `mimeType` (zero base64 — underlying harness decides how to read it).
+- `translateToXmlEnvelope(input)`: Returns `input.text` unchanged when `attachedContext` is empty (or yields no renderable entries); otherwise prepends a deterministic `<attached_context>` wrapper containing `<folder>`, `<file>` (inlining pasted files `<= 64 KB` with `source="pasted"` or dirty open buffers `<= 32 KB` with `dirty="true"`), `<selection>`, and `<image>` elements, emitting **both** `path` (workspace-relative) and `absolutePath` (canonical absolute path on disk) on every entry (plus `uri` on `<image>`).
 - `formatPromptSentToHarness(input, options?)`: Formats the exact prompt payload dispatched to a harness for inspection, copy, and `.txt` export — returning pretty-printed ACP `ContentBlock[]` JSON when `useAcpContentBlocks` is enabled and non-trivial (or plain text for single-text blocks), or the combined `historyTransfer.xmlEnvelope` + `translateToXmlEnvelope()` string otherwise.
-- `extractAdditionalDirectories(context, workspaceRoots)`: Pure helper returning deduplicated `path.resolve`-normalized paths for `folder` references that lie outside all provided `workspaceRoots`.
+- `extractAdditionalDirectories(context, workspaceRoots)`: Pure helper returning deduplicated `path.resolve`-normalized directory paths for `folder` references and parent directories of `file` and `image` references (such as external dropped files or promoted attachments) that lie outside all provided `workspaceRoots`.
 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
+| `LocalImageReference` | interface | _local / re-exported_ |
+| `extractLocalImageReferences` | `(context: readonly ContextReference[] \| undefined) -> LocalImageReference[]` | `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter.sendTurn()`) |
 | `translateToAcpContentBlocks` | `(input: NormalizedTurnInput) -> Promise<ContentBlock[]>` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.sendTurn()`) |
 | `translateToXmlEnvelope` | `(input: NormalizedTurnInput) -> Promise<string>` | `src/harness/adapters/acpHarnessAdapter.ts` (`AcpHarnessAdapter.sendTurn()`); `src/harness/adapters/agyStreamJsonAdapter.ts` (`AgyStreamJsonAdapter.sendTurn()`); `src/harness/adapters/claudeStreamJsonAdapter.ts` (`ClaudeStreamJsonAdapter.sendTurn()`); `src/harness/adapters/codexAppServerAdapter.ts` (`CodexAppServerAdapter.sendTurn()`); `src/harness/adapters/cursorStreamJsonAdapter.ts` (`CursorStreamJsonAdapter.sendTurn()`); `src/harness/adapters/gooseStreamJsonAdapter.ts` (`GooseStreamJsonAdapter.sendTurn()`); *(+2 more files)* |
 | `formatPromptSentToHarness` | `(input: NormalizedTurnInput, options?: { useAcpContentBlocks?: boolean }) -> Promise<string>` | `src/harness/harnessSessionManager.ts` (`HarnessSessionManager.sendPrompt()`) |
@@ -71,7 +77,7 @@ Translates Zolari's `NormalizedTurnInput` (prompt text plus `file`, `folder`, an
   - `src/harness/conversationHistoryTransfer.ts` — `generateCollisionSafeNonce`
 - **Internal type-only dependencies:**
   - `src/harness/harnessTypes.ts` — `NormalizedTurnInput`
-  - `src/stateStore/context/index.ts` — `ContextReference`, `FileContextReference`, `FolderContextReference`, `LinesContextReference`
+  - `src/stateStore/context/index.ts` — `ContextReference`, `FileContextReference`, `FolderContextReference`, `ImageContextMimeType`, `LinesContextReference`
 - **External packages:** `fs/promises`, `path`, `vscode`
 - **External type-only packages:** `@agentclientprotocol/sdk`
 <!-- AUTO:DEPS:END -->

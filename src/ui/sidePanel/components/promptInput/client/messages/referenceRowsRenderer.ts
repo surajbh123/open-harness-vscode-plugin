@@ -1,6 +1,7 @@
 import { UI_TEXT } from '../../../../../../constants';
 import {
 	ContextReference,
+	ImageContextReference,
 	LinesContextReference,
 	formatLineRange,
 } from '../../../../../../stateStore/context/contextTypes';
@@ -29,11 +30,19 @@ function formatReferenceLabel(ref: ContextReference): string {
 	return ref.displayName;
 }
 
-/** Formats the hover tooltip showing the full path and optional line range. */
+/** Formats the hover tooltip showing both relative and absolute paths when they differ. */
 function formatReferenceTitle(ref: ContextReference): string {
-	return ref.kind === 'lines'
-		? `${ref.path} (${formatLineRange(ref.startLine, ref.endLine)})`
-		: ref.path;
+	if (ref.kind === 'lines') {
+		const range = formatLineRange(ref.startLine, ref.endLine);
+		if (ref.relativePath && ref.relativePath !== ref.path) {
+			return `${ref.relativePath} (${range})\n${ref.path}`;
+		}
+		return `${ref.path} (${range})`;
+	}
+	if (ref.relativePath && ref.path && ref.relativePath !== ref.path) {
+		return `${ref.relativePath}\n${ref.path}`;
+	}
+	return ref.path || ref.relativePath || ref.displayName;
 }
 
 /** Resolves the trusted SVG icon markup for a compact user context pill. */
@@ -45,6 +54,9 @@ function getUserPillIconMarkup(
 		return icons['file-text'] ?? icons.lines ?? '';
 	}
 	if (ref.kind === 'file') {
+		if (ref.source === 'pasted') {
+			return icons['file-text'] ?? icons.file ?? '';
+		}
 		return icons.file ?? icons['file-text'] ?? '';
 	}
 	return icons[ref.kind] ?? '';
@@ -62,10 +74,11 @@ function buildUserContextPill(
 	pill.title = formatReferenceTitle(ref);
 	pill.addEventListener('click', () => navigateToReference(ref, vscode));
 
-	if (ref.kind === 'image' && ref.dataUrlPreview) {
+	const thumbSrc = ref.kind === 'image' ? (ref.webviewUri ?? ref.dataUrlPreview) : undefined;
+	if (thumbSrc) {
 		const thumb = document.createElement('img');
 		thumb.className = 'hk-user-context-pill-thumb';
-		thumb.src = ref.dataUrlPreview;
+		thumb.src = thumbSrc;
 		thumb.alt = ref.displayName;
 		pill.appendChild(thumb);
 	} else {
@@ -88,6 +101,49 @@ function buildUserContextPill(
 	pill.appendChild(arrowSpan);
 
 	return pill;
+}
+
+/** Builds a compact thumbnail strip for image attachments rendered inside a submitted user bubble. */
+function buildUserImageStrip(
+	images: readonly ImageContextReference[],
+	icons: Readonly<Record<string, string>>,
+	vscode: VsCodeWebviewApi
+): HTMLElement {
+	const strip = document.createElement('div');
+	strip.className = 'hk-user-image-strip';
+
+	for (const img of images) {
+		const card = document.createElement('button');
+		card.type = 'button';
+		card.className = img.missing
+			? 'hk-user-image-card hk-user-image-card--missing'
+			: 'hk-user-image-card';
+		card.title = img.missing
+			? `${img.displayName} (image file missing)`
+			: formatReferenceTitle(img);
+		if (!img.missing && img.path) {
+			card.addEventListener('click', () => navigateToReference(img, vscode));
+		} else {
+			card.disabled = true;
+		}
+
+		const thumbSrc = img.webviewUri ?? img.dataUrlPreview;
+		if (!img.missing && thumbSrc) {
+			const el = document.createElement('img');
+			el.className = 'hk-user-image-card-img';
+			el.src = thumbSrc;
+			el.alt = img.displayName;
+			card.appendChild(el);
+		} else {
+			const fallback = document.createElement('span');
+			fallback.className = 'hk-user-image-card-fallback';
+			fallback.innerHTML = icons.image ?? '';
+			card.appendChild(fallback);
+		}
+		strip.appendChild(card);
+	}
+
+	return strip;
 }
 
 /** Builds a collapsible inline code preview block for a `lines` reference. */
@@ -198,6 +254,11 @@ export function renderUserContextRows(
 	headerLabel.className = 'hk-user-context-header-label';
 	headerLabel.textContent = `${UI_TEXT.MESSAGE_CONTEXT_LABEL} (${items.length})`;
 	header.appendChild(headerLabel);
+
+	const images = items.filter((item): item is ImageContextReference => item.kind === 'image');
+	if (images.length > 0) {
+		container.appendChild(buildUserImageStrip(images, icons, vscode));
+	}
 
 	const pillsGrid = document.createElement('div');
 	pillsGrid.className = 'hk-user-context-pills';

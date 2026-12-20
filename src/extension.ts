@@ -17,6 +17,7 @@ import { escapeQuickPickCodicons } from './stateStore/conversationTitle';
 import { WorkspaceStorageService } from './stateStore/storage';
 import { registerLauncher } from './ui/launcher';
 import { openSidePanel, registerSidePanel, type ZolariSidePanelProvider } from './ui/sidePanel';
+import { registerDropZoneTreeView } from './ui/sidePanel/context';
 import { flushLogger, getLogDirectoryPath, initLogger, logger } from './utils/logger/logger';
 
 let activeHarnessSessionManager: HarnessSessionManager | undefined;
@@ -369,6 +370,25 @@ export function activate(context: vscode.ExtensionContext) {
 		}
 	);
 
+	const addResourceToChatDisposable = vscode.commands.registerCommand(
+		COMMANDS.ADD_RESOURCE_TO_CHAT,
+		async (uri?: vscode.Uri, selectedUris?: vscode.Uri[]) => {
+			const targets =
+				Array.isArray(selectedUris) && selectedUris.length > 0
+					? selectedUris
+					: uri
+						? [uri]
+						: vscode.window.activeTextEditor?.document.uri
+							? [vscode.window.activeTextEditor.document.uri]
+							: [];
+			if (targets.length === 0) {
+				return;
+			}
+			await openSidePanel();
+			await sidePanelProvider.addResourceUrisToContext(targets, true);
+		}
+	);
+
 	context.subscriptions.push(
 		helloWorldDisposable,
 		harnessLoginDisposable,
@@ -376,8 +396,18 @@ export function activate(context: vscode.ExtensionContext) {
 		openLogsFolderDisposable,
 		newConversationDisposable,
 		searchConversationsDisposable,
-		renameConversationDisposable
+		renameConversationDisposable,
+		addResourceToChatDisposable
 	);
+
+	registerDropZoneTreeView(context, {
+		onAttachUris: async (uris) => {
+			await sidePanelProvider.addResourceUrisToContext(uris, true);
+		},
+		onAttachFileBytes: async (fileName, bytes) => {
+			await sidePanelProvider.addDroppedFileBytesToContext(fileName, bytes, true);
+		},
+	});
 
 	registerChunkSelector(context, {
 		getChatSelectionStore: () => sidePanelProvider.getChatSelectionStore(),

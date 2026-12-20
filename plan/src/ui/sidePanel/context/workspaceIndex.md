@@ -19,8 +19,9 @@ depends_on:
   - src/constants.ts
   - src/stateStore/context/index.ts
   - src/utils/logger/logger.ts
-used_by_count: 5
+used_by_count: 6
 used_by:
+  - src/ui/sidePanel/context/attachmentStagingService.ts
   - src/ui/sidePanel/context/contextMessageHandler.ts
   - src/ui/sidePanel/context/contextSearchService.ts
   - src/ui/sidePanel/context/index.ts
@@ -52,8 +53,8 @@ Maintains an in-memory cache of workspace files and unique ancestor folders (wit
 | `IndexedFileEntry` | interface | _local / re-exported_ |
 | `IndexedFolderEntry` | interface | _local / re-exported_ |
 | `WorkspaceIndexSnapshot` | interface | _local / re-exported_ |
-| `toWorkspaceRelativePath` | `(fsPath: string) -> string` | `src/ui/sidePanel/context/contextMessageHandler.ts` (`handleOpenAddContextPicker()`); `src/ui/sidePanel/context/metadataResolver.ts` (`resolveContextAttachment()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.addLineChunksToContext()`, `ZolariSidePanelProvider.syncChatSelections()`) |
-| `WorkspaceIndex` | class (implements `vscode.Disposable`) | `src/ui/sidePanel/context/contextMessageHandler.ts`; `src/ui/sidePanel/context/contextSearchService.ts`; `src/ui/sidePanel/context/metadataResolver.ts` (`resolveContextAttachment()`, `resolveDroppedUri()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider`, `ZolariSidePanelProvider.constructor()`) |
+| `toWorkspaceRelativePath` | `(fsPath: string) -> string` | `src/ui/sidePanel/context/attachmentStagingService.ts` (`attachResourceUrisToContext()`, `openImagePickerAndAttach()`); `src/ui/sidePanel/context/contextMessageHandler.ts` (`handleOpenAddContextPicker()`); `src/ui/sidePanel/context/metadataResolver.ts` (`resolveContextAttachment()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.addLineChunksToContext()`, `ZolariSidePanelProvider.syncChatSelections()`) |
+| `WorkspaceIndex` | class (implements `vscode.Disposable`) | `src/ui/sidePanel/context/attachmentStagingService.ts`; `src/ui/sidePanel/context/contextMessageHandler.ts`; `src/ui/sidePanel/context/contextSearchService.ts`; `src/ui/sidePanel/context/metadataResolver.ts` (`resolveContextAttachment()`, `resolveDroppedUri()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider`, `ZolariSidePanelProvider.constructor()`) |
 | `.invalidate` | `() -> void` | _internal / unused_ |
 | `.getSnapshot` | `() -> Promise<WorkspaceIndexSnapshot>` | `src/ui/sidePanel/context/contextMessageHandler.ts` (`handleOpenAddContextPicker()`); `src/ui/sidePanel/context/contextSearchService.ts` (`searchContext()`) |
 | `.getFolderFileCount` | `(folderPath: string) -> Promise<number>` | `src/ui/sidePanel/context/metadataResolver.ts` (`resolveContextAttachment()`) |

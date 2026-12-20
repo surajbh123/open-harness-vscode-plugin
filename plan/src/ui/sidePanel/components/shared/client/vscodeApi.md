@@ -13,7 +13,7 @@ exports:
   - VsCodeWebviewApi
   - getVsCodeApi
 depends_on: []
-used_by_count: 20
+used_by_count: 21
 used_by:
   - src/ui/sidePanel/components/bookmarks/client.ts
   - src/ui/sidePanel/components/conversationHistory/client.ts
@@ -23,8 +23,8 @@ used_by:
   - src/ui/sidePanel/components/promptInput/client.ts
   - src/ui/sidePanel/components/promptInput/client/composer/optionsController.ts
   - src/ui/sidePanel/components/promptInput/client/composer/textareaController.ts
+  - src/ui/sidePanel/components/promptInput/client/contextTray/attachmentIngestor.ts
   - src/ui/sidePanel/components/promptInput/client/contextTray/compactChipsRenderer.ts
-  - src/ui/sidePanel/components/promptInput/client/contextTray/dropZoneHandler.ts
 doc_hash: 712628b42fe7
 ---
 

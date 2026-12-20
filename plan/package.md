@@ -10,11 +10,11 @@ summary: Extension manifest defining activation events, Workspace Trust boundari
 keywords: [manifest, contributions, commands, menus, views, workspace-trust, settings, scripts]
 manifest_refs:
   - contributes.configuration: zolari.logging.enabled, zolari.harnesses
-  - contributes.commands: Zolari.helloWorld, Zolari.addSelectionToChat, Zolari.addSelectionToBookmarks, Zolari.openWindow, Zolari.newConversation, Zolari.searchConversations, Zolari.renameConversation, zolari.harness.login, zolari.harness.restart, zolari.logging.openLogsFolder
+  - contributes.commands: Zolari.helloWorld, Zolari.addSelectionToChat, Zolari.addSelectionToBookmarks, Zolari.addResourceToChat, Zolari.openWindow, Zolari.newConversation, Zolari.searchConversations, Zolari.renameConversation, zolari.harness.login, zolari.harness.restart, zolari.logging.openLogsFolder
   - contributes.keybindings: Zolari.searchConversations (Ctrl+Alt+F / Cmd+Alt+F), Zolari.renameConversation (F2 when !zolari.historyViewVisible)
   - contributes.submenus: Zolari.selectionMenu
   - contributes.viewsContainers: secondarySidebar:zolari-side-panel
-  - contributes.views: Zolari.sidePanelView
+  - contributes.views: Zolari.sidePanelView, Zolari.dropZoneView
 activation_events:
   - onStartupFinished
 # --- Auto-managed by docs:sync (do not edit manually) ---
@@ -22,7 +22,7 @@ exports: []
 depends_on: []
 used_by_count: 0
 used_by: []
-doc_hash: bd7b3e51b67e
+doc_hash: e1d0e4eb9ff4
 ---
 
 # `package.json`
@@ -45,6 +45,7 @@ Declares the **Zolari** (`zolari`) VS Code extension manifest: activation lifecy
   - `Zolari.helloWorld` (`Hello World`)
   - `Zolari.addSelectionToChat` (`Zolari: Add Selection to Chat`)
   - `Zolari.addSelectionToBookmarks` (`Zolari: Add Selection to Bookmarks`)
+  - `Zolari.addResourceToChat` (`Zolari: Add to Chat`)
   - `Zolari.openWindow` (`Zolari: Toggle Zolari`, icon `resources/icon.svg`)
   - `Zolari.newConversation` (`Zolari: New Conversation`)
   - `Zolari.searchConversations` (`Zolari: Search Conversations`)
@@ -58,8 +59,9 @@ Declares the **Zolari** (`zolari`) VS Code extension manifest: activation lifecy
 - **Submenus & Menus (`contributes.submenus`, `contributes.menus`):**
   - `editor/context` -> `Zolari.selectionMenu` (`when: "editorHasSelection"`, `group: "Zolari@1"`), exposing `Zolari.addSelectionToChat` (`1_selection@1`) and `Zolari.addSelectionToBookmarks` (`1_selection@2`).
   - `editor/title` -> `Zolari.openWindow` (`group: "navigation@1"`), rendering the top-right Zolari SVG logo when an editor is open.
+  - `explorer/context` and `editor/title/context` -> `Zolari.addResourceToChat` (`group: "Zolari@1"`), allowing 1-click attachment of Explorer files, folders, images, or open editor tabs to Chat.
 - **Views (`contributes.viewsContainers`, `contributes.views`):**
-  - `secondarySidebar` container `zolari-side-panel` (`Zolari`, `resources/icon.svg`) containing webview `Zolari.sidePanelView` (implicitly exposes VS Code's `Zolari.sidePanelView.focus` command).
+  - `secondarySidebar` container `zolari-side-panel` (`Zolari`, `resources/icon.svg`) containing webview `Zolari.sidePanelView` (implicitly exposes VS Code's `Zolari.sidePanelView.focus` command) and native tree view `Zolari.dropZoneView` (`Drop to Attach`, supporting no-`Shift` drag-and-drop).
 
 ### Scripts & Dependencies
 - `compile`: `npm run check-types && npm run lint && node esbuild.js`

@@ -22,7 +22,7 @@ used_by:
   - src/ui/sidePanel/components/promptInput/client/messages/assistantTurnRenderer.ts
   - src/ui/sidePanel/components/promptInput/client/messages/index.ts
   - src/ui/sidePanel/components/promptInput/client/messages/messageListController.ts
-doc_hash: c47ed33eac49
+doc_hash: 720e9099bf9f
 ---
 
 # `src/ui/sidePanel/components/promptInput/client/messages/referenceRowsRenderer.ts`
@@ -33,7 +33,7 @@ Renders compact `Context (N)` wrapping context pill grids inside submitted user 
 
 ## Public Contract & References
 ### Behaviour & Side Effects
-- `renderUserContextRows(items, icons, vscode)`: Builds `.hk-message-ref-rows.hk-message-ref-rows--user` separated by a top divider, with a paperclip-prefixed `.hk-user-context-header` (`Context (${items.length})`) and a wrapping `.hk-user-context-pills` grid of clickable `<button class="hk-user-context-pill">` items displaying a kind-appropriate icon (document-with-lines `file-text` for `lines`, `file` for files, `folder` for folders, thumbnail or `image` icon for images), compact formatted label, and trailing `↗` arrow; clicking any pill posts `openContextItem`.
+- `renderUserContextRows(items, icons, vscode)`: Builds `.hk-message-ref-rows.hk-message-ref-rows--user` separated by a top divider, with an optional `.hk-user-image-strip` thumbnail gallery for attached images (click to open in VS Code, muted fallback when `missing === true`), a paperclip-prefixed `.hk-user-context-header` (`Context (${items.length})`), and a wrapping `.hk-user-context-pills` grid of clickable `<button class="hk-user-context-pill">` items displaying a kind-appropriate icon (`file-text` for `lines` and pasted `file`s, `file` for workspace files, `folder` for folders, `webviewUri ?? dataUrlPreview` thumbnail or `image` icon for images), hover tooltips showing both relative and absolute paths when they differ, compact formatted label, and trailing `↗` arrow; clicking any pill posts `openContextItem`.
 - `renderQuickActionRows(items, icons, vscode)`: Builds `.hk-message-ref-rows.hk-message-ref-rows--action` with full-width rows and expanded action labels (`UI_TEXT.ACTION_JUMP_TO_FOLDER`, `UI_TEXT.ACTION_OPEN`, `UI_TEXT.ACTION_PREVIEW_LINES`).
 - Quick-action row click interactions: Clicking the main label button always posts `openContextItem` to the extension host; clicking the right action button toggles an inline `<pre class="hk-ref-preview-drawer"><code>` snippet drawer (with 1-based line numbers) when `ref.kind === 'lines'` and `ref.lines.length > 0`, otherwise falls back to posting `openContextItem`.
 
@@ -48,7 +48,7 @@ Renders compact `Context (N)` wrapping context pill grids inside submitted user 
 <!-- AUTO:DEPS:START -->
 - **Internal runtime dependencies:**
   - `src/constants.ts` — `UI_TEXT`
-  - `src/stateStore/context/contextTypes.ts` — `ContextReference`, `formatLineRange`, `LinesContextReference`
+  - `src/stateStore/context/contextTypes.ts` — `ContextReference`, `formatLineRange`, `ImageContextReference`, `LinesContextReference`
 - **Internal type-only dependencies:**
   - `src/ui/sidePanel/components/promptInput/client/state/composerState.ts` — `VsCodeWebviewApi`
 <!-- AUTO:DEPS:END -->

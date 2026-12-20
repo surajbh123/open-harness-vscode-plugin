@@ -16,8 +16,13 @@ const CONVERSATION_ID_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/;
 /** Windows DOS device names that are invalid file or folder stems regardless of extension. */
 const WINDOWS_RESERVED_STEM_PATTERN = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
 
-/** Strict allowlist for content-addressed raster image attachment filenames (`<16hex>.<ext>`). */
-const ATTACHMENT_FILENAME_PATTERN = /^[0-9a-f]{16}\.(?:png|jpg|webp|gif)$/;
+/**
+ * Strict allowlist for attachment filenames stored under `attachments/`:
+ * - Content-addressed raster images: `<16hex>.<png|jpg|webp|gif>`
+ * - Auto-converted large pasted text files: `paste-<8hex>.<txt|json|md>`
+ */
+const ATTACHMENT_FILENAME_PATTERN =
+	/^(?:[0-9a-f]{16}\.(?:png|jpg|webp|gif)|paste-[0-9a-f]{8}\.(?:txt|json|md))$/;
 
 /** Path segments blocked from agent `fs/read_text_file` callbacks for host credential protection. */
 const SENSITIVE_PATH_SEGMENTS = new Set(['.ssh', '.aws', '.gnupg']);

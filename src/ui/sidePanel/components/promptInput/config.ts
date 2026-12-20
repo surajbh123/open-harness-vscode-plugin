@@ -325,6 +325,21 @@ export type WebviewToExtensionMessage =
 			height?: number;
 	  }
 	| {
+			type: 'openImagePicker';
+			conversationId?: string;
+	  }
+	| {
+			type: 'attachPastedText';
+			conversationId?: string;
+			text: string;
+	  }
+	| {
+			type: 'attachDroppedFileData';
+			conversationId?: string;
+			displayName: string;
+			content: string;
+	  }
+	| {
 			type: 'runArenaCompare';
 			conversationId?: string;
 			leftHarnessId: string;
@@ -593,6 +608,13 @@ export const DEFAULT_PROMPT_INPUT_CONFIG: PromptInputConfig = {
 		},
 	],
 	footerRightActions: [
+		{
+			id: 'image',
+			icon: 'image',
+			variant: 'icon',
+			tooltip: UI_TEXT.ATTACH_IMAGE_TOOLTIP,
+			enabled: true,
+		},
 		{
 			id: 'mic',
 			icon: 'mic',

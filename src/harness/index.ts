@@ -113,7 +113,9 @@ export { ZolariIdeMcpServer } from './mcp/zolariIdeMcpServer';
 export type { ZolariIdeMcpServerDeps } from './mcp/zolariIdeMcpServer';
 export {
 	extractAdditionalDirectories,
+	extractLocalImageReferences,
 	formatPromptSentToHarness,
 	translateToAcpContentBlocks,
 	translateToXmlEnvelope,
 } from './promptContextTranslator';
+export type { LocalImageReference } from './promptContextTranslator';

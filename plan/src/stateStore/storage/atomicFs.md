@@ -48,7 +48,7 @@ Provides crash-safe, Windows-resilient filesystem primitives for workspace stora
 | `AdvisoryLockOptions` | interface | _local / re-exported_ |
 | `ReadJsonSafeOptions` | interface | _local / re-exported_ |
 | `ensurePrivateDirectory` | `(dirPath: string) -> Promise<void>` | `src/stateStore/storage/workspaceStorageService.ts` (`WorkspaceStorageService.performInitialize()`, `WorkspaceStorageService.promoteStagedAttachments()`) |
-| `writeFileAtomic` | `(targetFsPath: string, data: Uint8Array \| string, options?: AtomicWriteOptions) -> Promise<void>` | `src/stateStore/storage/workspaceStorageService.ts` (`WorkspaceStorageService.promoteStagedAttachments()`, `WorkspaceStorageService.stageImageAttachment()`, `WorkspaceStorageService.writeJsonAtomic()`) |
+| `writeFileAtomic` | `(targetFsPath: string, data: Uint8Array \| string, options?: AtomicWriteOptions) -> Promise<void>` | `src/stateStore/storage/workspaceStorageService.ts` (`WorkspaceStorageService.promoteStagedAttachments()`, `WorkspaceStorageService.stageImageAttachment()`, `WorkspaceStorageService.stageTextAttachment()`, `WorkspaceStorageService.writeJsonAtomic()`) |
 | `withAdvisoryFileLock` | `(lockFilePath: string, task: () => Promise<T>, options?: AdvisoryLockOptions) -> Promise<T>` | `src/stateStore/storage/workspaceStorageService.ts` (`WorkspaceStorageService.withConversationsIndexLock()`) |
 | `readJsonSafe` | `(filePath: string, options?: ReadJsonSafeOptions) -> Promise<T \| undefined>` | `src/stateStore/storage/workspaceStorageService.ts` (`WorkspaceStorageService.readJson()`) |
 | `quarantineCorruptFile` | `(filePath: string, corruptDirPath: string) -> Promise<string \| undefined>` | _entry point / internal_ |

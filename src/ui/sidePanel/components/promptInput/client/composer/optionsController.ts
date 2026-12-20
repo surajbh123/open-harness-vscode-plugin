@@ -829,7 +829,18 @@ export function createOptionsController(
 		const optionId = button.dataset.optionId;
 		if (optionId === 'add') {
 			closeDropdown();
-			vscode.postMessage({ type: 'openAddContextPicker' });
+			vscode.postMessage({
+				type: 'openAddContextPicker',
+				conversationId: state.activeConversationId ?? undefined,
+			});
+			return;
+		}
+		if (optionId === 'image') {
+			closeDropdown();
+			vscode.postMessage({
+				type: 'openImagePicker',
+				conversationId: state.activeConversationId ?? undefined,
+			});
 			return;
 		}
 

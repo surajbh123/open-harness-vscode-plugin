@@ -33,7 +33,7 @@ Serializes concurrent asynchronous operations targeting the same storage path ke
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `PathLockManager` | class | `src/stateStore/storage/workspaceStorageService.ts` (`WorkspaceStorageService`) |
-| `.runExclusive` | `(key: string, task: () => Promise<T>) -> Promise<T>` | `src/stateStore/storage/workspaceStorageService.ts` (`WorkspaceStorageService.deleteDirectoryIfExists()`, `WorkspaceStorageService.deleteFileIfExists()`, `WorkspaceStorageService.stageImageAttachment()`, `WorkspaceStorageService.withConversationsIndexLock()`, `WorkspaceStorageService.writeJsonAtomic()`) |
+| `.runExclusive` | `(key: string, task: () => Promise<T>) -> Promise<T>` | `src/stateStore/storage/workspaceStorageService.ts` (`WorkspaceStorageService.deleteDirectoryIfExists()`, `WorkspaceStorageService.deleteFileIfExists()`, `WorkspaceStorageService.stageImageAttachment()`, `WorkspaceStorageService.stageTextAttachment()`, `WorkspaceStorageService.withConversationsIndexLock()`, `WorkspaceStorageService.writeJsonAtomic()`) |
 | `.getActiveCount` | `() -> number` | _internal / unused_ |
 | `.waitForAll` | `() -> Promise<void>` | `src/stateStore/storage/workspaceStorageService.ts` (`WorkspaceStorageService.flush()`) |
 <!-- AUTO:REFS:END -->

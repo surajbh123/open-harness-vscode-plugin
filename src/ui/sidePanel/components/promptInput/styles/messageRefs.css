@@ -122,6 +122,54 @@
 	gap: 6px;
 }
 
+.hk-user-image-strip {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+}
+
+.hk-user-image-card {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 56px;
+	height: 56px;
+	padding: 0;
+	border-radius: 7px;
+	overflow: hidden;
+	border: 1px solid var(--vscode-panel-border, rgba(255, 255, 255, 0.14));
+	background-color: var(--vscode-editorWidget-background, rgba(0, 0, 0, 0.24));
+	cursor: pointer;
+	transition: border-color 120ms ease, transform 120ms ease;
+}
+
+.hk-user-image-card:hover:not(:disabled),
+.hk-user-image-card:focus-visible:not(:disabled) {
+	outline: none;
+	border-color: var(--vscode-focusBorder, #3794ff);
+	transform: translateY(-1px);
+}
+
+.hk-user-image-card--missing {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+
+.hk-user-image-card-img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
+}
+
+.hk-user-image-card-fallback {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	color: var(--vscode-descriptionForeground);
+}
+
 .hk-user-context-pill {
 	display: inline-flex;
 	align-items: center;

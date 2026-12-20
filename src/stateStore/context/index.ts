@@ -8,6 +8,7 @@ export {
 	ContextSearchCandidate,
 	ContextTrigger,
 	FileContextReference,
+	FileContextSource,
 	FolderContextReference,
 	ImageContextMimeType,
 	ImageContextReference,

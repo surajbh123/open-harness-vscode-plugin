@@ -18,10 +18,11 @@ depends_on:
   - src/utils/logger/logger.ts
 type_depends_on:
   - src/stateStore/lineStore.ts
-used_by_count: 8
+used_by_count: 9
 used_by:
   - src/stateStore/context/index.ts
   - src/stateStore/conversationRuntimeRegistry.ts
+  - src/ui/sidePanel/context/attachmentStagingService.ts
   - src/ui/sidePanel/context/contextMessageHandler.ts
   - src/ui/sidePanel/context/contextSearchService.ts
   - src/ui/sidePanel/context/metadataResolver.ts
@@ -52,9 +53,9 @@ Holds the pending composer context references (`folder`, `file`, `lines`, and st
 | Symbol | Signature / Kind | Callers / Usage |
 | --- | --- | --- |
 | `NewContextReference` | type | `src/ui/sidePanel/context/metadataResolver.ts` |
-| `ContextStore` | class | `src/stateStore/conversationRuntimeRegistry.ts` (`ConversationRuntimeRegistry.getOrCreate()`, `module`); `src/ui/sidePanel/context/contextMessageHandler.ts`; `src/ui/sidePanel/context/contextSearchService.ts`; `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider`, `ZolariSidePanelProvider.constructor()`, `ZolariSidePanelProvider.getContextStore()`) |
-| `.addItem` | `(input: NewContextReference, preferredId?: string) -> ContextReference` | `src/ui/sidePanel/context/contextMessageHandler.ts` (`handleAttachImageData()`, `handleContextWebviewMessage()`, `handleOpenAddContextPicker()`) |
-| `.addItems` | `(inputs: readonly NewContextReference[]) -> ContextReference[]` | `src/ui/sidePanel/context/contextMessageHandler.ts` (`handleContextWebviewMessage()`) |
+| `ContextStore` | class | `src/stateStore/conversationRuntimeRegistry.ts` (`ConversationRuntimeRegistry.getOrCreate()`, `module`); `src/ui/sidePanel/context/attachmentStagingService.ts`; `src/ui/sidePanel/context/contextMessageHandler.ts`; `src/ui/sidePanel/context/contextSearchService.ts`; `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider`, `ZolariSidePanelProvider.constructor()`, `ZolariSidePanelProvider.getContextStore()`) |
+| `.addItem` | `(input: NewContextReference, preferredId?: string) -> ContextReference` | `src/ui/sidePanel/context/attachmentStagingService.ts` (`attachPastedTextAsFile()`, `attachResourceUrisToContext()`, `stageAndAttachImageBuffer()`); `src/ui/sidePanel/context/contextMessageHandler.ts` (`handleContextWebviewMessage()`, `handleOpenAddContextPicker()`) |
+| `.addItems` | `(inputs: readonly NewContextReference[]) -> ContextReference[]` | _internal / unused_ |
 | `.addLineChunks` | `(chunks: readonly SelectedLineChunk[], toRelativePath?: (absolutePath: string) => string) -> LinesContextReference[]` | `src/ui/sidePanel/context/contextMessageHandler.ts` (`handleOpenAddContextPicker()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.addLineChunksToContext()`, `ZolariSidePanelProvider.syncChatSelections()`) |
 | `.removeItem` | `(itemId: string) -> boolean` | `src/ui/sidePanel/context/contextMessageHandler.ts` (`handleContextWebviewMessage()`); `src/ui/sidePanel/sidePanelProvider.ts` (`ZolariSidePanelProvider.handleWebviewMessage()`) |
 | `.getItem` | `(itemId: string) -> ContextReference \| undefined` | _internal / unused_ |

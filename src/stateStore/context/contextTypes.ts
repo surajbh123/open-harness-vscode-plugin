@@ -34,12 +34,21 @@ export interface FolderContextReference extends BaseContextReference {
 	fileCount: number;
 }
 
-/** Reference to a whole workspace file with its line count and language. */
+/** Origin of a file context reference (`workspace` file vs auto-staged `pasted` text file). */
+export type FileContextSource = 'workspace' | 'pasted';
+
+/** Reference to a whole workspace or pasted file with its line count and language. */
 export interface FileContextReference extends BaseContextReference {
 	kind: 'file';
 	/** Total line count of the file, or -1 when binary/unreadable. */
 	lineCount: number;
 	languageId?: string;
+	/** Distinguishes auto-converted large paste files from regular workspace/dropped files. */
+	source?: FileContextSource;
+	/** Relative path under `<storageRoot>/attachments/` when staged/promoted (e.g. `_staging/paste-a7f3c912.txt`). */
+	attachmentRelPath?: string;
+	byteLength?: number;
+	sha256?: string;
 }
 
 /** Reference to an explicit 1-based inclusive line range inside a file. */
@@ -157,10 +166,14 @@ export function normalizePathForKey(filePath: string): string {
 export function getContextDedupeKey(
 	item: Pick<ContextAttachmentCandidate, 'kind' | 'path' | 'startLine' | 'endLine'> & {
 		sha256?: string;
+		source?: FileContextSource;
 	}
 ): string {
 	if (item.kind === 'image' && item.sha256) {
 		return `image:${item.sha256}`;
+	}
+	if (item.kind === 'file' && item.source === 'pasted' && item.sha256) {
+		return `pasted:${item.sha256}`;
 	}
 	const normalizedPath = normalizePathForKey(item.path);
 	if (item.kind === 'lines') {

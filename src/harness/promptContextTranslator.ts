@@ -6,14 +6,57 @@ import type {
 	ContextReference,
 	FileContextReference,
 	FolderContextReference,
+	ImageContextMimeType,
 	LinesContextReference,
 } from '../stateStore/context';
 import type { NormalizedTurnInput } from './harnessTypes';
 import { generateCollisionSafeNonce } from './conversationHistoryTransfer';
 
 const MAX_INLINE_FILE_BYTES = 32 * 1024;
+const MAX_INLINE_PASTED_BYTES = 64 * 1024;
 const MAX_FOLDER_DEPTH = 3;
 const MAX_FOLDER_ENTRIES = 100;
+
+/** Vendor-neutral local image reference extracted from attached context for path/URI-based harness delivery. */
+export interface LocalImageReference {
+	/** Canonical absolute filesystem path on disk. */
+	path: string;
+	/** Workspace-relative POSIX path (or display fallback when outside workspace). */
+	relativePath: string;
+	/** `file://` URI pointing to the local image file. */
+	uri: string;
+	displayName: string;
+	mimeType: ImageContextMimeType;
+	byteLength: number;
+}
+
+/**
+ * Extracts all attached `image` references that have a local disk path into
+ * vendor-neutral {@link LocalImageReference} records (zero base64 payloads).
+ */
+export function extractLocalImageReferences(
+	context: readonly ContextReference[] | undefined
+): LocalImageReference[] {
+	if (!context || context.length === 0) {
+		return [];
+	}
+	const results: LocalImageReference[] = [];
+	for (const item of context) {
+		if (item.kind !== 'image' || !item.path || item.missing) {
+			continue;
+		}
+		const resolvedPath = path.resolve(item.path);
+		results.push({
+			path: resolvedPath,
+			relativePath: item.relativePath || item.displayName,
+			uri: vscode.Uri.file(resolvedPath).toString(),
+			displayName: item.displayName,
+			mimeType: item.mimeType,
+			byteLength: item.byteLength,
+		});
+	}
+	return results;
+}
 
 const IGNORED_DIRECTORY_NAMES = new Set([
 	'.git',
@@ -123,13 +166,47 @@ async function collectBoundedFolderListing(rootPath: string): Promise<string[]> 
 	return results;
 }
 
+/** Reads a pasted text file from an open editor buffer or disk if within the inline byte cap. */
+async function readBoundedPastedFileText(fsPath: string): Promise<string | undefined> {
+	const openDoc = findOpenDocument(fsPath);
+	if (openDoc) {
+		const text = openDoc.getText();
+		return Buffer.byteLength(text, 'utf8') <= MAX_INLINE_PASTED_BYTES ? text : undefined;
+	}
+	try {
+		const stat = await fs.stat(fsPath);
+		if (stat.size > MAX_INLINE_PASTED_BYTES) {
+			return undefined;
+		}
+		return await fs.readFile(fsPath, 'utf8');
+	} catch {
+		return undefined;
+	}
+}
+
 /** Builds an ACP `resource` or `resource_link` block for a {@link FileContextReference}. */
 async function buildAcpFileBlock(ref: FileContextReference): Promise<ContentBlock> {
-	const uri = vscode.Uri.file(ref.path).toString();
-	const mimeType = inferMimeType(ref.path, ref.languageId);
+	const resolvedPath = path.resolve(ref.path);
+	const uri = vscode.Uri.file(resolvedPath).toString();
+	const mimeType = inferMimeType(resolvedPath, ref.languageId);
+
+	// Auto-staged large pasted text files are embedded inline up to 64 KB so agents see them immediately.
+	if (ref.source === 'pasted') {
+		const pastedText = await readBoundedPastedFileText(resolvedPath);
+		if (pastedText !== undefined) {
+			return {
+				type: 'resource',
+				resource: {
+					uri,
+					mimeType,
+					text: pastedText,
+				},
+			};
+		}
+	}
 
 	// Embed dirty unsaved VS Code editor buffers directly so the agent sees live edits.
-	const openDoc = findOpenDocument(ref.path);
+	const openDoc = findOpenDocument(resolvedPath);
 	if (openDoc?.isDirty) {
 		const text = openDoc.getText();
 		if (Buffer.byteLength(text, 'utf8') <= MAX_INLINE_FILE_BYTES) {
@@ -148,6 +225,7 @@ async function buildAcpFileBlock(ref: FileContextReference): Promise<ContentBloc
 		type: 'resource_link',
 		uri,
 		name: ref.displayName,
+		title: ref.relativePath || ref.displayName,
 		mimeType,
 	};
 }
@@ -196,7 +274,7 @@ async function buildAcpFolderBlock(ref: FolderContextReference): Promise<Content
 /**
  * Translates a {@link NormalizedTurnInput} into ACP v1 {@link ContentBlock} items.
  * Emits the user's prompt as a `text` block followed by structured `resource` /
- * `resource_link` blocks for attached files, line ranges/bookmarks, and folders.
+ * `resource_link` blocks for attached files, line ranges/bookmarks, folders, and images (URI/path only).
  */
 export async function translateToAcpContentBlocks(
 	input: NormalizedTurnInput
@@ -212,6 +290,16 @@ export async function translateToAcpContentBlocks(
 		} else if (item.kind === 'folder') {
 			blocks.push(await buildAcpFolderBlock(item));
 		}
+	}
+
+	for (const img of extractLocalImageReferences(contextItems)) {
+		blocks.push({
+			type: 'resource_link',
+			uri: img.uri,
+			name: img.displayName,
+			title: img.relativePath,
+			mimeType: img.mimeType,
+		});
 	}
 
 	return blocks;
@@ -230,42 +318,75 @@ export async function translateToXmlEnvelope(input: NormalizedTurnInput): Promis
 
 	const rawParts: string[] = [];
 	const entriesToRender: Array<
-		| { kind: 'folder'; path: string; fileCount: number; listing: string }
-		| { kind: 'file'; path: string; langAttr: string; linesAttr: string; dirtyText?: string }
-		| { kind: 'lines'; path: string; lineRange: string; langAttr: string; noteAttr: string; body: string }
+		| { kind: 'folder'; path: string; absolutePath: string; fileCount: number; listing: string }
+		| {
+				kind: 'file';
+				path: string;
+				absolutePath: string;
+				langAttr: string;
+				linesAttr: string;
+				sourceAttr: string;
+				dirtyAttr: string;
+				inlineText?: string;
+		  }
+		| {
+				kind: 'lines';
+				path: string;
+				absolutePath: string;
+				lineRange: string;
+				langAttr: string;
+				noteAttr: string;
+				body: string;
+		  }
+		| { kind: 'image'; img: LocalImageReference }
 	> = [];
 
 	for (const item of contextItems) {
 		if (item.kind === 'folder') {
-			const entries = await collectBoundedFolderListing(item.path);
+			const absolutePath = path.resolve(item.path);
+			const entries = await collectBoundedFolderListing(absolutePath);
 			const listing = entries.join(', ');
 			rawParts.push(listing);
 			entriesToRender.push({
 				kind: 'folder',
-				path: item.relativePath || item.path,
+				path: item.relativePath || absolutePath,
+				absolutePath,
 				fileCount: item.fileCount,
 				listing,
 			});
 		} else if (item.kind === 'file') {
-			const openDoc = findOpenDocument(item.path);
+			const absolutePath = path.resolve(item.path);
+			const openDoc = findOpenDocument(absolutePath);
 			const langAttr = item.languageId ? ` language="${escapeXmlAttr(item.languageId)}"` : '';
 			const linesAttr = item.lineCount >= 0 ? ` lines="${item.lineCount}"` : '';
-			let dirtyText: string | undefined;
-			if (openDoc?.isDirty) {
+			const sourceAttr = item.source === 'pasted' ? ' source="pasted"' : '';
+			let inlineText: string | undefined;
+			let dirtyAttr = '';
+			if (item.source === 'pasted') {
+				inlineText = await readBoundedPastedFileText(absolutePath);
+				if (inlineText !== undefined) {
+					rawParts.push(inlineText);
+				}
+			} else if (openDoc?.isDirty) {
 				const text = openDoc.getText();
 				if (Buffer.byteLength(text, 'utf8') <= MAX_INLINE_FILE_BYTES) {
-					dirtyText = text;
+					inlineText = text;
+					dirtyAttr = ' dirty="true"';
 					rawParts.push(text);
 				}
 			}
 			entriesToRender.push({
 				kind: 'file',
-				path: item.relativePath || item.path,
+				path: item.relativePath || absolutePath,
+				absolutePath,
 				langAttr,
 				linesAttr,
-				dirtyText,
+				sourceAttr,
+				dirtyAttr,
+				inlineText,
 			});
 		} else if (item.kind === 'lines') {
+			const absolutePath = path.resolve(item.path);
 			const langAttr = item.languageId ? ` language="${escapeXmlAttr(item.languageId)}"` : '';
 			const noteAttr = item.note?.trim() ? ` note="${escapeXmlAttr(item.note.trim())}"` : '';
 			const lineRange =
@@ -276,7 +397,8 @@ export async function translateToXmlEnvelope(input: NormalizedTurnInput): Promis
 			rawParts.push(body);
 			entriesToRender.push({
 				kind: 'lines',
-				path: item.relativePath || item.path,
+				path: item.relativePath || absolutePath,
+				absolutePath,
 				lineRange,
 				langAttr,
 				noteAttr,
@@ -285,26 +407,39 @@ export async function translateToXmlEnvelope(input: NormalizedTurnInput): Promis
 		}
 	}
 
+	for (const img of extractLocalImageReferences(contextItems)) {
+		entriesToRender.push({ kind: 'image', img });
+	}
+
+	if (entriesToRender.length === 0) {
+		return input.text;
+	}
+
 	const nonce = generateCollisionSafeNonce(rawParts.join('\n'));
 	const sections: string[] = [];
 	for (const entry of entriesToRender) {
 		if (entry.kind === 'folder') {
 			sections.push(
-				`  <folder_${nonce} path="${escapeXmlAttr(entry.path)}" files="${entry.fileCount}">\n    ${entry.listing}\n  </folder_${nonce}>`
+				`  <folder_${nonce} path="${escapeXmlAttr(entry.path)}" absolutePath="${escapeXmlAttr(entry.absolutePath)}" files="${entry.fileCount}">\n    ${entry.listing}\n  </folder_${nonce}>`
 			);
 		} else if (entry.kind === 'file') {
-			if (entry.dirtyText !== undefined) {
+			if (entry.inlineText !== undefined) {
 				sections.push(
-					`  <file_${nonce} path="${escapeXmlAttr(entry.path)}"${entry.linesAttr}${entry.langAttr} dirty="true">\n${entry.dirtyText}\n  </file_${nonce}>`
+					`  <file_${nonce} path="${escapeXmlAttr(entry.path)}" absolutePath="${escapeXmlAttr(entry.absolutePath)}"${entry.linesAttr}${entry.langAttr}${entry.sourceAttr}${entry.dirtyAttr}>\n${entry.inlineText}\n  </file_${nonce}>`
 				);
 			} else {
 				sections.push(
-					`  <file_${nonce} path="${escapeXmlAttr(entry.path)}"${entry.linesAttr}${entry.langAttr} />`
+					`  <file_${nonce} path="${escapeXmlAttr(entry.path)}" absolutePath="${escapeXmlAttr(entry.absolutePath)}"${entry.linesAttr}${entry.langAttr}${entry.sourceAttr} />`
 				);
 			}
-		} else {
+		} else if (entry.kind === 'lines') {
 			sections.push(
-				`  <selection_${nonce} path="${escapeXmlAttr(entry.path)}" lines="${entry.lineRange}"${entry.langAttr}${entry.noteAttr}>\n${entry.body}\n  </selection_${nonce}>`
+				`  <selection_${nonce} path="${escapeXmlAttr(entry.path)}" absolutePath="${escapeXmlAttr(entry.absolutePath)}" lines="${entry.lineRange}"${entry.langAttr}${entry.noteAttr}>\n${entry.body}\n  </selection_${nonce}>`
+			);
+		} else {
+			const { img } = entry;
+			sections.push(
+				`  <image_${nonce} path="${escapeXmlAttr(img.relativePath)}" absolutePath="${escapeXmlAttr(img.path)}" uri="${escapeXmlAttr(img.uri)}" name="${escapeXmlAttr(img.displayName)}" mimeType="${escapeXmlAttr(img.mimeType)}" bytes="${img.byteLength}" />`
 			);
 		}
 	}
@@ -339,8 +474,9 @@ export async function formatPromptSentToHarness(
 }
 
 /**
- * Returns attached folder paths that lie outside the current workspace root folders
- * so adapters can register them via `additionalDirectories` / `--add-dir`.
+ * Returns directory paths for attached folders, external dropped files, and staged/promoted
+ * images or pasted files that lie outside the current workspace root folders so adapters
+ * can register them via `additionalDirectories` / `--add-dir`.
  */
 export function extractAdditionalDirectories(
 	context: readonly ContextReference[],
@@ -351,11 +487,8 @@ export function extractAdditionalDirectories(
 	);
 	const extras = new Set<string>();
 
-	for (const item of context) {
-		if (item.kind !== 'folder') {
-			continue;
-		}
-		const resolved = path.resolve(item.path);
+	const maybeAddDir = (candidateDir: string): void => {
+		const resolved = path.resolve(candidateDir);
 		const lower = resolved.toLowerCase();
 		const insideWorkspace = normalizedRoots.some(
 			(root) => lower === root || lower.startsWith(`${root}${path.sep}`)
@@ -363,6 +496,18 @@ export function extractAdditionalDirectories(
 		if (!insideWorkspace) {
 			extras.add(resolved);
 		}
+	};
+
+	for (const item of context) {
+		if (item.kind === 'folder' && item.path) {
+			maybeAddDir(item.path);
+		} else if (item.kind === 'file' && item.path) {
+			maybeAddDir(path.dirname(path.resolve(item.path)));
+		}
+	}
+
+	for (const img of extractLocalImageReferences(context)) {
+		maybeAddDir(path.dirname(img.path));
 	}
 
 	return [...extras];

@@ -44,7 +44,7 @@ used_by_count: 2
 used_by:
   - src/extension.ts
   - src/ui/sidePanel/index.ts
-doc_hash: 0ad2aa5b1560
+doc_hash: 7e9c1a60df82
 ---
 
 # `src/ui/sidePanel/sidePanelProvider.ts`
@@ -61,7 +61,7 @@ Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI insid
 - **Transitions & Guards:**
   - `postToWebview()` safely no-ops when `this.webviewView` is `undefined`.
   - `bookmarksViewMode` transitions between `'hidden'`, `'split'`, and `'full'`; `syncBookmarks(true)` preserves `'full'` if already full, otherwise enters `'split'`.
-  - `sendMessage` ignores empty/whitespace-only submissions, snapshots and clears attached context/selections atomically, posts `messageAdded`, and forwards to `harnessMessageHandler.handlePromptSubmission()`.
+  - `sendMessage` accepts non-empty text or attachment-only prompts, snapshots and clears attached context/selections atomically, hydrates ephemeral `webviewUri` previews for staged images on both `syncAttachedContext` and `messageAdded`, and forwards to `harnessMessageHandler.handlePromptSubmission()`.
 
 ## Public Contract & References
 ### Behaviour & Side Effects
@@ -70,7 +70,7 @@ Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI insid
 - `ZolariSidePanelProvider.getMessageStore()` / `getContextStore()` / `getChatSelectionStore()`: Dynamically resolve the active conversation's isolated stores from `ConversationRuntimeRegistry` (falling back to session defaults when harness services are omitted).
 - `ZolariSidePanelProvider.flushPersistenceSync()`: Synchronously commits pending soft-delete timers in `ConversationMessageHandler` and cancels/flushes checkpoint timers in `HarnessMessageHandler`.
 - `ZolariSidePanelProvider.resolveWebviewView(webviewView)`: Sets `enableScripts: true` and least-privilege `localResourceRoots: [this.extensionUri, ...(attachmentsRoot ? [attachmentsRoot] : [])]` (never `storageUri`), assigns the nonce-CSP HTML shell embedding `topBar`, `bookmarks`, `conversationHistory`, `harnessOutput`, `mermaid`, and `promptInput` (with scripts strictly ordered `topBar` -> `bookmarks` -> `mermaid` -> `conversationHistory` -> `promptInput`), subscribes `onDidReceiveMessage`, and registers `onDidDispose` cleanup. On `ready`, triggers `harnessMessageHandler.syncToWebview()` followed by `postWorkspaceStorageState()` and `conversationMessageHandler.syncConversationList()`. Handles `requestWorkspaceTrust` by opening `workbench.trust.manage`. On `sendMessage`, awaits `ensureConversationHydrated(conversationId)` before mutating `MessageStore`.
-- `ZolariSidePanelProvider.addLineChunksToContext(chunks, focusChatTab = true)` / `syncChatSelections(focusChatTab = true)`: Bridges editor or bookmark `SelectedLineChunk` items into `ContextStore` (converting paths via `toWorkspaceRelativePath`), optionally switches top bar to Chat (`bookmarksMode: 'hidden'`), and posts both `syncAttachedContext` and `syncChatSelections`.
+- `ZolariSidePanelProvider.addLineChunksToContext(chunks, focusChatTab = true)` / `addResourceUrisToContext(uris, focusChatTab = true)` / `addDroppedFileBytesToContext(fileName, bytes, focusChatTab = true)` / `syncChatSelections(focusChatTab = true)`: Bridges editor/bookmark `SelectedLineChunk` items, Explorer/Editor Tab/DropZone `vscode.Uri`s (files, folders, images), or raw OS dropped file bytes into `ContextStore`, optionally switches top bar to Chat (`bookmarksMode: 'hidden'`), and posts both `syncAttachedContext` (with hydrated image `webviewUri`s) and `syncChatSelections`.
 - `ZolariSidePanelProvider.syncBookmarks(focusBookmarksTab = true)`: Opens Bookmarks (`'split'` unless already `'full'`) and posts `syncBookmarks` with active bookmarks, trash, categories, and `activeCategoryId`.
 - `ZolariSidePanelProvider.updatePromptInputConfig` / `updateTopBarConfig` / `updateBookmarksConfig` / `setTopBarActiveItem`: Mutate host declarative config state and immediately sync the change to the active webview.
 - `ZolariSidePanelProvider.notifyHarnessDiscoveryReady()`: Forwards startup CLI discovery completion to `harnessMessageHandler?.notifyDiscoveryReady()`.
@@ -94,6 +94,8 @@ Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI insid
 | `.addLineChunksToContext` | `(chunks: readonly SelectedLineChunk[], focusChatTab?) -> void` | `src/extension.ts` (`activate()`) |
 | `.syncChatSelections` | `(focusChatTab?) -> void` | _internal / unused_ |
 | `.syncBookmarks` | `(focusBookmarksTab?) -> void` | `src/extension.ts` (`activate()`) |
+| `.addResourceUrisToContext` | `(uris: readonly vscode.Uri[], focusChatTab?) -> Promise<void>` | `src/extension.ts` (`activate()`) |
+| `.addDroppedFileBytesToContext` | `(fileName: string, bytes: Uint8Array, focusChatTab?) -> Promise<void>` | `src/extension.ts` (`activate()`) |
 | `.getTopBarConfig` | `() -> TopBarConfig` | _internal / unused_ |
 | `.isVisible` | `() -> boolean` | `src/ui/sidePanel/index.ts` (`toggleSidePanel()`) |
 | `.updatePromptInputConfig` | `(config: PromptInputConfig) -> void` | _internal / unused_ |
@@ -129,7 +131,7 @@ Implements `vscode.WebviewViewProvider` to render and manage the Zolari UI insid
   - `src/ui/sidePanel/components/promptInput/index.ts` — `DEFAULT_PROMPT_INPUT_CONFIG`, `ExtensionToWebviewMessage`, `getPromptInputMarkup`, `getPromptInputScript`, `getPromptInputStyles`, `PromptInputConfig`, `WebviewToExtensionMessage`
   - `src/ui/sidePanel/components/promptInput/localSlashCommands.ts` — `parseLocalSlashCommand`, `stripEscapedDoubleSlash`
   - `src/ui/sidePanel/components/topBar/index.ts` — `DEFAULT_TOP_BAR_CONFIG`, `getTopBarMarkup`, `getTopBarScript`, `getTopBarStyles`, `TopBarConfig`, `TopBarExtensionToWebviewMessage`, `TopBarWebviewToExtensionMessage`
-  - `src/ui/sidePanel/context/index.ts` — `handleContextWebviewMessage`, `openFileInEditor`, `openSelectionInEditor`, `toWorkspaceRelativePath`, `WorkspaceIndex`
+  - `src/ui/sidePanel/context/index.ts` — `attachPastedTextAsFile`, `attachResourceUrisToContext`, `handleContextWebviewMessage`, `openFileInEditor`, `openSelectionInEditor`, `stageAndAttachImageBuffer`, `toWorkspaceRelativePath`, `WorkspaceIndex`
   - `src/ui/sidePanel/conversationMessageHandler.ts` — `ConversationMessageHandler`
   - `src/ui/sidePanel/conversationSearchService.ts` — `ConversationSearchService`
   - `src/ui/sidePanel/harnessMessageHandler.ts` — `HarnessMessageHandler`

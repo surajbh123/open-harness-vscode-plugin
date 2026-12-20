@@ -156,3 +156,17 @@ export interface StagedImageAttachment {
 	byteLength: number;
 	mimeType: ImageContextMimeType;
 }
+
+/** Supported extensions for auto-converted large pasted text attachments. */
+export type TextAttachmentExt = 'txt' | 'json' | 'md';
+
+/** Metadata returned after staging a large pasted text file into `attachments/_staging/`. */
+export interface StagedTextAttachment {
+	fileName: string;
+	sha256: string;
+	fileUri: vscode.Uri;
+	attachmentRelPath: string;
+	byteLength: number;
+	lineCount: number;
+	ext: TextAttachmentExt;
+}

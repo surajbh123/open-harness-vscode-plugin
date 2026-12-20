@@ -19,6 +19,7 @@ exports:
   - ContextSearchCandidate
   - ContextTrigger
   - FileContextReference
+  - FileContextSource
   - FolderContextReference
   - ImageContextMimeType
   - ImageContextReference
@@ -35,19 +36,19 @@ exports:
 depends_on:
   - src/stateStore/context/contextStore.ts
   - src/stateStore/context/contextTypes.ts
-used_by_count: 11
+used_by_count: 12
 used_by:
   - src/harness/harnessTypes.ts
   - src/harness/promptContextTranslator.ts
   - src/stateStore/messageStore.ts
+  - src/ui/sidePanel/context/attachmentStagingService.ts
   - src/ui/sidePanel/context/contextMessageHandler.ts
   - src/ui/sidePanel/context/contextNavigator.ts
   - src/ui/sidePanel/context/contextSearchService.ts
   - src/ui/sidePanel/context/metadataResolver.ts
   - src/ui/sidePanel/context/workspaceIndex.ts
   - src/ui/sidePanel/harnessMessageHandler.ts
-  - src/ui/sidePanel/index.ts
-doc_hash: 86791294a9d2
+doc_hash: fff2d6c08f27
 ---
 
 # `src/stateStore/context/index.ts`
@@ -59,7 +60,7 @@ Re-exports all unified context reference types, browser-safe formatting/deduplic
 ## Public Contract & References
 <!-- AUTO:REFS:START -->
 **Re-exports:**
-- From `src/stateStore/context/contextTypes.ts`: `BaseContextReference`, `ChatMessageRole`, `ContextAttachmentCandidate`, `ContextNavigationTarget`, `ContextReference`, `ContextReferenceKind`, `ContextSearchCandidate`, `ContextTrigger`, `FileContextReference`, `FolderContextReference`, `ImageContextMimeType`, `ImageContextReference`, `InlineMentionSpan`, `LinesContextReference`, `extractSnippetPreview`, `formatLineRange`, `formatMentionToken`, `getContextDedupeKey`, `getFileBaseName`, `normalizePathForKey`
+- From `src/stateStore/context/contextTypes.ts`: `BaseContextReference`, `ChatMessageRole`, `ContextAttachmentCandidate`, `ContextNavigationTarget`, `ContextReference`, `ContextReferenceKind`, `ContextSearchCandidate`, `ContextTrigger`, `FileContextReference`, `FileContextSource`, `FolderContextReference`, `ImageContextMimeType`, `ImageContextReference`, `InlineMentionSpan`, `LinesContextReference`, `extractSnippetPreview`, `formatLineRange`, `formatMentionToken`, `getContextDedupeKey`, `getFileBaseName`, `normalizePathForKey`
 - From `src/stateStore/context/contextStore.ts`: `ContextStore`, `NewContextReference`
 <!-- AUTO:REFS:END -->
 
@@ -67,7 +68,7 @@ Re-exports all unified context reference types, browser-safe formatting/deduplic
 <!-- AUTO:DEPS:START -->
 - **Internal runtime dependencies:**
   - `src/stateStore/context/contextStore.ts` — `ContextStore`, `NewContextReference`
-  - `src/stateStore/context/contextTypes.ts` — `BaseContextReference`, `ChatMessageRole`, `ContextAttachmentCandidate`, `ContextNavigationTarget`, `ContextReference`, `ContextReferenceKind`, `ContextSearchCandidate`, `ContextTrigger` *(+12 more)*
+  - `src/stateStore/context/contextTypes.ts` — `BaseContextReference`, `ChatMessageRole`, `ContextAttachmentCandidate`, `ContextNavigationTarget`, `ContextReference`, `ContextReferenceKind`, `ContextSearchCandidate`, `ContextTrigger` *(+13 more)*
 <!-- AUTO:DEPS:END -->
 
 ## Invariants & Gotchas

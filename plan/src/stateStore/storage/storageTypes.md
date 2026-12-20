@@ -24,6 +24,8 @@ exports:
   - AtomicWriteOptions
   - ReadJsonOptions
   - StagedImageAttachment
+  - TextAttachmentExt
+  - StagedTextAttachment
 depends_on: []
 type_depends_on:
   - src/stateStore/context/contextTypes.ts
@@ -38,15 +40,15 @@ used_by:
   - src/stateStore/storage/atomicFs.ts
   - src/stateStore/storage/index.ts
   - src/stateStore/storage/workspaceStorageService.ts
-  - src/ui/sidePanel/context/contextMessageHandler.ts
+  - src/ui/sidePanel/context/attachmentStagingService.ts
   - src/ui/sidePanel/conversationMessageHandler.ts
-doc_hash: 6365d64b53ac
+doc_hash: c3f9a669c408
 ---
 
 # `src/stateStore/storage/storageTypes.ts`
 
 ## Purpose
-Defines the canonical host-side storage interfaces for `WorkspaceStorageService` and v2 conversation persistence (`StorageMode`, `PersistedWorkspaceDescriptor`, `PersistedConversationIndexV2`, `PersistedConversationTranscriptV2`, `PersistedHarnessSession`, `WorkspaceStorageSnapshot`, `StorageUsageStats`, and `StagedImageAttachment`).
+Defines the canonical host-side storage interfaces for `WorkspaceStorageService` and v2 conversation persistence (`StorageMode`, `PersistedWorkspaceDescriptor`, `PersistedConversationIndexV2`, `PersistedConversationTranscriptV2`, `PersistedHarnessSession`, `WorkspaceStorageSnapshot`, `StorageUsageStats`, `StagedImageAttachment`, `TextAttachmentExt`, and `StagedTextAttachment`).
 
 ## Public Contract & References
 <!-- AUTO:REFS:START -->
@@ -66,6 +68,8 @@ Defines the canonical host-side storage interfaces for `WorkspaceStorageService`
 | `AtomicWriteOptions` | interface | `src/stateStore/conversationStore.ts`, `src/stateStore/storage/atomicFs.ts`, `src/stateStore/storage/workspaceStorageService.ts` |
 | `ReadJsonOptions` | interface | `src/stateStore/conversationStore.ts`, `src/stateStore/storage/workspaceStorageService.ts` |
 | `StagedImageAttachment` | interface | `src/stateStore/storage/workspaceStorageService.ts` |
+| `TextAttachmentExt` | type | `src/stateStore/storage/workspaceStorageService.ts`, `src/ui/sidePanel/context/attachmentStagingService.ts` |
+| `StagedTextAttachment` | interface | `src/stateStore/storage/workspaceStorageService.ts` |
 <!-- AUTO:REFS:END -->
 
 ## Dependencies & Boundaries

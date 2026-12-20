@@ -9,7 +9,7 @@ stability: public-api
 summary: Extension entry point orchestrating activation, core store/harness wiring, local IDE MCP server startup, command registration, and clean deactivation teardown.
 keywords: [activate, deactivate, entrypoint, bootstrap, commands, harness-discovery, mcp-server]
 manifest_refs:
-  - contributes.commands: Zolari.helloWorld, zolari.harness.login, zolari.harness.restart, zolari.logging.openLogsFolder
+  - contributes.commands: Zolari.helloWorld, Zolari.addResourceToChat, zolari.harness.login, zolari.harness.restart, zolari.logging.openLogsFolder
 activation_events:
   - onStartupFinished
 # --- Auto-managed by docs:sync (do not edit manually) ---
@@ -25,13 +25,14 @@ depends_on:
   - src/stateStore/conversationTitle.ts
   - src/stateStore/storage/index.ts
   - src/ui/launcher/index.ts
+  - src/ui/sidePanel/context/index.ts
   - src/ui/sidePanel/index.ts
   - src/utils/logger/logger.ts
 type_depends_on:
   - src/stateStore/conversationSearchTypes.ts
 used_by_count: 0
 used_by: []
-doc_hash: f884ecec0b93
+doc_hash: 130a8d110cef
 ---
 
 # `src/extension.ts`
@@ -45,7 +46,7 @@ Serves as the VS Code extension entry point (`activate` and `deactivate`), insta
 
 ## Public Contract & References
 ### Behaviour & Side Effects
-- `activate(context)`: Synchronously constructs `WorkspaceStorageService`, `BookmarkStore`, `ConversationStore(context, workspaceStorageService)`, `HarnessRegistry`, and `HarnessSessionManager`, registers commands (`Zolari.helloWorld`, `zolari.harness.login`, `zolari.harness.restart`, `zolari.logging.openLogsFolder`), side panel (passing `workspaceStorageService`), chunk selector, and launcher, pushes disposables onto `context.subscriptions` (without any fire-and-forget `harnessSessionManager.dispose()`), and kicks off non-blocking async startup tasks.
+- `activate(context)`: Synchronously constructs `WorkspaceStorageService`, `BookmarkStore`, `ConversationStore(context, workspaceStorageService)`, `HarnessRegistry`, and `HarnessSessionManager`, registers commands (`Zolari.helloWorld`, `Zolari.addResourceToChat`, `Zolari.newConversation`, `Zolari.searchConversations`, `Zolari.renameConversation`, `zolari.harness.login`, `zolari.harness.restart`, `zolari.logging.openLogsFolder`), side panel (passing `workspaceStorageService`), native `Drop to Attach` `TreeView` (`registerDropZoneTreeView`), chunk selector, and launcher, pushes disposables onto `context.subscriptions` (without any fire-and-forget `harnessSessionManager.dispose()`), and kicks off non-blocking async startup tasks.
 - `deactivate()`: Executes a strict 3-phase `< 3,500 ms` shutdown sequence:
   1. Phase 1 (synchronous): `harnessSessionManager.prepareShutdownSync()` + `sidePanelProvider.flushPersistenceSync()`.
   2. Phase 2 (`2,200 ms` cap via `Promise.race`): parallel `Promise.allSettled` flushing `conversationStore.flush({ shutdownMode: true })`, `bookmarkStore.flush()`, and `workspaceStorageService.flush({ shutdownMode: true })`.
@@ -69,6 +70,7 @@ Serves as the VS Code extension entry point (`activate` and `deactivate`), insta
   - `src/stateStore/conversationTitle.ts` — `escapeQuickPickCodicons`
   - `src/stateStore/storage/index.ts` — `WorkspaceStorageService`
   - `src/ui/launcher/index.ts` — `registerLauncher`
+  - `src/ui/sidePanel/context/index.ts` — `registerDropZoneTreeView`
   - `src/ui/sidePanel/index.ts` — `openSidePanel`, `registerSidePanel`, `ZolariSidePanelProvider`
   - `src/utils/logger/logger.ts` — `flushLogger`, `getLogDirectoryPath`, `initLogger`, `logger`
 - **Internal type-only dependencies:**

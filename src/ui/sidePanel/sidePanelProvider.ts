@@ -18,9 +18,12 @@ import { ConversationSearchService } from './conversationSearchService';
 import { HarnessMessageHandler } from './harnessMessageHandler';
 import {
 	WorkspaceIndex,
+	attachPastedTextAsFile,
+	attachResourceUrisToContext,
 	handleContextWebviewMessage,
 	openFileInEditor,
 	openSelectionInEditor,
+	stageAndAttachImageBuffer,
 	toWorkspaceRelativePath,
 } from './context';
 import {
@@ -488,6 +491,75 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 		this.postBookmarksSync();
 	}
 
+	/** Attaches files, folders, or images (e.g. from VS Code Explorer or Editor Tab context menu) to the active chat context. */
+	public async addResourceUrisToContext(
+		uris: readonly vscode.Uri[],
+		focusChatTab = true
+	): Promise<void> {
+		if (uris.length === 0) {
+			return;
+		}
+		if (focusChatTab) {
+			this.setTopBarActiveItem(TOP_BAR_ITEM_IDS.CHAT, 'hidden');
+		}
+		const activeConversationId = this.harnessMessageHandler?.getActiveConversationId();
+		const targetContextStore = this.getContextStore();
+		await attachResourceUrisToContext(
+			uris.map((u) => u.toString()),
+			{
+				conversationId: activeConversationId,
+				contextStore: targetContextStore,
+				workspaceIndex: this.workspaceIndex,
+				workspaceStorageService: this.workspaceStorageService,
+				syncAttachedContext: () => {
+					this.postAttachedContextSync(activeConversationId);
+					this.postChatSelectionsSync(activeConversationId);
+				},
+				postToWebview: (payload) => this.postToWebview(payload),
+			}
+		);
+	}
+
+	/** Fallback attachment handler when an OS drag-and-drop supplies raw file bytes without a `file://` URI. */
+	public async addDroppedFileBytesToContext(
+		fileName: string,
+		bytes: Uint8Array,
+		focusChatTab = true
+	): Promise<void> {
+		if (bytes.length === 0) {
+			return;
+		}
+		if (focusChatTab) {
+			this.setTopBarActiveItem(TOP_BAR_ITEM_IDS.CHAT, 'hidden');
+		}
+		const activeConversationId = this.harnessMessageHandler?.getActiveConversationId();
+		const deps = {
+			conversationId: activeConversationId,
+			contextStore: this.getContextStore(),
+			workspaceIndex: this.workspaceIndex,
+			workspaceStorageService: this.workspaceStorageService,
+			syncAttachedContext: () => {
+				this.postAttachedContextSync(activeConversationId);
+				this.postChatSelectionsSync(activeConversationId);
+			},
+			postToWebview: (payload: ExtensionToWebviewMessage) => this.postToWebview(payload),
+		};
+		const buffer = Buffer.from(bytes);
+		const attachedImage = await stageAndAttachImageBuffer(buffer, fileName, deps, {
+			emitAttached: true,
+		});
+		if (attachedImage) {
+			return;
+		}
+		const sampleLen = Math.min(buffer.length, 4096);
+		for (let i = 0; i < sampleLen; i += 1) {
+			if (buffer[i] === 0) {
+				return;
+			}
+		}
+		await attachPastedTextAsFile(buffer.toString('utf8'), deps, fileName);
+	}
+
 	/** Returns the active declarative configuration for the side panel top bar. */
 	public getTopBarConfig(): TopBarConfig {
 		return this.topBarConfig;
@@ -887,11 +959,20 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 			!targetConversationId ||
 			targetConversationId === this.harnessMessageHandler?.getActiveConversationId()
 		) {
+			const messageForWebview =
+				storedMessage.attachedContext && storedMessage.attachedContext.length > 0
+					? {
+							...storedMessage,
+							attachedContext: this.hydrateContextForWebview(
+								storedMessage.attachedContext
+							),
+						}
+					: storedMessage;
 			this.postToWebview({
 				type: 'messageAdded',
 				conversationId: targetConversationId,
 				switchGeneration: this.harnessMessageHandler?.getSwitchGeneration(),
-				message: storedMessage,
+				message: messageForWebview,
 			});
 		}
 		if (this.harnessMessageHandler) {
@@ -956,7 +1037,30 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 		});
 	}
 
-	/** Sends all pending unified context references (folders, files, lines) to the active webview. */
+	/** Resolves ephemeral `webviewUri` previews for staged/promoted image items before sending to the webview. */
+	private hydrateContextForWebview(items: readonly ContextReference[]): ContextReference[] {
+		const webview = this.webviewView?.webview;
+		const storage = this.workspaceStorageService;
+		if (!webview || !storage) {
+			return [...items];
+		}
+		return items.map((item) => {
+			if (item.kind !== 'image' || !item.attachmentRelPath) {
+				return item;
+			}
+			const webviewUri = storage.resolveAttachmentWebviewUri(webview, item);
+			if (!webviewUri) {
+				return item;
+			}
+			return {
+				...item,
+				webviewUri,
+				dataUrlPreview: item.dataUrlPreview ?? webviewUri,
+			};
+		});
+	}
+
+	/** Sends all pending unified context references (folders, files, lines, images) to the active webview. */
 	private postAttachedContextSync(conversationId?: string): void {
 		const targetId = conversationId ?? this.harnessMessageHandler?.getActiveConversationId();
 		const store =
@@ -966,7 +1070,7 @@ export class ZolariSidePanelProvider implements vscode.WebviewViewProvider {
 		this.postToWebview({
 			type: 'syncAttachedContext',
 			conversationId: targetId,
-			items: store.getItems(),
+			items: this.hydrateContextForWebview(store.getItems()),
 		});
 	}
 

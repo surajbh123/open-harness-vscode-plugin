@@ -26,7 +26,7 @@ type_depends_on:
   - src/ui/sidePanel/components/topBar/config.ts
 used_by_count: 0
 used_by: []
-doc_hash: f36a51b08b3b
+doc_hash: f0f2f8a8f34e
 ---
 
 # `src/ui/sidePanel/components/promptInput/client.ts`
@@ -43,7 +43,7 @@ Webview browser entry point bundled by `esbuild` into `dist/webview/promptInput/
 ### Behaviour & Side Effects
 - **IIFE bootstrap (no named exports):** Executes immediately on script load inside an IIFE; reuses or initializes `window.__hkVsCodeApi = acquireVsCodeApi()` and reads `window.__hkPromptInputBootstrap` (`config`, `icons`), falling back to empty option slots and `UI_TEXT.DEFAULT_PLACEHOLDER`.
 - **DOM guard:** Queries all expected `#chat-view`, `#message-list`, `#empty-state`, picker, dropdown, context chip, drop-zone, hint-bar, context-meter, option-slot, and form elements; exits early if required core nodes (`#message-list`, `#prompt-form`, `#prompt-input`, `#send-button`) are missing.
-- **Controller wiring:** Instantiates `createComposerState`, `createOptionsController`, `createMessageListController`, `createMentionPickerController`, `createSlashPickerController`, `createTextareaController` (coordinating mention, dropdown, and slash keyboard hooks), and `attachContextDropZone`.
+- **Controller wiring:** Instantiates `createComposerState`, `createOptionsController`, `createMessageListController`, `createMentionPickerController`, `createSlashPickerController`, `createTextareaController` (coordinating mention, dropdown, and slash keyboard hooks), and `attachContextDropZone(chatViewEl ?? dropZoneEl, ..., dropZoneEl)` (so dropping anywhere in `#chat-view` highlights `#composer-drop-zone` and attaches context).
 - **Top-bar tab coordination:** Listens for `window` custom event `hk-topbar-tab-change` and toggles `#chat-view.is-hidden` only when `actionId === TOP_BAR_ITEM_IDS.BOOKMARKS && bookmarksMode === 'full'`, keeping Chat visible when Bookmarks is in split mode.
 - **Turn lifecycle & priority banner:** Updates `state.harness.activeTurn` on `turnStarted` and clears it on `turnCompleted` (only when `turnId` matches), refreshes `#send-button` Send/Stop state, and renders the single priority-slotted 1-line `#composer-priority-banner` above `.hk-composer-outer` (`memory-only` > `restricted-mode` with `Trust Workspace` button > `queuedSwitch` with `Switch Now`/`×` > `quotaWarning` > dismissible `ephemeral-window`).
 - **Turn & context window usage:** Forwards `turnUsageUpdated` messages carrying `messageId` to `messageListController.updateTurnUsage()` (so per-message response footers capture live or late token/cost updates) and translates `contextWindowUsed` / `contextWindowSize` into an `optionsController.applyHarnessState(...)` update so the context meter updates live mid-turn.
@@ -80,7 +80,7 @@ _No TypeScript exports._
 | `host -> webview` | `syncMessages` | `{ messages }` | `messageListController.syncMessages()` |
 | `host -> webview` | `messageAdded` | `{ message }` | `messageListController.appendMessage()` |
 | `host -> webview` | `updateConfig` | `{ config }` | `optionsController.applyConfig()` |
-| `host -> webview` | `syncAttachedContext` | `{ items }` | Sets `state.attachedContext` and calls `syncContextViews()` |
+| `host -> webview` | `syncAttachedContext` | `{ items }` | Sets `state.attachedContext`, calls `syncContextViews()`, and refreshes `#send-button` via `textareaControllerRef.updateSendButtonState()` |
 | `host -> webview` | `contextSearchResults` | `{ requestId, trigger, folders, files, lines }` | `mentionPickerController.handleSearchResults()` |
 | `host -> webview` | `contextItemAttached` | `{ item, pendingMentionId? }` | `mentionPickerController.handleContextItemAttached()` |
 | `host -> webview` | `syncWorkspaceStorageState` | `{ storageMode, isTrusted, quotaWarning? }` | Updates `state.workspaceStorage` and re-renders `#composer-priority-banner` |

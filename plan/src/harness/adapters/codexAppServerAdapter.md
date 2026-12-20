@@ -23,7 +23,7 @@ used_by_count: 2
 used_by:
   - src/harness/harnessRegistry.ts
   - src/harness/index.ts
-doc_hash: e075bcee2b46
+doc_hash: 3289786eac78
 ---
 
 # `src/harness/adapters/codexAppServerAdapter.ts`
@@ -54,7 +54,7 @@ Native OpenAI Codex `app-server` bidirectional JSON-RPC 2.0 adapter (`codex app-
 - `CodexAppServerAdapter.startSession(config)`: Sends `thread/start` with `cwd`, `approvalPolicy` (default `'on-request'`), `sandbox: 'workspace-write'`, and optional `model` / `reasoningEffort`; stores thread ID and emits `session.ready`.
 - `CodexAppServerAdapter.resumeSession(sessionId, config)` / `forkSession(sessionId)`: Calls `thread/resume` or `thread/fork`, updates `sessionInfo.sessionId`, and emits `session.ready`.
 - `CodexAppServerAdapter.rollbackSession(sessionId, beforeTurnId)`: Calls `thread/rollback`, falling back to legacy `thread/revert` on error.
-- `CodexAppServerAdapter.sendTurn(sessionId, input)`: Wraps prompt/context via `translateToXmlEnvelope()`, sends `turn/start` (`timeoutMs: 0`) with current `model`, `reasoningEffort`, and `approvalPolicy`, records `activeTurnId`, emits `turn.started`, and returns `{ turnId }`.
+- `CodexAppServerAdapter.sendTurn(sessionId, input)`: Wraps prompt/context via `translateToXmlEnvelope()`, maps any local image references from `extractLocalImageReferences(input.attachedContext)` into `{ type: 'localImage', path }` entries alongside `{ type: 'text', text }` (path-only, zero base64), sends `turn/start` (`timeoutMs: 0`) with current `model`, `reasoningEffort`, and `approvalPolicy`, records `activeTurnId`, emits `turn.started`, and returns `{ turnId }`.
 - `CodexAppServerAdapter.steerTurn(sessionId, turnId, text)` / `cancelTurn(sessionId, turnId?)`: Sends `turn/steer` (with `expectedTurnId`) or `turn/interrupt`.
 - `CodexAppServerAdapter.resolveInteraction(requestId, resolution)`: Maps approval decisions (`allow_once` -> `'accept'`, `allow_session` -> `'acceptForSession'`, `deny` -> `'decline'`, `cancel_turn` -> `'cancel'`) or passes `{ answers }` for `question` prompts back to the awaiting JSON-RPC response.
 - **Canonical option lists:** Exposes approval modes (`on-request`, `untrusted`, `on-failure`, `never`) and reasoning effort tiers (`low`, `medium`, `high`, `xhigh`).
@@ -89,7 +89,7 @@ Native OpenAI Codex `app-server` bidirectional JSON-RPC 2.0 adapter (`codex app-
   - `src/harness/executableResolver.ts` — `buildSpawnSpec`, `probeCommandVersion`, `resolveExecutable`
   - `src/harness/harnessTypes.ts` — `AgentQuestionItem`, `ApprovalPromptOption`, `ApprovalResolution`, `createDefaultHarnessCapabilities`, `HarnessCapabilities`, `HarnessConnectOptions`, `HarnessId`, `HarnessOptionChoice` *(+9 more)*
   - `src/harness/jsonRpcStdioTransport.ts` — `JsonRpcIncomingRequest`, `JsonRpcNotification`, `JsonRpcStdioTransport`
-  - `src/harness/promptContextTranslator.ts` — `translateToXmlEnvelope`
+  - `src/harness/promptContextTranslator.ts` — `extractLocalImageReferences`, `translateToXmlEnvelope`
 - **Internal type-only dependencies:**
   - `src/harness/harnessDiagnosticsChannel.ts` — `HarnessDiagnosticsChannel`
 - **External packages:** `crypto`, `vscode`

@@ -31,6 +31,7 @@ export const COMMANDS = {
 	HELLO_WORLD: 'Zolari.helloWorld',
 	ADD_SELECTION_TO_CHAT: 'Zolari.addSelectionToChat',
 	ADD_SELECTION_TO_BOOKMARKS: 'Zolari.addSelectionToBookmarks',
+	ADD_RESOURCE_TO_CHAT: 'Zolari.addResourceToChat',
 	OPEN_WINDOW: 'Zolari.openWindow',
 	NEW_CONVERSATION: 'Zolari.newConversation',
 	SEARCH_CONVERSATIONS: 'Zolari.searchConversations',
@@ -67,11 +68,13 @@ export const STATUS_BAR = {
 } as const;
 
 const SIDE_PANEL_VIEW_ID = 'Zolari.sidePanelView';
+const DROP_ZONE_VIEW_ID = 'Zolari.dropZoneView';
 
 /** Secondary Side Bar container/view identifiers and related commands. */
 export const SIDE_PANEL = {
 	CONTAINER_ID: 'zolari-side-panel',
 	VIEW_ID: SIDE_PANEL_VIEW_ID,
+	DROP_ZONE_VIEW_ID,
 	FOCUS_COMMAND: `${SIDE_PANEL_VIEW_ID}.focus`,
 	CLOSE_COMMAND: COMMANDS.CLOSE_AUXILIARY_BAR,
 	TITLE: APP_NAME,
@@ -160,6 +163,13 @@ export const WORKSPACE_STORAGE = {
 	},
 } as const;
 
+/** Thresholds and byte limits for prompt composer paste and attachment ingestion. */
+export const COMPOSER_LIMITS = {
+	LARGE_PASTE_CHAR_THRESHOLD: 4_000,
+	LARGE_PASTE_LINE_THRESHOLD: 80,
+	MAX_PASTED_TEXT_BYTES: 5 * 1024 * 1024,
+} as const;
+
 /** Centralized UI text copy for the prompt composer, bookmarks view, and notifications. */
 export const UI_TEXT = {
 	HELLO_WORLD_MESSAGE: `Hello World from ${APP_NAME}!`,
@@ -204,7 +214,8 @@ export const UI_TEXT = {
 	CONTEXT_CLEAR_ALL: 'Clear All',
 	CONTEXT_CLEAR_ALL_TOOLTIP: 'Remove all attached context items',
 	CONTEXT_REMOVE_TOOLTIP: 'Remove from context',
-	CONTEXT_DROP_HINT: 'Drop files or folders to attach',
+	CONTEXT_DROP_HINT: 'Drop files, folders, or images to attach (hold Shift from Explorer)',
+	ATTACH_IMAGE_TOOLTIP: 'Attach image',
 	MESSAGE_CONTEXT_LABEL: 'Context',
 	MENTION_HINT_AT: 'Reference workspace file... (type @F: for folders, @@ for context)',
 	MENTION_HINT_FOLDER: 'Reference workspace folder... (@F:)',

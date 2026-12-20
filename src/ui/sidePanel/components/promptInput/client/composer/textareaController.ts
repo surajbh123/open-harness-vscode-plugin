@@ -1,6 +1,7 @@
 import { UI_TEXT } from '../../../../../../constants';
 import type { InlineMentionSpan } from '../../../../../../stateStore/context/contextTypes';
 import { parseLocalSlashCommand } from '../../localSlashCommands';
+import { handleComposerPaste } from '../contextTray/attachmentIngestor';
 import type { ComposerState, VsCodeWebviewApi } from '../state/composerState';
 
 /** Hooks provided by the mention picker so textarea events coordinate cleanly with autocomplete. */
@@ -23,13 +24,6 @@ export interface TextareaController {
 	submitPrompt(): void;
 }
 
-const SUPPORTED_PASTE_IMAGE_MIMES = new Set([
-	'image/png',
-	'image/jpeg',
-	'image/webp',
-	'image/gif',
-]);
-
 /**
  * Manages prompt textarea auto-resizing, Send (`↑`) vs. Stop (`■`) button state,
  * Enter/Shift+Enter submission, `Escape` mid-turn cancellation, clipboard image paste,
@@ -49,6 +43,7 @@ export function createTextareaController(
 	function updateSendButtonState(): void {
 		const isRunning = Boolean(state.harness.activeTurn);
 		const hasText = promptInput.value.trim().length > 0;
+		const hasAttachedContext = state.attachedContext.length > 0;
 		const parsedLocal = hasText ? parseLocalSlashCommand(promptInput.value) : null;
 
 		if (parsedLocal?.command.allowDuringActiveTurn) {
@@ -73,7 +68,7 @@ export function createTextareaController(
 		sendButton.innerHTML = state.icons['arrow-up'] || '↑';
 		sendButton.title = UI_TEXT.SEND_MESSAGE_TOOLTIP;
 		sendButton.setAttribute('aria-label', UI_TEXT.SEND_MESSAGE_TOOLTIP);
-		sendButton.disabled = !hasText || isRunning;
+		sendButton.disabled = (!hasText && !hasAttachedContext) || isRunning;
 	}
 
 	/** Cancels the currently streaming harness turn via extension host IPC. */
@@ -128,7 +123,7 @@ export function createTextareaController(
 			}
 			return;
 		}
-		if (!rawText.trim()) {
+		if (!rawText.trim() && state.attachedContext.length === 0) {
 			return;
 		}
 		mentionHooks.closePicker();
@@ -172,38 +167,7 @@ export function createTextareaController(
 	});
 
 	promptInput.addEventListener('paste', (event: ClipboardEvent) => {
-		const items = event.clipboardData?.items;
-		if (!items) {
-			return;
-		}
-		for (let i = 0; i < items.length; i += 1) {
-			const item = items[i];
-			if (item.kind === 'file' && SUPPORTED_PASTE_IMAGE_MIMES.has(item.type)) {
-				const file = item.getAsFile();
-				if (!file) {
-					continue;
-				}
-				event.preventDefault();
-				const reader = new FileReader();
-				reader.onload = () => {
-					if (typeof reader.result !== 'string') {
-						return;
-					}
-					vscode.postMessage({
-						type: 'attachImageData',
-						conversationId: state.activeConversationId ?? undefined,
-						displayName: file.name || `screenshot-${Date.now()}.png`,
-						mimeType: item.type as
-							| 'image/png'
-							| 'image/jpeg'
-							| 'image/webp'
-							| 'image/gif',
-						base64Data: reader.result,
-					});
-				};
-				reader.readAsDataURL(file);
-			}
-		}
+		handleComposerPaste(event, vscode, state.activeConversationId ?? undefined);
 	});
 
 	promptInput.addEventListener('keydown', (event: KeyboardEvent) => {

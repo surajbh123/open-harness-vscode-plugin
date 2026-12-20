@@ -287,6 +287,8 @@ export class AcpHarnessAdapter implements IHarnessAdapter {
 	private authMethods: HarnessAuthMethod[] = [];
 	private readonly sessions = new Map<string, HarnessSessionInfo>();
 	private readonly activeTurns = new Map<string, string>();
+	/** Canonical resolved paths of user-attached files/images allowed for read-only ACP `fs/read_text_file`. */
+	private readonly explicitlyAttachedPaths = new Set<string>();
 	private readonly pendingPermissions = new Map<string, PendingPermissionRequest>();
 
 	/** Creates an ACP adapter bound to a resolved harness configuration and diagnostics channel. */
@@ -566,6 +568,14 @@ export class AcpHarnessAdapter implements IHarnessAdapter {
 		const transport = this.requireTransport();
 		const turnId = crypto.randomUUID();
 		this.activeTurns.set(sessionId, turnId);
+		for (const ref of input.attachedContext ?? []) {
+			if ((ref.kind === 'file' || ref.kind === 'image') && ref.path) {
+				const resolved = path.resolve(ref.path);
+				this.explicitlyAttachedPaths.add(
+					process.platform === 'win32' ? resolved.toLowerCase() : resolved
+				);
+			}
+		}
 
 		let promptBlocks: ContentBlock[];
 		if (this.capabilities.embeddedContextBlocks) {
@@ -1328,7 +1338,7 @@ export class AcpHarnessAdapter implements IHarnessAdapter {
 		return { content: sliced.join('\n') };
 	}
 
-	/** Verifies that an ACP `fs/read_text_file` target lies inside a workspace folder and is not a sensitive path. */
+	/** Verifies that an ACP `fs/read_text_file` target lies inside a workspace folder (or is an explicitly user-attached file) and is not a sensitive path. */
 	private async assertReadableWorkspaceFile(targetPath: string): Promise<void> {
 		if (isSensitivePath(targetPath)) {
 			throw new JsonRpcRemoteError({
@@ -1337,10 +1347,15 @@ export class AcpHarnessAdapter implements IHarnessAdapter {
 			});
 		}
 
+		const resolvedTarget = path.resolve(targetPath);
+		const normalizedTargetKey =
+			process.platform === 'win32' ? resolvedTarget.toLowerCase() : resolvedTarget;
+		const isExplicitAttachment = this.explicitlyAttachedPaths.has(normalizedTargetKey);
+
 		const workspaceRoots = (vscode.workspace.workspaceFolders ?? [])
 			.filter((folder) => folder.uri.scheme === 'file')
 			.map((folder) => folder.uri.fsPath);
-		if (workspaceRoots.length === 0) {
+		if (workspaceRoots.length === 0 && !isExplicitAttachment) {
 			throw new JsonRpcRemoteError({
 				code: -32602,
 				message: 'Access denied: no local workspace folder is open.',
@@ -1357,7 +1372,7 @@ export class AcpHarnessAdapter implements IHarnessAdapter {
 				// Continue checking remaining multi-root workspace folders.
 			}
 		}
-		if (!matchedRoot) {
+		if (!matchedRoot && !isExplicitAttachment) {
 			throw new JsonRpcRemoteError({
 				code: -32602,
 				message: 'Access denied: requested path is outside the current workspace.',
@@ -1366,17 +1381,17 @@ export class AcpHarnessAdapter implements IHarnessAdapter {
 
 		// Verify symlink realpath containment when the file exists on disk.
 		try {
-			const [realRoot, realTarget] = await Promise.all([
-				fs.realpath(matchedRoot),
-				fs.realpath(targetPath),
-			]);
+			const realTarget = await fs.realpath(targetPath);
 			if (isSensitivePath(realTarget)) {
 				throw new JsonRpcRemoteError({
 					code: -32602,
 					message: 'Access denied: resolved path targets a protected credential directory.',
 				});
 			}
-			assertPathInsideRoot(realRoot, realTarget);
+			if (matchedRoot) {
+				const realRoot = await fs.realpath(matchedRoot);
+				assertPathInsideRoot(realRoot, realTarget);
+			}
 		} catch (error) {
 			if (error instanceof JsonRpcRemoteError) {
 				throw error;

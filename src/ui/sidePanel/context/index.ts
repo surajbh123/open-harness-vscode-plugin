@@ -1,4 +1,16 @@
 export {
+	AttachmentStagingDeps,
+	attachBase64ImageData,
+	attachPastedTextAsFile,
+	attachResourceUrisToContext,
+	openImagePickerAndAttach,
+	stageAndAttachImageBuffer,
+} from './attachmentStagingService';
+export {
+	DropZoneTreeViewDeps,
+	registerDropZoneTreeView,
+} from './dropZoneTreeView';
+export {
 	ContextMessageHandlerDeps,
 	handleContextWebviewMessage,
 } from './contextMessageHandler';

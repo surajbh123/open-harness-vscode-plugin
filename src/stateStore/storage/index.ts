@@ -39,8 +39,10 @@ export type {
 	PersistedWorkspaceDescriptor,
 	ReadJsonOptions,
 	StagedImageAttachment,
+	StagedTextAttachment,
 	StorageMode,
 	StorageUsageStats,
+	TextAttachmentExt,
 	WorkspaceStorageSnapshot,
 } from './storageTypes';
 export { WorkspaceStorageService } from './workspaceStorageService';

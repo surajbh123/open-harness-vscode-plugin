@@ -341,7 +341,12 @@ declare global {
 		}
 	);
 
-	attachContextDropZone(dropZoneEl, vscode, () => state.activeConversationId ?? undefined);
+	attachContextDropZone(
+		chatViewEl ?? dropZoneEl,
+		vscode,
+		() => state.activeConversationId ?? undefined,
+		dropZoneEl
+	);
 
 	/** Updates the slim 28 px Active Conversation Sub-Header title and streaming dot. */
 	function updateThreadHeader(title: string, isStreaming: boolean): void {
@@ -560,6 +565,7 @@ declare global {
 				}
 				state.attachedContext = data.items ?? [];
 				syncContextViews();
+				textareaControllerRef?.updateSendButtonState();
 				break;
 			}
 			case 'contextSearchResults': {

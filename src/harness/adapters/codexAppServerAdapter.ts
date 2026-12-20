@@ -27,7 +27,10 @@ import {
 	type JsonRpcIncomingRequest,
 	type JsonRpcNotification,
 } from '../jsonRpcStdioTransport';
-import { translateToXmlEnvelope } from '../promptContextTranslator';
+import {
+	extractLocalImageReferences,
+	translateToXmlEnvelope,
+} from '../promptContextTranslator';
 
 /** Pending server-initiated JSON-RPC request awaiting user approval or answer. */
 interface PendingCodexInteraction {
@@ -323,11 +326,19 @@ export class CodexAppServerAdapter implements IHarnessAdapter {
 			? `${input.historyTransfer.xmlEnvelope}\n\n${currentTurnXml}`
 			: currentTurnXml;
 
+		const localImages = extractLocalImageReferences(input.attachedContext);
+		const turnInputs: Array<
+			{ type: 'text'; text: string } | { type: 'localImage'; path: string }
+		> = [
+			{ type: 'text', text: textPayload },
+			...localImages.map((img) => ({ type: 'localImage' as const, path: img.path })),
+		];
+
 		const result = (await transport.sendRequest(
 			'turn/start',
 			{
 				threadId: sessionId,
-				input: [{ type: 'text', text: textPayload }],
+				input: turnInputs,
 				...(this.sessionInfo.currentModelId
 					? { model: this.sessionInfo.currentModelId }
 					: {}),

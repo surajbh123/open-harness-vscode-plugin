@@ -211,6 +211,12 @@ function hydrateContextReference(raw: unknown): ContextReference | undefined {
 			displayName: raw.displayName,
 			lineCount: isFiniteNumber(raw.lineCount) ? raw.lineCount : -1,
 			...(typeof raw.languageId === 'string' ? { languageId: raw.languageId } : {}),
+			...(raw.source === 'workspace' || raw.source === 'pasted' ? { source: raw.source } : {}),
+			...(typeof raw.attachmentRelPath === 'string'
+				? { attachmentRelPath: raw.attachmentRelPath }
+				: {}),
+			...(isFiniteNumber(raw.byteLength) ? { byteLength: raw.byteLength } : {}),
+			...(typeof raw.sha256 === 'string' && raw.sha256 ? { sha256: raw.sha256 } : {}),
 		};
 	}
 
