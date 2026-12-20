@@ -109,6 +109,17 @@ function appendSummaryPill(
 	container.appendChild(pill);
 }
 
+/**
+ * Normalizes a usage record's input token total for display.
+ * Guards against legacy persisted records where `cachedInputTokens` was stored
+ * disjointly from `inputTokens` (`cachedInputTokens > inputTokens`).
+ */
+function resolveEffectiveInputTokens(usage: MessageUsageRecord): number {
+	return usage.cachedInputTokens > usage.inputTokens
+		? usage.inputTokens + usage.cachedInputTokens
+		: usage.inputTokens;
+}
+
 /** Builds a concise plain-text summary of turn telemetry for 1-click Copy Stats. */
 function buildPlainTextStats(data: ResponseMetricsData, rawText: string): string {
 	const lines: string[] = [];
@@ -128,9 +139,10 @@ function buildPlainTextStats(data: ResponseMetricsData, rawText: string): string
 		lines.push(`First token: ${formatDurationMs(data.firstTokenMs)}`);
 	}
 	if (data.usage) {
-		const total = data.usage.inputTokens + data.usage.outputTokens;
+		const effectiveInput = resolveEffectiveInputTokens(data.usage);
+		const total = effectiveInput + data.usage.outputTokens;
 		lines.push(
-			`Tokens: ${total.toLocaleString()} total (${data.usage.inputTokens.toLocaleString()} in, ${data.usage.outputTokens.toLocaleString()} out${
+			`Tokens: ${total.toLocaleString()} total (${effectiveInput.toLocaleString()} in, ${data.usage.outputTokens.toLocaleString()} out${
 				data.usage.cachedInputTokens > 0
 					? `, ${data.usage.cachedInputTokens.toLocaleString()} cached`
 					: ''
@@ -170,7 +182,8 @@ function buildPlainTextStats(data: ResponseMetricsData, rawText: string): string
  */
 export function renderResponseMetrics(data: ResponseMetricsData): ResponseMetricsElements {
 	const usage = data.usage;
-	const totalTokens = usage ? usage.inputTokens + usage.outputTokens : 0;
+	const effectiveInputTokens = usage ? resolveEffectiveInputTokens(usage) : 0;
+	const totalTokens = usage ? effectiveInputTokens + usage.outputTokens : 0;
 	const hasTokens = totalTokens > 0;
 	const hasCost = typeof usage?.costUsd === 'number' && usage.costUsd > 0;
 	const hasDuration = typeof data.durationMs === 'number' && data.durationMs >= 0;
@@ -195,7 +208,7 @@ export function renderResponseMetrics(data: ResponseMetricsData): ResponseMetric
 			'hk-response-metric-pill--tokens'
 		);
 		tooltipParts.push(
-			`Tokens: ${usage.inputTokens.toLocaleString()} in / ${usage.outputTokens.toLocaleString()} out`
+			`Tokens: ${effectiveInputTokens.toLocaleString()} in / ${usage.outputTokens.toLocaleString()} out`
 		);
 	}
 	if (hasCost && usage?.costUsd !== undefined) {
@@ -260,12 +273,12 @@ export function renderResponseMetrics(data: ResponseMetricsData): ResponseMetric
 		}
 		if (hasTokens && usage) {
 			appendMetricRow(grid, 'Total Tokens', totalTokens.toLocaleString());
-			appendMetricRow(grid, 'Input Tokens', usage.inputTokens.toLocaleString());
+			appendMetricRow(grid, 'Input Tokens', effectiveInputTokens.toLocaleString());
 			appendMetricRow(grid, 'Output Tokens', usage.outputTokens.toLocaleString());
 			if (usage.cachedInputTokens > 0) {
 				const cachePct =
-					usage.inputTokens > 0
-						? ` (${Math.round((usage.cachedInputTokens / usage.inputTokens) * 100)}%)`
+					effectiveInputTokens > 0
+						? ` (${Math.min(100, Math.round((usage.cachedInputTokens / effectiveInputTokens) * 100))}%)`
 						: '';
 				appendMetricRow(
 					grid,

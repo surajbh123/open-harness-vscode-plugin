@@ -716,19 +716,44 @@ export class GooseStreamJsonAdapter implements IHarnessAdapter {
 	): void {
 		const usage = asRecord(frame.usage) ?? asRecord(frame.metadata);
 		const totalTokens = asNumber(frame.total_tokens) ?? asNumber(usage?.total_tokens);
-		const inputTokens = asNumber(usage?.input_tokens) ?? asNumber(usage?.inputTokens);
+		const rawInputTokens = asNumber(usage?.input_tokens) ?? asNumber(usage?.inputTokens);
 		const outputTokens = asNumber(usage?.output_tokens) ?? asNumber(usage?.outputTokens);
+		const hasAnthropicCacheField =
+			usage?.cache_read_input_tokens !== undefined ||
+			usage?.cache_creation_input_tokens !== undefined;
 		const cachedInputTokens =
-			asNumber(usage?.cached_input_tokens) ?? asNumber(usage?.cachedInputTokens) ?? 0;
+			asNumber(usage?.cache_read_input_tokens) ??
+			asNumber(usage?.cached_input_tokens) ??
+			asNumber(usage?.cachedInputTokens) ??
+			0;
+		const cacheCreationTokens = asNumber(usage?.cache_creation_input_tokens) ?? 0;
 		const costUsd = asNumber(frame.cost_usd) ?? asNumber(frame.total_cost_usd) ?? asNumber(usage?.cost_usd);
 
 		if (
 			totalTokens === undefined &&
-			inputTokens === undefined &&
+			rawInputTokens === undefined &&
 			outputTokens === undefined &&
 			costUsd === undefined
 		) {
 			return;
+		}
+
+		let normalizedInputTokens = rawInputTokens ?? 0;
+		if (cachedInputTokens > 0 || cacheCreationTokens > 0) {
+			let isDisjoint = hasAnthropicCacheField || cachedInputTokens > normalizedInputTokens;
+			if (!isDisjoint && totalTokens !== undefined && totalTokens > 0) {
+				const out = outputTokens ?? 0;
+				const inclusiveError = Math.abs(normalizedInputTokens + out - totalTokens);
+				const disjointError = Math.abs(
+					normalizedInputTokens + cachedInputTokens + cacheCreationTokens + out - totalTokens
+				);
+				if (disjointError < inclusiveError) {
+					isDisjoint = true;
+				}
+			}
+			if (isDisjoint) {
+				normalizedInputTokens += cachedInputTokens + cacheCreationTokens;
+			}
 		}
 
 		this.eventEmitter.fire({
@@ -738,9 +763,9 @@ export class GooseStreamJsonAdapter implements IHarnessAdapter {
 			turnId,
 			usage: {
 				turnUsage: {
-					inputTokens: inputTokens ?? 0,
+					inputTokens: normalizedInputTokens,
 					cachedInputTokens,
-					outputTokens: outputTokens ?? (inputTokens === undefined ? (totalTokens ?? 0) : 0),
+					outputTokens: outputTokens ?? (rawInputTokens === undefined ? (totalTokens ?? 0) : 0),
 					...(costUsd !== undefined ? { costUsd } : {}),
 				},
 				...(costUsd !== undefined ? { costUsd } : {}),

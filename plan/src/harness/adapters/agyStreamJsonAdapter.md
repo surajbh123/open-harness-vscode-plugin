@@ -22,7 +22,7 @@ used_by_count: 2
 used_by:
   - src/harness/harnessRegistry.ts
   - src/harness/index.ts
-doc_hash: f8b4354f0603
+doc_hash: 9c9ab2803a64
 ---
 
 # `src/harness/adapters/agyStreamJsonAdapter.ts`
@@ -54,7 +54,7 @@ Native Antigravity headless / `--remote-agent` NDJSON stream adapter (`agy --inp
 - **Inbound NDJSON parsing (`handleStdoutLine`):**
   - `init`: Adopts authoritative `conversation_id` as `sessionInfo.sessionId` and emits `session.ready`.
   - `step_update`: Extracts `text_delta` -> `assistant.text.delta` and `thought_delta` / `thinking_delta` -> `assistant.thought.delta`.
-  - `result`: Emits `usage.updated` (`input_tokens`, `cache_read_tokens`, `output_tokens`) and `turn.completed` (`SUCCESS` -> `'success'`, `CANCELLED` -> `'cancelled'`, else `'error'`).
+  - `result`: Emits `usage.updated` (`inputTokens` normalized to `input_tokens + cache_read_tokens + cache_write_tokens`, `cachedInputTokens`, `output_tokens`) and `turn.completed` (`SUCCESS` -> `'success'`, `CANCELLED` -> `'cancelled'`, else `'error'`).
 - **Canonical option lists:** Exposes execution modes (`plan`, `accept-edits` default, `auto`) and effort tiers (`low`, `medium` default, `high`, `xhigh`, `max`).
 
 <!-- AUTO:REFS:START -->

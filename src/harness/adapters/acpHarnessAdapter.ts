@@ -1121,7 +1121,7 @@ export class AcpHarnessAdapter implements IHarnessAdapter {
 		}
 		const num = (v: unknown): number | undefined =>
 			typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined;
-		const inputTokens = num(raw.inputTokens) ?? num(raw.input_tokens) ?? 0;
+		const rawInputTokens = num(raw.inputTokens) ?? num(raw.input_tokens) ?? 0;
 		const outputTokens = num(raw.outputTokens) ?? num(raw.output_tokens) ?? 0;
 		const cachedInputTokens =
 			num(raw.cachedReadTokens) ??
@@ -1129,17 +1129,50 @@ export class AcpHarnessAdapter implements IHarnessAdapter {
 			num(raw.cachedInputTokens) ??
 			num(raw.cached_input_tokens) ??
 			0;
+		const cachedWriteTokens =
+			num(raw.cachedWriteTokens) ??
+			num(raw.cached_write_tokens) ??
+			num(raw.cacheCreationInputTokens) ??
+			num(raw.cache_creation_input_tokens) ??
+			0;
 		const reasoningTokens =
 			num(raw.thoughtTokens) ??
 			num(raw.thought_tokens) ??
 			num(raw.reasoningTokens) ??
 			num(raw.reasoning_tokens);
+		const reportedTotalTokens = num(raw.totalTokens) ?? num(raw.total_tokens);
 		const costRec = asRecord(raw.cost);
 		const costUsd =
 			fallbackCostUsd ??
 			num(raw.costUsd) ??
 			num(raw.cost_usd) ??
 			num(costRec?.amount);
+
+		// Normalize `inputTokens` to total input tokens (including cached reads/writes).
+		// ACP agents vary: Antigravity/Anthropic report `inputTokens` excluding `cachedReadTokens`,
+		// whereas OpenAI-style agents include cached tokens inside `inputTokens`.
+		let inputTokens = rawInputTokens;
+		if (cachedInputTokens > 0 || cachedWriteTokens > 0) {
+			let isDisjoint = cachedInputTokens > rawInputTokens;
+			if (!isDisjoint && reportedTotalTokens !== undefined && reportedTotalTokens > 0) {
+				const reasoning = reasoningTokens ?? 0;
+				const inclusiveError = Math.min(
+					Math.abs(rawInputTokens + outputTokens - reportedTotalTokens),
+					Math.abs(rawInputTokens + outputTokens + reasoning - reportedTotalTokens)
+				);
+				const disjointInput = rawInputTokens + cachedInputTokens + cachedWriteTokens;
+				const disjointError = Math.min(
+					Math.abs(disjointInput + outputTokens - reportedTotalTokens),
+					Math.abs(disjointInput + outputTokens + reasoning - reportedTotalTokens)
+				);
+				if (disjointError < inclusiveError) {
+					isDisjoint = true;
+				}
+			}
+			if (isDisjoint) {
+				inputTokens = rawInputTokens + cachedInputTokens + cachedWriteTokens;
+			}
+		}
 
 		if (
 			inputTokens === 0 &&

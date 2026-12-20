@@ -22,7 +22,7 @@ used_by_count: 2
 used_by:
   - src/harness/harnessRegistry.ts
   - src/harness/index.ts
-doc_hash: 7b211a4a09cc
+doc_hash: 1ac1305bb6fe
 ---
 
 # `src/harness/adapters/cursorStreamJsonAdapter.ts`
@@ -55,7 +55,7 @@ Optional Cursor Agent CLI NDJSON adapter (`cursor-agent -p --output-format strea
   - `system` (`subtype: 'init'`): Captures `session_id` / `chat_id` into `sessionInfo.sessionId` and emits `session.ready`.
   - `assistant`: Iterates `message.content` text blocks and emits `assistant.text.delta`.
   - `tool_call`: Classifies `shellToolCall` (`command`), `editToolCall` (`edit`), `readToolCall` (`read`), or `other`; emits `tool.started` or `tool.completed` (`subtype === 'completed'`).
-  - `result`: Updates `sessionInfo.sessionId` if changed, extracts optional `frame.usage` / `total_cost_usd` into `usage.updated`, clears `activeTurnId`, emits `turn.completed` (`success` | `error`), and returns `true` to suppress duplicate completion on `exit`.
+  - `result`: Updates `sessionInfo.sessionId` if changed, extracts optional `frame.usage` / `total_cost_usd` into `usage.updated` (normalizing `inputTokens` to total input tokens when Anthropic-style `cache_read_input_tokens`/`cache_creation_input_tokens` or disjoint cache counts are reported), clears `activeTurnId`, emits `turn.completed` (`success` | `error`), and returns `true` to suppress duplicate completion on `exit`.
 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |

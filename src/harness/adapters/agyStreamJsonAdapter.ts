@@ -398,6 +398,11 @@ export class AgyStreamJsonAdapter implements IHarnessAdapter {
 			const res = frame.result as Record<string, unknown> | undefined;
 			const usage = res?.usage as Record<string, unknown> | undefined;
 			if (usage) {
+				const uncachedInput = Number(usage.input_tokens ?? 0);
+				const cachedInputTokens = Number(usage.cache_read_tokens ?? 0);
+				const cacheWriteTokens = Number(
+					usage.cache_write_tokens ?? usage.cache_creation_tokens ?? 0
+				);
 				this.eventEmitter.fire({
 					type: 'usage.updated',
 					harnessId: this.id,
@@ -405,8 +410,8 @@ export class AgyStreamJsonAdapter implements IHarnessAdapter {
 					turnId,
 					usage: {
 						turnUsage: {
-							inputTokens: Number(usage.input_tokens ?? 0),
-							cachedInputTokens: Number(usage.cache_read_tokens ?? 0),
+							inputTokens: uncachedInput + cachedInputTokens + cacheWriteTokens,
+							cachedInputTokens,
 							outputTokens: Number(usage.output_tokens ?? 0),
 						},
 					},

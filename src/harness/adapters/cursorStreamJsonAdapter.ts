@@ -474,6 +474,21 @@ export class CursorStreamJsonAdapter implements IHarnessAdapter {
 						? frame.cost_usd
 						: undefined;
 			if (usage || costUsd !== undefined) {
+				const rawInputTokens = Number(usage?.input_tokens ?? usage?.inputTokens ?? 0);
+				const hasAnthropicCacheField =
+					usage?.cache_read_input_tokens !== undefined ||
+					usage?.cache_creation_input_tokens !== undefined;
+				const cachedInputTokens = Number(
+					usage?.cache_read_input_tokens ??
+						usage?.cached_input_tokens ??
+						usage?.cachedInputTokens ??
+						0
+				);
+				const cacheCreationTokens = Number(usage?.cache_creation_input_tokens ?? 0);
+				const normalizedInputTokens =
+					hasAnthropicCacheField || cachedInputTokens > rawInputTokens
+						? rawInputTokens + cachedInputTokens + cacheCreationTokens
+						: rawInputTokens;
 				this.eventEmitter.fire({
 					type: 'usage.updated',
 					harnessId: this.id,
@@ -483,13 +498,8 @@ export class CursorStreamJsonAdapter implements IHarnessAdapter {
 						...(usage
 							? {
 									turnUsage: {
-										inputTokens: Number(usage.input_tokens ?? usage.inputTokens ?? 0),
-										cachedInputTokens: Number(
-											usage.cache_read_input_tokens ??
-												usage.cached_input_tokens ??
-												usage.cachedInputTokens ??
-												0
-										),
+										inputTokens: normalizedInputTokens,
+										cachedInputTokens,
 										outputTokens: Number(usage.output_tokens ?? usage.outputTokens ?? 0),
 										...(costUsd !== undefined ? { costUsd } : {}),
 									},

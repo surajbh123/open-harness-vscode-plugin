@@ -609,6 +609,9 @@ export class ClaudeStreamJsonAdapter implements IHarnessAdapter {
 			const costUsd =
 				typeof frame.total_cost_usd === 'number' ? frame.total_cost_usd : undefined;
 			if (usage || costUsd !== undefined) {
+				const uncachedInput = Number(usage?.input_tokens ?? 0);
+				const cachedInputTokens = Number(usage?.cache_read_input_tokens ?? 0);
+				const cacheCreationTokens = Number(usage?.cache_creation_input_tokens ?? 0);
 				this.eventEmitter.fire({
 					type: 'usage.updated',
 					harnessId: this.id,
@@ -616,8 +619,8 @@ export class ClaudeStreamJsonAdapter implements IHarnessAdapter {
 					turnId,
 					usage: {
 						turnUsage: {
-							inputTokens: Number(usage?.input_tokens ?? 0),
-							cachedInputTokens: Number(usage?.cache_read_input_tokens ?? 0),
+							inputTokens: uncachedInput + cachedInputTokens + cacheCreationTokens,
+							cachedInputTokens,
 							outputTokens: Number(usage?.output_tokens ?? 0),
 							costUsd,
 						},

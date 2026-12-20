@@ -24,7 +24,7 @@ used_by_count: 2
 used_by:
   - src/ui/sidePanel/components/harnessOutput/client/index.ts
   - src/ui/sidePanel/components/harnessOutput/client/responseFooterComponent.ts
-doc_hash: 7ee72d744246
+doc_hash: 22d4adcbd0ee
 ---
 
 # `src/ui/sidePanel/components/harnessOutput/client/responseMetricsComponent.ts`
@@ -39,7 +39,7 @@ Modular telemetry sub-component of the completed assistant response footer. Disp
 - `formatShortTime(epochMs, includeSeconds?)`: Formats epoch timestamps into local `HH:MM` or `HH:MM:SS`.
 - `renderResponseMetrics(data)`: Returns `{ summaryButton, detailsPanel }`:
   - `summaryButton` (`.hk-response-metrics-toggle`): Renders compact pills for response time, total tokens spent, USD cost, tool call count, and completion clock time with a rotating chevron and full hover tooltip.
-  - `detailsPanel` (`.hk-response-details`, hidden until first toggle): Lazily populates a responsive stats grid (Harness, Model, Response Time, Time to First Token, Total / Input / Output / Cached Input with hit % / Reasoning tokens, Throughput `tok/s`, Est. Cost, Tool Calls, Output Size in words & chars, Completed At, and non-completed Status) plus a `Copy Stats` action.
+  - `detailsPanel` (`.hk-response-details`, hidden until first toggle): Lazily populates a responsive stats grid (Harness, Model, Response Time, Time to First Token, Total / Input / Output / Cached Input with clamped hit % / Reasoning tokens, Throughput `tok/s`, Est. Cost, Tool Calls, Output Size in words & chars, Completed At, and non-completed Status) plus a `Copy Stats` action. Guards against legacy persisted usage records where `cachedInputTokens > inputTokens` by adding `cachedInputTokens` into effective input tokens for totals, tooltips, and cache hit rate.
 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |

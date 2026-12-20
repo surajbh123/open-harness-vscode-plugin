@@ -22,7 +22,7 @@ used_by_count: 2
 used_by:
   - src/harness/harnessRegistry.ts
   - src/harness/index.ts
-doc_hash: c9669e6b195f
+doc_hash: 210ffe92836e
 ---
 
 # `src/harness/adapters/claudeStreamJsonAdapter.ts`
@@ -56,7 +56,7 @@ Native Anthropic Claude Code bidirectional NDJSON `stream-json` + control-protoc
   - `stream_event` (`content_block_delta`): Emits `assistant.text.delta` (`text_delta`) and `assistant.thought.delta` (`thinking_delta`).
   - `assistant`: Scans `message.content` for `tool_use` blocks and emits `tool.started` with heuristically classified `ToolCallKind`.
   - `control_request` (`subtype: 'can_use_tool'`): Tracks `request_id` and emits `interaction.approval_requested` with `canModifyInput: true`.
-  - `result`: Emits `usage.updated` (`inputTokens`, `cachedInputTokens`, `outputTokens`, `costUsd` from `total_cost_usd`) and `turn.completed` (`success` | `error`).
+  - `result`: Emits `usage.updated` (`inputTokens` normalized to `input_tokens + cache_read_input_tokens + cache_creation_input_tokens`, `cachedInputTokens`, `outputTokens`, `costUsd` from `total_cost_usd`) and `turn.completed` (`success` | `error`).
 
 <!-- AUTO:REFS:START -->
 | Symbol | Signature / Kind | Callers / Usage |

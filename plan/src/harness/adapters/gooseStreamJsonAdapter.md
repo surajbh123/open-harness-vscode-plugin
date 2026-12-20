@@ -24,7 +24,7 @@ used_by_count: 2
 used_by:
   - src/harness/harnessRegistry.ts
   - src/harness/index.ts
-doc_hash: 7f34110f5bc3
+doc_hash: 43104b45eae6
 ---
 
 # `src/harness/adapters/gooseStreamJsonAdapter.ts`
@@ -63,7 +63,7 @@ Goose CLI (`goose`, https://goose-docs.ai/) NDJSON adapter implementing `IHarnes
     - `toolResponse` blocks -> flattens text output blocks, emits `tool.completed` (`completed` | `failed`).
   - `tool_call` / `tool_response`: Supports flat Goose stream-json tool frames and emits `tool.started` / `tool.completed`.
   - `notification`: Logs extension/progress notifications at debug level to `HarnessDiagnosticsChannel`.
-  - `complete` / `session.complete` / `result`: Extracts optional token usage (`total_tokens`, `input_tokens`, `output_tokens`, `cached_input_tokens`) and `cost_usd` into `usage.updated`, marks `hasExistingSession = true`, clears `activeTurnId`, emits `turn.completed`, and returns `true`.
+  - `complete` / `session.complete` / `result`: Extracts optional token usage (`total_tokens`, `input_tokens`, `output_tokens`, `cached_input_tokens`/`cache_read_input_tokens`, normalizing `inputTokens` to total input tokens when providers report cached tokens disjointly) and `cost_usd` into `usage.updated`, marks `hasExistingSession = true`, clears `activeTurnId`, emits `turn.completed`, and returns `true`.
   - `error`: Detects provider/API key auth errors and emits `harness.auth_required` (`goose configure`), clears `activeTurnId`, emits `turn.completed` (`status: 'error'`), and returns `true`.
 
 <!-- AUTO:REFS:START -->
