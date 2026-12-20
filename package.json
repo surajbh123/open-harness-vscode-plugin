@@ -218,7 +218,8 @@
     "docs:sync": "node scripts/sync-plan-docs.mjs",
     "docs:check": "node scripts/sync-plan-docs.mjs --check",
     "test": "vscode-test",
-    "test:integration": "vscode-test --grep \"PromptInput Harness Integration\""
+    "test:integration": "vscode-test --grep \"PromptInput Harness Integration\"",
+    "test:integration:bookmarks": "vscode-test --grep \"Bookmarks Context Workflow Integration\""
   },
   "devDependencies": {
     "@agentclientprotocol/sdk": "^2.15.0",
